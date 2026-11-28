@@ -121,7 +121,7 @@ function billBody(d, th, S, compact = false) {
   const tot = `<hr>${row(`Items: ${d.items.length}`, `Qty: ${qtyTotal}`, 'sm')}${+i.line_discount > 0 ? row('You saved', '₹' + R(i.line_discount)) : ''}${row('Subtotal', R(i.subtotal))}${+i.discount > 0 ? row('Bill discount', '-' + R(i.discount)) : ''}${row(gstLabel(d), R(i.tax))}${row('NET TOTAL', '₹' + R(i.total), 'tot')}<hr>
     ${(d.payments || []).map(p => row('Paid by ' + (PM[p.method] || e(p.method)), R(p.amount))).join('')}
     ${(d.tax_summary || []).length ? `<div class="sm" style="margin-top:4px">${d.tax_summary.map(t => `GST ${t.rate}%: taxable ${R(t.taxable)}, tax ${R(t.tax)}`).join('<br>')}</div>` : ''}
-    ${extras(S).map(x => `<div class="sm" style="margin-top:4px">${e(x)}</div>`).join('')}
+    ${extras(S).filter(x => !compact || x !== S.invoice.terms).map(x => `<div class="sm" style="margin-top:4px">${e(x)}</div>`).join('')}
     ${!th && S.invoice.signature_line ? '<div style="margin-top:36px;text-align:right">Authorised signatory<br>________________________</div>' : ''}<hr>`;
   if (compact) return `${cancelled ? `<div class="c ttl">${title}</div>` : ''}${info}${items}${tot}`;
   return shopHeader(s, S, th, title) + info + items + tot + shopFooter(s, S, cancelled ? null : qrFor(s, S, i.total, i.invoice_no));

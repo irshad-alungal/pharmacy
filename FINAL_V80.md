@@ -1,4 +1,11 @@
-# PALLIKKAL MEDICALS — version 80
+# PALLIKKAL MEDICALS — version 81
+
+## Version 81 (no database change — nothing new to run in Supabase)
+- All Bills for Today no longer prints "Terms printed on the bill". A single customer bill is unchanged (terms still printed).
+- Phone menu: the bottom bar is now the same on every page — Admin: Dashboard · Billing · Medicines · Inventory · More; staff: Billing · Sales · Medicines · Inventory · More. The page you are on is highlighted (or More, which opens the full menu).
+- Responsive check of every page at 360, 390 and 768 px for Admin and staff: no sideways scrolling anywhere. Fixed small overflows on the Dashboard and the Delivery Boy page on 360 px phones; bottom-bar labels no longer get cut off.
+
+# Version 80
 
 ## Run in Supabase (SQL editor), in this order
 1. `0037_final_requirements.sql` and `0038_billing_medicine_discount.sql` — only if not run yet (both are safe to run again).

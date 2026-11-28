@@ -433,3 +433,19 @@ body.pp-brand-body a { color: inherit; }
 /* Branded pages are always light, even when the computer uses dark mode (the old pages' styles.css switches
    --card / --fg to dark colours, which made form fields dark green). */
 body.pp-brand-body { --bg: #f4f6f9; --fg: #0f1d33; --card: #fff; --line: #dfe5ec; color-scheme: light; }
+/* v80: bottom bar never wider than the screen (long labels shrink instead of pushing the page sideways) */
+@media (max-width: 900px) {
+  .pp-bottom-nav { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; max-width: 100vw; box-sizing: border-box; }
+  .pp-bottom-nav a, .pp-bottom-nav button { min-width: 0; }
+  .pp-bottom-nav a span, .pp-bottom-nav button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+/* v80: narrow phones (360 px) — card titles wrap so "View All" links stay on screen */
+@media (max-width: 400px) {
+  .dz-card-title { flex-wrap: wrap; }
+  .dz-card-title > div, .dz-card-title h2 { min-width: 0; }
+  .dz-link { margin-left: auto; }
+}
+@media (max-width: 400px) {
+  .pp-bottom-nav { padding-left: 6px !important; padding-right: 6px !important; gap: 2px !important; }
+  .pp-bottom-nav a, .pp-bottom-nav button { font-size: .7rem !important; letter-spacing: -.01em; padding: 7px 0 !important; }
+}

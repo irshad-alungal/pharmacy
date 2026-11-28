@@ -352,7 +352,7 @@ button.dl-person:hover { background: #fafcfd !important; }
   .dl-rider-head .pos-title { min-width: 0; }
   .dl-go { display: none !important; }
   .dl-pres-select { height: 44px; font-size: 1rem; padding: 0 12px; }
-  .dl-bottom { grid-template-columns: repeat(5, 1fr) !important; }
+  .dl-bottom { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
   .dl-bottom a { font-size: .7rem !important; }
   .dl-toast { bottom: 96px; }
 }
@@ -376,4 +376,10 @@ button.dl-person:hover { background: #fafcfd !important; }
   .dl-table .c-st { justify-self: start; margin-top: 4px; }
   .dl-rider-table tbody tr[data-job] { grid-template-areas: "id amt" "cust cust" "act act"; }
   .dl-rider-table .c-act .dl-acts { justify-content: flex-end; }
+}
+/* v80: narrow phones (360 px) — card headers wrap instead of overflowing */
+@media (max-width: 400px) {
+  .dl-side .dl-card-head { flex-wrap: wrap; }
+  .dl-card-head .dl-link { white-space: nowrap; }
+  .dl-today-grid strong { font-size: 1.2rem; }
 }

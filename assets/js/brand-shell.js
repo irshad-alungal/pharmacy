@@ -60,17 +60,12 @@ const NAV = [
 ];
 const MORE_FROM = 'purchases';
 const BOTTOM = [['dashboard', 'Dashboard', 'dashboard'], ['billing', 'Billing', 'receipt'], ['medicines', 'Medicines', 'pill'], ['inventory', 'Inventory', 'box']];
-// Staff without the dashboard get Billing as their first bottom-bar item.
+// Phone bottom bar: the same four buttons + More on every page (admins and staff each get one fixed set).
+// The page you are on is highlighted; pages that are not in the bar highlight "More" (it opens the full menu).
 const NAV_BY_PAGE = Object.fromEntries(NAV.map(n => [n[0], n]));
-const bottomItems = (canAccess, page) => {
-  let items = canAccess('dashboard') ? BOTTOM : [['billing', 'Billing', 'receipt'], ['sales', 'Sales', 'cart'], ['medicines', 'Medicines', 'pill'], ['inventory', 'Inventory', 'box']];
-  // Keep the current page reachable in one tap (e.g. Dashboard · Sales · Billing · Delivery).
-  if (page && !items.some(([p]) => p === page) && NAV_BY_PAGE[page]) {
-    items = [items[0], items[1], page === 'billing' ? items[2] : ['billing', 'Billing', 'receipt'], NAV_BY_PAGE[page]];
-  }
-  return items.filter(([p], i, arr) => canAccess(p) && arr.findIndex(x => x[0] === p) === i);
-};
-
+const STAFF_BOTTOM = [['billing', 'Billing', 'receipt'], ['sales', 'Sales', 'cart'], ['medicines', 'Medicines', 'pill'], ['inventory', 'Inventory', 'box']];
+const bottomItems = canAccess => (canAccess('dashboard') ? BOTTOM : STAFF_BOTTOM).filter(([p]) => canAccess(p));
+void NAV_BY_PAGE;
 const ROLE_NAMES = { super_admin: 'Super Admin', admin: 'Admin', pharmacist: 'Pharmacist', billing_staff: 'Billing Staff', inventory_staff: 'Inventory Staff' };
 export const roleName = r => ROLE_NAMES[r] || String(r || '').replace(/_/g, ' ');
 export const displayName = prof => {
@@ -121,8 +116,8 @@ export function brandShellMarkup(page, prof, canAccess) {
       <main class="pp-main" id="view"></main>
     </div>
     <nav class="pp-bottom-nav" aria-label="Quick navigation">
-      ${bottomItems(canAccess, page).map(([p, l, ic]) => `<a href="${p}.html" class="${p === page ? 'active' : ''}">${icon(ic)}<span>${l}</span></a>`).join('')}
-      <button type="button" id="ppMore">${icon('more')}<span>More</span></button>
+      ${bottomItems(canAccess).map(([p, l, ic]) => `<a href="${p}.html" class="${p === page ? 'active' : ''}"${p === page ? ' aria-current="page"' : ''}>${icon(ic)}<span>${l}</span></a>`).join('')}
+      <button type="button" id="ppMore"${bottomItems(canAccess).some(([p]) => p === page) ? '' : ' class="active"'}>${icon('more')}<span>More</span></button>
     </nav>
   </div>`;
 }
