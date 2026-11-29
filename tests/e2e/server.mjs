@@ -636,6 +636,7 @@ http.createServer(async (req, res) => {
         if (kind === 'query') return await runQuery(b.q);
         if (kind === 'rpc') return await runRpc(b.name, b.args);
         if (kind === 'ownersql') { await asOwner(db); return { data: await q(db, b.sql, b.params || []), error: null }; }   // test-only cross-branch checks
+        if (kind === 'ownerexec') { await asOwner(db); await db.exec(b.sql); return { data: true, error: null }; }   // test-only: run a whole SQL script
         if (kind === 'storage') return await runStorage(b);
         if (kind === 'function') {
           if (b.name === 'admin-staff') {

@@ -44,3 +44,60 @@
 .os-sub { display: block; color: #66748a; font-size: .74rem; }
 .os-notes { display: grid; gap: 4px; font-weight: 600; font-size: .86rem; }
 .os-notes input { height: 38px; padding: 0 10px; border: 1px solid #d6dee9; border-radius: 8px; font: inherit; }
+
+/* v82: Net Amount column; the sheet fits the panel width (no sideways scrolling). */
+.os-wrap { container-type: inline-size; container-name: os; }
+.os-table-wrap { overflow: visible; }
+.os-table.os-grid { min-width: 0 !important; width: 100%; table-layout: fixed; }
+.os-grid col.w-sl { width: 3.6%; } .os-grid col.w-item { width: 16%; } .os-grid col.w-dist { width: 11.5%; }
+.os-grid col.w-batch { width: 8.5%; } .os-grid col.w-pack { width: 5.4%; } .os-grid col.w-qty { width: 5.4%; }
+.os-grid col.w-exp { width: 12.2%; } .os-grid col.w-rate { width: 6.6%; } .os-grid col.w-gst { width: 5.2%; }
+.os-grid col.w-net { width: 9.2%; } .os-grid col.w-act { width: 3.3%; }
+.os-grid th { font-size: .74rem; letter-spacing: .01em; padding: .55rem .25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.os-grid td { padding: .35rem .2rem; }
+.os-grid input { padding: 0 6px; font-size: .86rem; }
+.os-grid input[type="date"] { padding: 0 2px 0 4px; font-size: .8rem; letter-spacing: -.01em; }
+.os-grid td.c-net { text-align: right; white-space: nowrap; }
+.os-grid td.c-net output { font-weight: 700; color: #0b7a14; font-size: .88rem; }
+.os-grid td.c-act { text-align: center; }
+.os-grid .os-remove { width: 28px; height: 28px; }
+.os-summary .os-net-total { margin-left: auto; color: #0f172a; }
+.os-summary #os-net { color: #0b7a14; font-size: 1.05rem; }
+/* submitted batch editor: auto widths, still within the panel */
+.os-table.os-grid.os-edit { table-layout: auto; }
+.os-edit td.c-item { font-weight: 600; font-size: .86rem; }
+.os-edit input { min-width: 0; }
+
+/* Narrow panels (tablet / phone): every row becomes a card with labelled boxes — never wider than the screen. */
+@container os (max-width: 860px) {
+  .os-table.os-grid, .os-grid tbody, .os-grid tr, .os-grid td { display: block; width: 100%; }
+  .os-grid colgroup, .os-grid thead { display: none; }
+  .os-table-wrap { border: 0; }
+  .os-grid tbody tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 10px; padding: 12px; margin-bottom: 10px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; position: relative; }
+  .os-grid tbody tr.os-empty { display: block; }
+  .os-grid td { padding: 0 !important; border: 0 !important; min-width: 0; }
+  .os-grid td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 3px; font-size: .68rem; font-weight: 700; color: #667085; text-transform: uppercase; letter-spacing: .02em; }
+  .os-grid td.c-item, .os-grid td.c-distributor { grid-column: span 2; }
+  .os-grid td.c-exp { grid-column: span 2; }
+  .os-grid td.c-serial { grid-column: span 1; }
+  .os-grid td.c-net { grid-column: span 2; text-align: left; align-self: end; }
+  .os-grid td.c-net output { font-size: 1rem; }
+  .os-grid td.c-act { position: absolute; top: 8px; right: 8px; width: auto; }
+  .os-grid tbody tr:has(.c-act .os-remove) td.c-serial { padding-right: 40px !important; }
+  .os-edit tbody tr td.c-act { position: static; grid-column: span 2; align-self: end; }
+  .os-summary .os-net-total { margin-left: 0; flex-basis: 100%; }
+}
+@container os (max-width: 520px) {
+  .os-grid tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .os-grid td.c-item, .os-grid td.c-distributor, .os-grid td.c-exp, .os-grid td.c-net { grid-column: span 2; }
+}
+/* v82: rebalanced widths for 1280 px laptops; number spinners hidden so values are not clipped */
+.os-grid col.w-sl { width: 3.6%; } .os-grid col.w-item { width: 14%; } .os-grid col.w-dist { width: 10%; }
+.os-grid col.w-batch { width: 8.5%; } .os-grid col.w-pack { width: 6%; } .os-grid col.w-qty { width: 6%; }
+.os-grid col.w-exp { width: 12.4%; } .os-grid col.w-rate { width: 7%; } .os-grid col.w-gst { width: 5.5%; }
+.os-grid col.w-net { width: 9.5%; } .os-grid col.w-act { width: 3.5%; }
+.os-grid input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+.os-grid input[type="number"]::-webkit-outer-spin-button, .os-grid input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.os-grid .os-remove { width: 26px; height: 26px; font-size: .8rem; }
+.os-grid col.w-item { width: 13.4%; } .os-grid col.w-exp { width: 13%; }
+.os-grid td.c-act { padding-left: 0 !important; padding-right: 0 !important; }

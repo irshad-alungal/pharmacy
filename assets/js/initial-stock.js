@@ -3,6 +3,8 @@
 // v78: GST % (shown in billing as entered), optional Distributor, type-ahead suggestions for medicine and
 // distributor names, sized columns, and every column in the Excel template.
 // Unit price for billing = Srate (MRP per pack) ÷ pack. GST is not added on top (MRP includes GST).
+// v82: Net Amount per row = (Prate ÷ Pack) × Qty (initial stock purchase expense), with a total; the sheet fits the
+// screen (no sideways scrolling) and becomes stacked cards on narrow screens.
 import { sb, esc } from './supabase-client.js';
 import { friendly } from './ui.js';
 import { attachSuggest, matchNames } from './suggest.js';
@@ -39,6 +41,9 @@ const toDate = value => {
 const num = v => v === '' || v === null || v === undefined ? NaN : Number(String(v).replace(/,/g, '').replace(/%$/, '').trim());
 const round4 = n => Math.round((n + Number.EPSILON) * 10000) / 10000;
 const round2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+// Net Amount (initial stock purchase expense) = (Prate ÷ Pack) × Qty
+export const netAmount = (prate, pack, qty) => { const p = Number(prate), k = Number(pack), q = Number(qty); return p >= 0 && k > 0 && q > 0 ? round2(p / k * q) : 0; };
+const rupees = n => '₹' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export async function mountInitialStock(panel, prof) {
   if (!ADMIN_ROLES.includes(String(prof?.role || '').toLowerCase())) {
@@ -81,8 +86,9 @@ export async function mountInitialStock(panel, prof) {
     const X = window.XLSX, wb = X.utils.book_new();
     const samples = [[1, 'Paracetamol 500 mg', 'Bismik Medical Agencies', 'PCM001', 10, 20, '31-12-2027', 50, 35, 5, 12],
                      [2, 'Vitamin C 500 mg', '', 'VC2209', 15, 4, '30-06-2027', 120, 90, 8, 5]];
-    const ws = X.utils.aoa_to_sheet([HEADERS, ...samples]);
-    ws['!cols'] = [6, 30, 26, 14, 7, 7, 13, 9, 9, 9, 8].map(wch => ({ wch }));
+    const ws = X.utils.aoa_to_sheet([[...HEADERS, 'Net Amount'], ...samples.map(r => [...r, netAmount(r[8], r[4], r[5])])]);
+    samples.forEach((_, k) => { ws[`L${k + 2}`] = { t: 'n', f: `ROUND(I${k + 2}/E${k + 2}*F${k + 2},2)`, v: netAmount(samples[k][8], samples[k][4], samples[k][5]) }; });
+    ws['!cols'] = [6, 30, 26, 14, 7, 7, 13, 9, 9, 9, 8, 12].map(wch => ({ wch }));
     X.utils.book_append_sheet(wb, ws, 'Initial Stock');
     const guide = [['Column', 'What to enter'],
       ['Sl No', 'Serial number (optional)'],
@@ -91,6 +97,7 @@ export async function mountInitialStock(panel, prof) {
       ['Batch', 'Batch number (required)'],
       ['Pack', 'Units in one strip / pack (required, e.g. 10 tablets)'],
       ['Qty', 'Number of packs (required)'],
+      ['Net Amount', 'Worked out for you: (Prate ÷ Pack) × Qty. Not read when uploading.'],
       ['Exp', 'Expiry date: DD-MM-YYYY, MM/YYYY or an Excel date (required)'],
       ['Srate', 'MRP per pack (required)'],
       ['Prate', 'Purchase rate per pack (required, 0 if not known)'],
@@ -148,23 +155,25 @@ export async function mountInitialStock(panel, prof) {
   };
   const a = v => esc(v ?? '');
   const rowMarkup = (r, i, locked = false) => `<tr data-index="${i}">
-    <td><input class="os-serial" data-field="serial" value="${a(r.serial)}" ${locked ? 'disabled' : ''} aria-label="Sl No"></td>
-    <td><input class="os-item" data-field="item" value="${a(r.item)}" ${locked ? 'disabled' : ''} required autocomplete="off" placeholder="Type medicine name" aria-label="Item name"></td>
-    <td><input class="os-dist" data-field="distributor" value="${a(r.distributor)}" ${locked ? 'disabled' : ''} autocomplete="off" placeholder="Optional" aria-label="Distributor"></td>
-    <td><input data-field="batch" value="${a(r.batch)}" ${locked ? 'disabled' : ''} required aria-label="Batch"></td>
-    <td><input data-field="pack" type="number" min="0.001" step="any" value="${a(r.pack)}" ${locked ? 'disabled' : ''} required aria-label="Pack"></td>
-    <td><input data-field="qty" type="number" min="0.001" step="any" value="${a(r.qty)}" ${locked ? 'disabled' : ''} required aria-label="Qty (packs)"></td>
-    <td><input data-field="exp" type="date" value="${a(r.exp)}" ${locked ? 'disabled' : ''} required aria-label="Expiry"></td>
-    <td><input data-field="srate" type="number" min="0" step="0.01" value="${a(r.srate)}" ${locked ? 'disabled' : ''} required aria-label="Srate (MRP per pack)"></td>
-    <td><input data-field="prate" type="number" min="0" step="0.01" value="${a(r.prate)}" ${locked ? 'disabled' : ''} required aria-label="Prate (purchase rate per pack)"></td>
-    <td><input data-field="urate" type="number" min="0" step="0.0001" value="${a(r.urate)}" ${locked ? 'disabled' : ''} required aria-label="Urate (unit MRP)" title="Srate ÷ Pack"></td>
-    <td><input data-field="gst" type="number" min="0" max="100" step="0.01" value="${a(r.gst)}" ${locked ? 'disabled' : ''} required placeholder="0" aria-label="GST %"></td>
-    <td>${locked ? (r.batch_id ? '<span class="os-posted">Posted</span>' : 'Submitted') : '<button type="button" class="sec os-remove os-danger" aria-label="Remove row">✕</button>'}</td>
+    <td data-label="Sl No" class="c-serial"><input class="os-serial" data-field="serial" value="${a(r.serial)}" ${locked ? 'disabled' : ''} aria-label="Sl No"></td>
+    <td data-label="Item Name" class="c-item"><input class="os-item" data-field="item" value="${a(r.item)}" ${locked ? 'disabled' : ''} required autocomplete="off" placeholder="Type medicine name" aria-label="Item name"></td>
+    <td data-label="Distributor" class="c-distributor"><input class="os-dist" data-field="distributor" value="${a(r.distributor)}" ${locked ? 'disabled' : ''} autocomplete="off" placeholder="Optional" aria-label="Distributor"></td>
+    <td data-label="Batch" class="c-batch"><input data-field="batch" value="${a(r.batch)}" ${locked ? 'disabled' : ''} required aria-label="Batch"></td>
+    <td data-label="Pack" class="c-pack"><input data-field="pack" type="number" min="0.001" step="any" value="${a(r.pack)}" ${locked ? 'disabled' : ''} required aria-label="Pack"></td>
+    <td data-label="Qty" class="c-qty"><input data-field="qty" type="number" min="0.001" step="any" value="${a(r.qty)}" ${locked ? 'disabled' : ''} required aria-label="Qty (packs)"></td>
+    <td data-label="Exp" class="c-exp"><input data-field="exp" type="date" value="${a(r.exp)}" ${locked ? 'disabled' : ''} required aria-label="Expiry"></td>
+    <td data-label="Srate" class="c-srate"><input data-field="srate" type="number" min="0" step="0.01" value="${a(r.srate)}" ${locked ? 'disabled' : ''} required aria-label="Srate (MRP per pack)"></td>
+    <td data-label="Prate" class="c-prate"><input data-field="prate" type="number" min="0" step="0.01" value="${a(r.prate)}" ${locked ? 'disabled' : ''} required aria-label="Prate (purchase rate per pack)"></td>
+    <td data-label="Urate" class="c-urate"><input data-field="urate" type="number" min="0" step="0.0001" value="${a(r.urate)}" ${locked ? 'disabled' : ''} required aria-label="Urate (unit MRP)" title="Srate ÷ Pack"></td>
+    <td data-label="GST %" class="c-gst"><input data-field="gst" type="number" min="0" max="100" step="0.01" value="${a(r.gst)}" ${locked ? 'disabled' : ''} required placeholder="0" aria-label="GST %"></td>
+    <td data-label="Net Amount" class="c-net"><output data-net>${rupees(netAmount(r.prate, r.pack, r.qty))}</output></td>
+    <td class="c-act">${locked ? (r.batch_id ? '<span class="os-posted">Posted</span>' : 'Submitted') : '<button type="button" class="sec os-remove os-danger" aria-label="Remove row">✕</button>'}</td>
   </tr>`;
-  const colgroup = `<colgroup><col class="w-sl"><col class="w-item"><col class="w-dist"><col class="w-batch"><col class="w-pack"><col class="w-qty"><col class="w-exp"><col class="w-rate"><col class="w-rate"><col class="w-rate"><col class="w-gst"><col class="w-act"></colgroup>`;
+  const colgroup = `<colgroup><col class="w-sl"><col class="w-item"><col class="w-dist"><col class="w-batch"><col class="w-pack"><col class="w-qty"><col class="w-exp"><col class="w-rate"><col class="w-rate"><col class="w-rate"><col class="w-gst"><col class="w-net"><col class="w-act"></colgroup>`;
   const render = () => {
     const isPosted = submitted();
     const units = rows.reduce((s, r) => s + (Number(r.pack) || 0) * (Number(r.qty) || 0), 0);
+    const netTotal = round2(rows.reduce((s, r) => s + netAmount(r.prate, r.pack, r.qty), 0));
     panel.innerHTML = `<section class="os-wrap">
       <header><h3>Initial Stock</h3>
         <p class="os-help">Enter the stock on your shelves when you start: type the rows or upload the Excel template, save a draft, then confirm once.
@@ -178,14 +187,14 @@ export async function mountInitialStock(panel, prof) {
       </div>
       ${saved?.submitted_at ? `<div class="os-status">Initial stock submitted on ${esc(new Date(saved.submitted_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}. Use the batch editor below for corrections.</div>` : ''}
       <label class="os-notes">Notes / reference<input id="os-notes" value="${a(saved?.notes)}" ${isPosted ? 'disabled' : ''} placeholder="Optional"></label>
-      <div class="os-summary"><span>Rows: <strong id="os-count">${rows.length}</strong></span><span>Units: <strong id="os-total">${units.toLocaleString('en-IN')}</strong></span></div>
-      <div class="os-table-wrap"><table class="os-table os-grid">${colgroup}<thead><tr>${HEADERS.map((h, i) => `<th${i > 3 ? ' class="c-r"' : ''}>${esc(h)}</th>`).join('')}<th></th></tr></thead>
-        <tbody id="os-rows">${rows.map((r, i) => rowMarkup(r, i, isPosted)).join('') || `<tr class="os-empty"><td colspan="12">No rows yet — press <b>＋ Add row</b> or upload the Excel template.</td></tr>`}</tbody></table></div>
+      <div class="os-summary"><span>Rows: <strong id="os-count">${rows.length}</strong></span><span>Units: <strong id="os-total">${units.toLocaleString('en-IN')}</strong></span><span class="os-net-total">Total Net Amount (stock purchase cost): <strong id="os-net">${rupees(netTotal)}</strong></span></div>
+      <div class="os-table-wrap"><table class="os-table os-grid">${colgroup}<thead><tr>${HEADERS.map((h, i) => `<th${i > 3 && i !== 6 ? ' class="c-r"' : ''} title="${esc(h)}">${esc(h === 'Sl No' ? 'Sl' : h)}</th>`).join('')}<th class="c-r" title="(Prate ÷ Pack) × Qty">Net Amount</th><th></th></tr></thead>
+        <tbody id="os-rows">${rows.map((r, i) => rowMarkup(r, i, isPosted)).join('') || `<tr class="os-empty"><td colspan="13">No rows yet — press <b>＋ Add row</b> or upload the Excel template.</td></tr>`}</tbody></table></div>
       ${isPosted ? '<p class="os-small">Submitted stock is live. Batch corrections are audited; quantity changes are blocked once the batch has other stock movements.</p>' : `<div class="os-actions">
         <button type="button" id="os-add">＋ Add row</button>
         <button type="button" id="os-save" class="os-secondary">Save draft</button>
         <button type="button" id="os-submit" class="os-primary">Review &amp; confirm initial stock</button></div>`}
-      ${isPosted ? `<h4>Submitted batch editor</h4><div class="os-table-wrap"><table class="os-table os-grid"><thead><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th class="c-r">Pack</th><th class="c-r">Qty</th><th class="c-r">Srate</th><th class="c-r">Prate</th><th class="c-r">Urate</th><th class="c-r">GST %</th><th></th></tr></thead><tbody id="os-edit-rows">${rows.map((r, i) => `<tr data-index="${i}"><td>${esc(r.item)}${r.distributor ? `<small class="os-sub">${esc(r.distributor)}</small>` : ''}</td><td><input data-edit="batch" value="${a(r.batch)}"></td><td><input data-edit="exp" type="date" value="${a(r.exp)}"></td><td><input data-edit="pack" type="number" min=".001" step="any" value="${a(r.pack)}"></td><td><input data-edit="qty" type="number" min=".001" step="any" value="${a(r.qty)}"></td><td><input data-edit="srate" type="number" min="0" step=".01" value="${a(r.srate)}"></td><td><input data-edit="prate" type="number" min="0" step=".01" value="${a(r.prate)}"></td><td><input data-edit="urate" type="number" min="0" step=".0001" value="${a(r.urate)}"></td><td><input data-edit="gst" type="number" min="0" max="100" step=".01" value="${a(r.gst)}"></td><td><button type="button" class="sec os-edit-save">Save</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${isPosted ? `<h4>Submitted batch editor</h4><div class="os-table-wrap"><table class="os-table os-grid os-edit"><thead><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th class="c-r">Pack</th><th class="c-r">Qty</th><th class="c-r">Srate</th><th class="c-r">Prate</th><th class="c-r">Urate</th><th class="c-r">GST %</th><th class="c-r">Net Amount</th><th></th></tr></thead><tbody id="os-edit-rows">${rows.map((r, i) => `<tr data-index="${i}"><td data-label="Medicine" class="c-item">${esc(r.item)}${r.distributor ? `<small class="os-sub">${esc(r.distributor)}</small>` : ''}</td><td data-label="Batch"><input data-edit="batch" value="${a(r.batch)}"></td><td data-label="Expiry" class="c-exp"><input data-edit="exp" type="date" value="${a(r.exp)}"></td><td data-label="Pack"><input data-edit="pack" type="number" min=".001" step="any" value="${a(r.pack)}"></td><td data-label="Qty"><input data-edit="qty" type="number" min=".001" step="any" value="${a(r.qty)}"></td><td data-label="Srate"><input data-edit="srate" type="number" min="0" step=".01" value="${a(r.srate)}"></td><td data-label="Prate"><input data-edit="prate" type="number" min="0" step=".01" value="${a(r.prate)}"></td><td data-label="Urate"><input data-edit="urate" type="number" min="0" step=".0001" value="${a(r.urate)}"></td><td data-label="GST %"><input data-edit="gst" type="number" min="0" max="100" step=".01" value="${a(r.gst)}"></td><td data-label="Net Amount" class="c-net"><output data-net>${rupees(netAmount(r.prate, r.pack, r.qty))}</output></td><td class="c-act"><button type="button" class="sec os-edit-save">Save</button></td></tr>`).join('')}</tbody></table></div>` : ''}
     </section>`;
   };
   const collect = () => [...panel.querySelectorAll('#os-rows tr[data-index]')].map(tr => {
@@ -241,6 +250,17 @@ export async function mountInitialStock(panel, prof) {
       const units = collect().reduce((s, r) => s + (r.pack > 0 && r.qty > 0 ? r.pack * r.qty : 0), 0);
       const t = panel.querySelector('#os-total'); if (t) t.textContent = units.toLocaleString('en-IN');
     }
+    // Net Amount = (Prate ÷ Pack) × Qty, live for the row and the total
+    if (e.target.matches('[data-field="pack"],[data-field="qty"],[data-field="prate"]')) {
+      const tr = e.target.closest('tr'), f = k => tr.querySelector(`[data-field="${k}"]`)?.value;
+      const out = tr.querySelector('[data-net]'); if (out) out.textContent = rupees(netAmount(num(f('prate')), num(f('pack')), num(f('qty'))));
+      const tot = round2(collect().reduce((s, r) => s + netAmount(r.prate, r.pack, r.qty), 0));
+      const t = panel.querySelector('#os-net'); if (t) t.textContent = rupees(tot);
+    }
+    if (e.target.matches('[data-edit="pack"],[data-edit="qty"],[data-edit="prate"]')) {
+      const tr = e.target.closest('tr'), f = k => tr.querySelector(`[data-edit="${k}"]`)?.value;
+      const out = tr.querySelector('[data-net]'); if (out) out.textContent = rupees(netAmount(num(f('prate')), num(f('pack')), num(f('qty'))));
+    }
   });
   panel.addEventListener('click', async e => {
     const target = e.target.closest('button, label') || e.target;
@@ -260,8 +280,8 @@ export async function mountInitialStock(panel, prof) {
         if (error) throw error;
         await loadMasters(); await loadDraft();
         if (target.id === 'os-submit') {
-          const summary = data.map((r, i) => `${i + 1}. ${r.item} / ${r.batch} — ${r.pack} × ${r.qty} = ${r.pack * r.qty} units · Exp ${r.exp} · MRP ₹${r.srate}/pack · GST ${r.gst}%${r.distributor ? ` · ${r.distributor}` : ''}`).join('\n');
-          if (!confirm(`CONFIRM INITIAL STOCK\n\n${summary}\n\nThis creates live stock batches and cannot be undone from this screen. Continue?`)) { render(); msg('Draft saved. Not submitted.'); return; }
+          const summary = data.map((r, i) => `${i + 1}. ${r.item} / ${r.batch} — ${r.pack} × ${r.qty} = ${r.pack * r.qty} units · Exp ${r.exp} · MRP ₹${r.srate}/pack · GST ${r.gst}% · Net ${rupees(netAmount(r.prate, r.pack, r.qty))}${r.distributor ? ` · ${r.distributor}` : ''}`).join('\n');
+          if (!confirm(`CONFIRM INITIAL STOCK\n\n${summary}\n\nTotal Net Amount (stock purchase cost): ${rupees(round2(data.reduce((s, r) => s + netAmount(r.prate, r.pack, r.qty), 0)))}\n\nThis creates live stock batches and cannot be undone from this screen. Continue?`)) { render(); msg('Draft saved. Not submitted.'); return; }
           const { error: submitError } = await sb.rpc('opening_stock_submit');
           if (submitError) throw submitError;
           await loadDraft(); render(); msg('Initial stock submitted. It is now available in billing.', 'success');
