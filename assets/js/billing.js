@@ -8,6 +8,7 @@ import { esc, inr } from './utils.js';
 import { friendly, safeQ } from './ui.js';
 import { showInvoice } from './invoice.js';
 import { openAllBills, openDayClose } from './day-close.js';
+import { openNoteForm, addDays as ndAdd, todayIST as ndToday } from './note-form.js';
 import { calcLine, validateLineInput, summarize, detectAnomalies, explainAllocation, GST_FALLBACK_RATES } from './billing-engine.js';
 import { mountAssistant } from './billing-assistant.js';
 import { icon, setNotifications } from './brand-shell.js';
@@ -176,6 +177,7 @@ $('view').innerHTML = `
           <button type="button" data-qa="last">${I.printer}<span>Print Last Bill</span></button>
           <button type="button" data-qa="allbills">${I.printer}<span>All Bills for Today</span></button>
           <button type="button" data-qa="dayclose">${I.doc}<span>Close Day</span></button>
+          <button type="button" data-qa="request">${I.doc}<span>Medicine Request</span></button>
           <button type="button" data-qa="clear" class="danger">${I.trash}<span>Clear Cart</span></button>
         </div>
       </section>
@@ -1106,6 +1108,13 @@ async function runSearch(fromEnter = false) {
       <span class="medicine-result-side">${warning}${stock}</span>
     </button>`;
   }).join('') || '<div class="pos-res-empty">No matching medicine.</div>';
+  // Out of stock or not stocked → note the customer's request for the team (Notes page).
+  const outs = medicines.filter(m => m.available_stock <= 0);
+  if (!medicines.length || outs.length) {
+    const m1 = outs.length === 1 ? outs[0] : null;
+    const label = m1 ? `${m1.name} ${m1.strength || ''}`.trim() : raw;
+    $('res').insertAdjacentHTML('beforeend', `<button type="button" class="pos-res-req" data-req='${esc(JSON.stringify({ id: m1?.id || null, name: label }))}'>${I.doc}<span>Customer wants “${esc(label)}”? <b>Add to medicine requests</b></span></button>`);
+  }
   paintResults();
 }
 $('q').oninput = () => {
@@ -1124,6 +1133,8 @@ $('q').addEventListener('keydown', e => {
 });
 $('res').addEventListener('mousedown', e => e.preventDefault());
 $('res').onclick = e => {
+  const rq = e.target.closest('[data-req]');
+  if (rq) { const m = JSON.parse(rq.dataset.req); closeResults(); $('q').value = ''; openMedicineRequest(m); return; }
   const b = e.target.closest('.medicine-result');
   if (b) addFromSearch(results[+b.dataset.i]);
 };
@@ -1711,6 +1722,7 @@ document.querySelector('.pos-qa').onclick = e => {
   else if (act === 'last') printLastBill();
   else if (act === 'allbills') openAllBills(sb, prof);
   else if (act === 'dayclose') openDayClose(sb, prof);
+  else if (act === 'request') openMedicineRequest({});
   else if (act === 'clear') clearCart();
 };
 
@@ -1855,3 +1867,14 @@ if (startCustomer) {
 }
 $('allBillsBtn').onclick = () => openAllBills(sb, prof);
 $('dayCloseBtn').onclick = () => openDayClose(sb, prof);
+// Medicine request (Notes): pre-filled with the medicine and the customer on the bill.
+async function openMedicineRequest(m = {}) {
+  let team = [];
+  try { const { data } = await sb.rpc('notes_team'); team = data || []; } catch { /* optional */ }
+  openNoteForm(sb, {
+    team,
+    seed: { kind: 'request', medicine_id: m.id || null, medicine_name: m.name || '', due_date: ndAdd(ndToday(), 2),
+            customer_id: cust?.id || null, customer_name: cust?.name || '', customer_phone: cust?.phone || '' },
+    onSaved: () => note('Medicine request saved in Notes. The team will see it until it is collected.')
+  });
+}

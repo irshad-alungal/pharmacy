@@ -8,13 +8,13 @@ const ADMIN_ROLES = ['super_admin', 'admin', 'admin_staff'];
 const ALL_PAGES = [
   'dashboard', 'billing', 'delivery', 'medicines', 'inventory', 'purchases',
   'distributors', 'customers', 'sales', 'returns', 'expenses', 'finance',
-  'reports', 'whatsapp', 'staff', 'documents', 'settings', 'audit-logs'
+  'reports', 'whatsapp', 'notes', 'staff', 'documents', 'settings', 'audit-logs'
 ];
 
-// Every staff member (any staff role) sees the same nine pages, in this order:
-// Billing, Delivery, Medicines, Inventory, Customers, Sales, Returns, Distributors, WhatsApp.
+// Every staff member (any staff role) sees the same ten pages, in this order:
+// Billing, Delivery, Medicines, Inventory, Customers, Sales, Returns, Distributors, WhatsApp, Notes.
 // Money totals are hidden from staff on those pages (see isAdminRole).
-const STAFF_PAGES = ['billing', 'delivery', 'medicines', 'inventory', 'customers', 'sales', 'returns', 'distributors', 'whatsapp'];
+const STAFF_PAGES = ['billing', 'delivery', 'medicines', 'inventory', 'customers', 'sales', 'returns', 'distributors', 'whatsapp', 'notes'];
 const ROLE_PAGES = {
   pharmacist: STAFF_PAGES,
   billing_staff: STAFF_PAGES,

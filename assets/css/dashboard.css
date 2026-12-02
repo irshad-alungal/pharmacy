@@ -449,3 +449,7 @@ body.pp-brand-body { --bg: #f4f6f9; --fg: #0f1d33; --card: #fff; --line: #dfe5ec
   .pp-bottom-nav { padding-left: 6px !important; padding-right: 6px !important; gap: 2px !important; }
   .pp-bottom-nav a, .pp-bottom-nav button { font-size: .7rem !important; letter-spacing: -.01em; padding: 7px 0 !important; }
 }
+/* v83: Notes badge in the menu */
+.pp-nav-link { position: relative; }
+.pp-nav-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #f59e0b; color: #fff; font: 700 .7rem/20px Inter, system-ui, sans-serif; text-align: center; }
+.pp-nav-badge.late { background: #ef4444; }

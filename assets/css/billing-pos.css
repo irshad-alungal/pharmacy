@@ -492,3 +492,6 @@
   .pos-table tr.group-row .c-shelf, .pos-table tr.group-row .c-gst { display: none !important; }
   .pos-table tr.batch-row .c-gst { display: none; }
 }
+/* v83: "Add to medicine requests" row in the search results */
+.pos-res-req { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; border-top: 1px dashed #c7d7fe; background: #f5f8ff; padding: 11px 14px; text-align: left; font: 600 .86rem Inter, system-ui, sans-serif; color: #344054; cursor: pointer; }
+.pos-res-req:hover { background: #e8efff; } .pos-res-req b { color: #1d4ed8; } .pos-res-req svg { width: 18px; height: 18px; color: #1d4ed8; flex: none; }

@@ -1,7 +1,7 @@
 // Pallikkal Pharmacy branded application shell (navy sidebar, top bar,
 // mobile header + bottom navigation). Used by pages that opt in with
 // mountShell(page, title, { layout: 'brand' }).
-import { esc } from './supabase-client.js';
+import { esc, sb } from './supabase-client.js';
 
 // Lucide-style 24px stroke icons.
 const P = {
@@ -31,7 +31,8 @@ const P = {
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7"/><path d="m17 6 3 3"/>',
   close: '<path d="M18 6 6 18M6 6l12 12"/>',
-  user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 21c.8-4 3.8-6.5 7.5-6.5s6.7 2.5 7.5 6.5"/>'
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 21c.8-4 3.8-6.5 7.5-6.5s6.7 2.5 7.5 6.5"/>',
+  note: '<path d="M5 3h10l4 4v14H5Z"/><path d="M15 3v4h4"/><path d="M8.5 11h7M8.5 14.5h7M8.5 18h4"/>'
 };
 export const icon = (name, cls = '') =>
   `<svg class="pp-ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
@@ -49,6 +50,7 @@ const NAV = [
   ['returns', 'Returns', 'undo'],
   ['distributors', 'Distributors', 'truck'],
   ['whatsapp', 'WhatsApp', 'chat'],
+  ['notes', 'Notes', 'note'],
   ['purchases', 'Purchases', 'bag'],
   ['expenses', 'Expenses', 'wallet'],
   ['finance', 'Finance', 'finance'],
@@ -77,7 +79,7 @@ export function brandShellMarkup(page, prof, canAccess) {
   const items = NAV.filter(([p]) => canAccess(p));
   const cut = NAV.findIndex(n => n[0] === MORE_FROM);
   const primary = items.filter(n => NAV.indexOf(n) < cut), extra = items.filter(n => NAV.indexOf(n) >= cut);
-  const link = ([p, l, ic]) => `<a href="${p}.html" class="pp-nav-link${p === page ? ' active' : ''}"${p === page ? ' aria-current="page"' : ''}>${icon(ic)}<span>${esc(l)}</span></a>`;
+  const link = ([p, l, ic]) => `<a href="${p}.html" class="pp-nav-link${p === page ? ' active' : ''}"${p === page ? ' aria-current="page"' : ''}>${icon(ic)}<span>${esc(l)}</span>${p === 'notes' ? '<b class="pp-nav-badge" id="ppNotesBadge" hidden></b>' : ''}</a>`;
   const name = displayName(prof);
   const home = canAccess('billing') ? 'billing.html' : `${items[0]?.[0] || 'dashboard'}.html`;
   return `
@@ -122,7 +124,21 @@ export function brandShellMarkup(page, prof, canAccess) {
   </div>`;
 }
 
+// Notes badge in the menu: items overdue or due today (migration 0040).
+export async function refreshNotesBadge() {
+  const b = document.getElementById('ppNotesBadge');
+  if (!b) return;
+  try {
+    const { data, error } = await sb.rpc('notes_summary');
+    if (error || !data) { b.hidden = true; return; }
+    const n = (Number(data.overdue) || 0) + (Number(data.due_today) || 0);
+    b.textContent = n > 99 ? '99+' : String(n); b.hidden = !n;
+    b.title = `${data.overdue || 0} overdue · ${data.due_today || 0} due today`;
+    b.classList.toggle('late', Number(data.overdue) > 0);
+  } catch { b.hidden = true; }
+}
 export function wireBrandShell() {
+  setTimeout(refreshNotesBadge, 400);
   const $ = id => document.getElementById(id);
   const side = $('ppSidebar'), scrim = $('ppScrim');
   const openNav = () => { side.classList.add('open'); scrim.hidden = false; };
