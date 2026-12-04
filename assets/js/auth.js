@@ -18,11 +18,12 @@ export const signIn = async (email, password) => {
   return result;
 };
 
-export const signOut = async () => {
+// After signing out, go back to the sign-in page (the home page has no login links any more).
+export const signOut = async (loginPage = 'staff-login.html') => {
   clearDailyLogin();
   await sb.rpc('end_work_session', { p_reason: 'manual' });
   await sb.auth.signOut();
-  location.href = 'index.html';
+  location.href = loginPage;
 };
 
 export const resetPassword = email =>

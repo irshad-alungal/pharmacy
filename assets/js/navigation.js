@@ -76,7 +76,7 @@ export async function mountShell(page, title, opts = {}) {
 
   document.getElementById('so').onclick = e => {
     e.preventDefault();
-    signOut();
+    signOut(['super_admin', 'admin'].includes(prof.role) ? 'admin-login.html' : 'staff-login.html');
   };
 
   if (!can(prof.role, page)) {
