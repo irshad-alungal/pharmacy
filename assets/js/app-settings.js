@@ -1,11 +1,21 @@
 // Shared pharmacy settings (0033). Pages read a local copy synchronously (invoice printing,
 // billing payment buttons, dashboard alerts); loadSettings() refreshes it from the database.
 // No imports, so invoice.js can use it on every page.
-export const APP_VERSION = '83.0';
-export const APP_BUILD = '2026-12-02';
+export const APP_VERSION = '84.0';
+export const APP_BUILD = '2026-12-04';
+// Public address of the software. Customer invoice links and password-reset links always use it,
+// so nothing points to the old GitHub address. Local testing (localhost) keeps its own address.
+export const SITE_URL = 'https://pallikkalpharmacy.in/';
+export function siteBase() {
+  try {
+    if (/^(localhost|127\.0\.0\.1|\[::1\]|.*\.localhost|.*\.test)$/i.test(location.hostname) || location.protocol === 'file:')
+      return location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
+  } catch { /* no window */ }
+  return SITE_URL;
+}
 export const DEFAULTS = {
   general: { language: 'en', date_format: 'DD MMM YYYY', time_format: '12h', currency: 'INR', low_stock_alerts: true, expiry_alerts: true, auto_backup: false, invoice_logo: true },
-  invoice: { default_format: 'thermal', show_gstin: true, show_drug_licence: true, show_patient: true, terms: '', show_upi: false, signature_line: false, qr_mode: 'whatsapp', qr_link: '', qr_phone: '', qr_caption: '' },
+  invoice: { default_format: 'thermal', show_gstin: true, show_drug_licence: true, show_patient: true, terms: '', show_upi: false, signature_line: false, qr_mode: 'whatsapp', qr_link: '', qr_phone: '', qr_caption: '', instagram: '', website: 'pallikkalpharmacy.in' },
   payments: { enabled: ['cash', 'card', 'upi', 'wallet', 'credit', 'split'], default_method: 'cash', upi_id: '', upi_name: '' },
   notifications: { expiry_days: 30, deliveries: true, expense_drafts: true, deactivations: true, backup_reminder: true },
   license: { type: 'Professional', valid_to: '', licensed_to: '' },

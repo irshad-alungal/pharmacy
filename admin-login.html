@@ -48,6 +48,7 @@ import { sb, SUPABASE_URL, SUPABASE_ANON_KEY } from './assets/js/supabase-client
 import { signIn } from './assets/js/auth.js';
 import { completeDailyLogin } from './assets/js/daily-session.js';
 import { homePage } from './assets/js/permissions.js';
+import { siteBase } from './assets/js/app-settings.js';
 import { $, wirePasswords, say, busy, markBad, nextPage, dialog } from './assets/js/auth-ui.js';
 
 const form = $('f'), user = $('e'), password = $('p'), message = $('m'), button = $('loginBtn');
@@ -120,7 +121,7 @@ $('forgot').addEventListener('click', () => {
     const msg = d.querySelector('#fpMsg'), btn = d.querySelector('#fpBtn'), v = em.value.trim();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { say(msg, 'Enter a valid email address.', 'error'); return markBad(em); }
     busy(btn, true, 'Sending…');
-    const { error } = await sb.auth.resetPasswordForEmail(v, { redirectTo: location.origin + location.pathname.replace(/[^/]*$/, 'change-password.html?mode=reset') });
+    const { error } = await sb.auth.resetPasswordForEmail(v, { redirectTo: siteBase() + 'change-password.html?mode=reset' });
     busy(btn, false);
     say(msg, error ? (/rate|seconds/i.test(error.message) ? 'Please wait a minute before asking again.' : error.message) : 'If this email belongs to an account, a reset link is on its way. Open it on this device.', error ? 'error' : 'ok');
   });

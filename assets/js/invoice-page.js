@@ -5,6 +5,7 @@
 // status with credit, credit notes, delivery status and rider, customer link status, e-mail invoice,
 // copy link / number, barcode, amount in words, search by invoice number, ← → keys.
 import { sb } from './supabase-client.js';
+import { siteBase } from './app-settings.js';
 import { mountShell } from './navigation.js';
 import { setNotifications } from './brand-shell.js';
 import { searchBox, mountGlobalSearch } from './global-search.js';
@@ -223,7 +224,7 @@ function draw() {
 
 // ------------------------------------------------------------------ actions
 async function shareLink() {
-  const { data, error } = await sb.rpc('invoice_share_link', { p_invoice: ID, p_base_url: location.href });
+  const { data, error } = await sb.rpc('invoice_share_link', { p_invoice: ID, p_base_url: siteBase() + 'invoice-view.html' });
   if (error) throw error;
   if (!data?.link) throw new Error('Could not build the link.');
   X = { ...(X || {}), share_link: X?.share_link || { expires_at: data.expires_at, views: 0 } };

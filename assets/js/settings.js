@@ -14,7 +14,7 @@ import { friendly } from './ui.js';
 import { setNotifications } from './brand-shell.js';
 import { searchBox, mountGlobalSearch } from './global-search.js';
 import { APP_VERSION, APP_BUILD, DEFAULTS, storeSettings, fmtDateWith, fmtTimeWith } from './app-settings.js';
-import { invoiceHTML } from './invoice.js';
+import { invoiceHTML, igHandle, webText } from './invoice.js';
 import { exportBackup } from './backup.js';
 
 const prof = await mountShell('settings', 'Settings', { layout: 'brand' });
@@ -698,6 +698,11 @@ RENDER.invoice = () => {
           ${field('iGstin', 'GSTIN', p.gstin, 'maxlength="15" style="text-transform:uppercase" placeholder="Leave empty until you have one"', false, 'optional · 15 characters')}
           ${area('iDlNos', 'Drug licence number(s)', Array.isArray(p.drug_licence_nos) ? p.drug_licence_nos.join('\n') : '', 'rows="2" placeholder="e.g. KL-MPM-123456"', 'one per line · printed on every bill')}
         </div><small class="dl-muted">Same as Business Information. Change them here whenever the numbers change; new prints use them at once.</small></div>
+      <div class="sg-box">${subh(I.link, 'Instagram and website (bill footer)', '<small class="dl-muted">Printed under the thank-you note · leave empty to hide</small>')}
+        <div class="md-form-grid sg-form">
+          ${field('iIg', 'Instagram ID', iv.instagram ? '@' + igHandle(iv.instagram) : '', 'maxlength="80" autocomplete="off" placeholder="@pallikkalpharmacy"', false, 'your ID or profile link')}
+          ${field('iWeb', 'Website', iv.website, 'maxlength="120" autocomplete="off" placeholder="pallikkalpharmacy.in"', false, 'printed without https://')}
+        </div></div>
       <div class="sg-box">${subh(I.print, 'QR code at the bottom of the bill')}
         <div class="md-form-grid sg-form">
           <div class="pos-field"><label for="iQrMode">QR code opens</label><select id="iQrMode">
@@ -736,11 +741,13 @@ RENDER.invoice = () => {
   draw();
 };
 const invoiceOpts = () => ({ default_format: v('iFmt'), terms: v('iTerms').trim(), show_gstin: c('iGst'), show_drug_licence: c('iDl'), show_patient: c('iPat'), show_upi: c('iUpi'), signature_line: c('iSign'),
-  qr_mode: v('iQrMode') || 'whatsapp', qr_link: v('iQrLink').trim(), qr_phone: v('iQrPhone').replace(/[^\d+]/g, ''), qr_caption: v('iQrCap').trim() });
+  qr_mode: v('iQrMode') || 'whatsapp', qr_link: v('iQrLink').trim(), qr_phone: v('iQrPhone').replace(/[^\d+]/g, ''), qr_caption: v('iQrCap').trim() , instagram: igHandle(v('iIg')), website: webText(v('iWeb')) });
 SAVE.invoice = async () => {
   const prefix = v('iPrefix').trim();
   const gstin = v('iGstin').trim().toUpperCase(), dls = v('iDlNos').split('\n').map(x => x.trim()).filter(Boolean);
   if (gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)) throw new Error('GSTIN looks wrong — it has 15 characters, e.g. 32ABCDE1234F1Z5. Leave it empty if you do not have one yet.');
+  if (v('iIg').trim() && !/^[A-Za-z0-9._]{1,30}$/.test(igHandle(v('iIg')))) throw new Error('Instagram ID can have letters, numbers, dots and underscores (up to 30), e.g. @pallikkalpharmacy.');
+  if (v('iWeb').trim() && !/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+(\/[^\s]*)?$/.test(webText(v('iWeb')))) throw new Error('Website looks wrong — e.g. pallikkalpharmacy.in');
   if (v('iQrMode') === 'link' && !v('iQrLink').trim()) throw new Error('Enter the link or text for the QR code, or choose another QR option.');
   if (v('iQrMode') === 'upi' && !S.payments.upi_id) throw new Error('Add your UPI ID under Payment Methods to print a UPI QR code.');
   if (!/^[A-Za-z0-9/-]{1,12}$/.test(prefix)) throw new Error('Invoice prefix: 1–12 letters, numbers, - or /.');

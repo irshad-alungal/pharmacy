@@ -1,6 +1,6 @@
 # PALLIKKAL MEDICALS pharmacy management
 
-**Current version: 53.** See `RELEASE_NOTES_V53.md` for what changed, how to deploy, and the database checks.
+**Current version: 84.** See `FINAL_V84.md` for what changed and how to deploy. Live address: https://pallikkalpharmacy.in
 
 ---
 
@@ -8,7 +8,7 @@
 ## Setup
 1. Supabase > SQL Editor: run `database/schema.sql`, then `database/bootstrap-admin.sql` (links your existing Auth user to super_admin).
 2. Put your project URL and publishable key in `assets/js/supabase-client.js`.
-3. Serve statically (GitHub Pages) and sign in at `index.html` with the existing account.
+3. Serve statically (Hostinger · https://pallikkalpharmacy.in) and sign in at `index.html` with the existing account.
 4. Add medicines and batches (Table Editor, as the admin) to try billing.
 ## Included
 Schema (core tables), RLS, role helper, confidential purchase_price column, transactional `finalize_sale` (expiry/quarantine/stock checks, server-side pricing, audit log), login, billing counter.

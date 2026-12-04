@@ -1,3 +1,4 @@
+import { siteBase } from './app-settings.js';
 // Send a bill's invoice on WhatsApp (free, one tap). Used by Billing (automatically after a bill)
 // and by the invoice dialog ("Send on WhatsApp"). The message and its private invoice link come
 // from whatsapp_queue_invoice (0030); WhatsApp opens with the text filled in and staff press Send.
@@ -8,7 +9,7 @@ const R = n => new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximu
 const waNo = v => { let d = String(v || '').replace(/\D/g, ''); if (d.length === 10) d = '91' + d; else if (d.length === 11 && d.startsWith('0')) d = '91' + d.slice(1); return d.length >= 10 ? d : ''; };
 
 export async function prepareInvoice(sb, invoiceId) {
-  const { data, error } = await sb.rpc('whatsapp_queue_invoice', { p_invoice: invoiceId, p_base_url: location.href });
+  const { data, error } = await sb.rpc('whatsapp_queue_invoice', { p_invoice: invoiceId, p_base_url: siteBase() + 'invoice-view.html' });
   if (error) throw error;
   return data;
 }

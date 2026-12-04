@@ -7,6 +7,7 @@
 import { sb } from './supabase-client.js';
 import { mountShell } from './navigation.js';
 import { esc } from './utils.js';
+import { siteBase } from './app-settings.js';
 import { friendly } from './ui.js';
 import { setNotifications } from './brand-shell.js';
 import { searchBox, mountGlobalSearch } from './global-search.js';
@@ -102,7 +103,6 @@ let settings = { auto_invoice: true, open_after_bill: true, attach_link_offers: 
 let has30 = true, ov = null, templates = [], campaigns = [], convs = [], activity = [], actTotal = 0, actPage = 0;
 let customers = null;
 const PER = 10;
-const siteBase = () => location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
 
 $('view').innerHTML = `
 <div class="pos dl md pur wa">
@@ -951,7 +951,7 @@ function showSettings() {
       <label class="wa-switch"><input type="checkbox" id="sOpen" ${settings.open_after_bill ? 'checked' : ''} ${can ? '' : 'disabled'}><span></span><b>Open WhatsApp straight after the bill</b><small>The counter only has to press Send. If off, the bill shows a "Send on WhatsApp" button and the message waits in the list.</small></label>
       <label class="wa-switch"><input type="checkbox" id="sLink" ${settings.attach_link_offers ? 'checked' : ''} ${can ? '' : 'disabled'}><span></span><b>Add the photo link to campaign messages</b><small>Customers can open the offer photo even when it is not pasted into the chat.</small></label>
       <div class="pos-field"><label for="sSig">Signature added to every message <small class="dl-muted">(optional)</small></label><input id="sSig" maxlength="200" placeholder="e.g. — Pallikkal Pharmacy, Ph 0486-2000000" value="${esc(settings.signature || '')}" ${can ? '' : 'disabled'}></div>
-      <p class="wa-note">${I.link} Invoice links point to <b>${esc(settings.base_url || siteBase())}invoice-view.html</b>. Links work for 180 days and show no diagnosis, doctor or address.</p>
+      <p class="wa-note">${I.link} Invoice links point to <b>${esc(siteBase())}invoice-view.html</b>. Links work for 180 days and show no diagnosis, doctor or address.</p>
     </div>
     <p class="pos-form-msg" id="sErr"></p>
     <div class="wa-dlg-foot">${can ? '<button type="button" class="pos-btn pos-btn-solid" id="sSave">Save settings</button>' : '<span class="dl-muted">Only Admin can change these settings.</span>'}</div>`, 'wa-compose');

@@ -48,13 +48,14 @@ export const PRINT_CSS = `<style>
 .ppb .lg{display:block;margin:0 auto 4px;max-width:62mm;max-height:19mm;height:auto}
 .ppb .qr{margin:6px auto 2px;width:30mm}.ppb .qr svg{display:block;width:30mm;height:30mm}
 .ppb .thx{font-size:13.5px;font-weight:900;margin-top:6px}
+.ppb .soc{font-size:12px;font-weight:800;margin-top:3px;line-height:1.35;word-break:break-word}
 .ppb .it{margin:3px 0}.ppb .cut{border-top:2px dashed #000;margin:10px 0 8px;text-align:center;font-size:11px}
 .ppb table{width:100%;border-collapse:collapse}.ppb td,.ppb th{padding:2px 1px;vertical-align:top;text-align:left;font-size:11.5px}
 .ppb th{border-bottom:1.6px solid #000}.ppb td.n,.ppb th.n{text-align:right}
 .ppa{width:190mm;font:13px/1.45 Arial,Helvetica,sans-serif;color:#000;background:#fff;padding:2mm}
 .ppa hr{border:0;border-top:1px solid #000;margin:6px 0}.ppa .c{text-align:center}.ppa .r{display:flex;justify-content:space-between;gap:8px}
 .ppa .lg{display:block;margin:0 auto 4px;max-height:56px;max-width:220px}.ppa .shop{font-size:20px;font-weight:800}.ppa .ttl{font-size:16px;font-weight:800;letter-spacing:.5px}
-.ppa .tot{font-size:16px;font-weight:800}.ppa .qr{width:28mm;margin:6px auto 2px}.ppa .qr svg{display:block;width:28mm;height:28mm}.ppa .thx{font-weight:700;margin-top:8px}
+.ppa .tot{font-size:16px;font-weight:800}.ppa .qr{width:28mm;margin:6px auto 2px}.ppa .qr svg{display:block;width:28mm;height:28mm}.ppa .thx{font-weight:700;margin-top:8px}.ppa .soc{font-size:12px;font-weight:600;margin-top:3px}
 .ppa table{width:100%;border-collapse:collapse}.ppa th{border-bottom:1px solid #000;text-align:left}.ppa td.n,.ppa th.n{text-align:right}
 </style>`;
 
@@ -96,10 +97,20 @@ export function shopHeader(shop = {}, S = cachedSettings(), th = true, title = '
     ${shop.gstin && S.invoice.show_gstin !== false ? `<div>GSTIN: ${e(shop.gstin)}</div>` : ''}${dl && S.invoice.show_drug_licence !== false ? `<div>D.L. No: ${e(dl)}</div>` : ''}
     ${title ? `<div class="ttl">${title}</div>` : ''}</div><hr>`;
 }
-// Footer: thank-you note and QR code.
+// Instagram ID and website printed in the footer (Settings → Print & Invoice).
+export const igHandle = v => String(v || '').trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/[/?#].*$/, '').replace(/^@+/, '');
+export const webText = v => String(v || '').trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/+$/, '');
+export function socialLines(S = cachedSettings()) {
+  const iv = S.invoice || {}, ig = igHandle(iv.instagram), w = webText(iv.website), out = [];
+  if (ig) out.push(`Instagram: @${ig}`);
+  if (w) out.push(`Website: ${w}`);
+  return out;
+}
+// Footer: thank-you note, Instagram / website and QR code.
 export function shopFooter(shop = {}, S = cachedSettings(), qr = null, { thanks = true } = {}) {
   const t = String(shop.footer_note || '').trim() || THANKS_DEFAULT;
-  return `${thanks ? `<div class="c thx">${e(t)}</div>` : ''}${qr ? `<div class="c"><div class="qr">${qrSvg(qr.text)}</div>${qr.caption ? `<div class="sm">${e(qr.caption)}</div>` : ''}</div>` : ''}`;
+  const soc = socialLines(S);
+  return `${thanks ? `<div class="c thx">${e(t)}</div>` : ''}${soc.length ? `<div class="c soc">${soc.map(x => `<div>${e(x)}</div>`).join('')}</div>` : ''}${qr ? `<div class="c"><div class="qr">${qrSvg(qr.text)}</div>${qr.caption ? `<div class="sm">${e(qr.caption)}</div>` : ''}</div>` : ''}`;
 }
 const wrap = (th, inner) => `${PRINT_CSS}<div class="${th ? 'ppb' : 'ppa'}" style="${th ? 'width:72mm' : 'width:190mm'}">${inner}</div>`;
 
@@ -190,6 +201,7 @@ export function buildPdf(JsPDF, d, fmt, assets = {}) {
     nl(1); for (const t of d.tax_summary) { T(`GST ${t.rate}%: taxable ${R(t.taxable)}, tax ${R(t.tax)}`, M, { s: th ? 7.8 : 9 }); nl(); }
     for (const x of extras()) wrapT(x, W - 2 * M, { s: th ? 7.8 : 9 });
     nl(2); wrapT(String(s.footer_note || '').trim() || THANKS_DEFAULT, W - 2 * M, { a: 'center', b: 1, s: th ? 9.4 : 11 });
+    for (const x of socialLines(S)) wrapT(x, W - 2 * M, { a: 'center', b: 1, s: th ? 8.4 : 9.5 });
     const qr = qrFor(s, S, i.total, i.invoice_no);
     if (qr) {
       try {

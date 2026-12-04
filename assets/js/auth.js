@@ -1,6 +1,7 @@
 
 import { sb } from './supabase-client.js';
 import { clearDailyLogin } from './daily-session.js';
+import { siteBase } from './app-settings.js';
 
 export const signIn = async (email, password) => {
   const result = await sb.auth.signInWithPassword({ email, password });
@@ -26,5 +27,5 @@ export const signOut = async () => {
 
 export const resetPassword = email =>
   sb.auth.resetPasswordForEmail(email, {
-    redirectTo: location.origin + location.pathname.replace(/[^/]*$/, 'reset-password.html')
+    redirectTo: siteBase() + 'change-password.html?mode=reset'
   });
