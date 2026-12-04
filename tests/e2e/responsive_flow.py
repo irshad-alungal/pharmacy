@@ -5,8 +5,8 @@ from playwright.sync_api import sync_playwright
 BASE = 'http://localhost:8790'
 U = {'super_admin': '0c000000-0000-0000-0000-000000000001', 'billing_staff': '0c000000-0000-0000-0000-000000000002', 'inventory_staff': '0c000000-0000-0000-0000-000000000003'}
 TODAY = datetime.datetime.now(zoneinfo.ZoneInfo('Asia/Kolkata')).strftime('%Y-%m-%d')
-ADMIN = ['dashboard', 'billing', 'delivery', 'medicines', 'inventory', 'customers', 'sales', 'returns', 'distributors', 'whatsapp', 'notes', 'purchases', 'expenses', 'finance', 'reports', 'staff', 'documents', 'settings', 'audit-logs']
-STAFF = ['billing', 'delivery', 'medicines', 'inventory', 'customers', 'sales', 'returns', 'distributors', 'whatsapp', 'notes']
+ADMIN = ['dashboard', 'billing', 'delivery', 'medicines', 'inventory', 'customers', 'sales', 'returns', 'dc-notes', 'distributors', 'whatsapp', 'notes', 'purchases', 'expenses', 'finance', 'reports', 'staff', 'documents', 'settings', 'audit-logs']
+STAFF = ['billing', 'delivery', 'medicines', 'inventory', 'customers', 'sales', 'returns', 'dc-notes', 'distributors', 'whatsapp', 'notes']
 P = F = 0
 def ok(n, c, x=''):
     global P, F

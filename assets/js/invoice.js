@@ -301,3 +301,53 @@ export function dayBillsHTML(bills, { date, layout = 'full', summary = false, fm
   const body = bills.map((b, k) => `<div class="c sm" style="margin:${k ? 8 : 2}px 0 4px">====== BILL ${k + 1} OF ${bills.length} ======</div>${billBody(b, th, S, true)}`).join('');
   return wrap(th, head + body + sum + `<div class="c sm">End of bills · ${e(day)}</div>`);
 }
+
+// ---------------------------------------------------------------- debit / credit notes (v85, migration 0042)
+// d = dc_note_get(): note fields + shop, party, party_phone, party_address, party_gstin, bill_no, bill_date, type_label, reason_label
+const DCN_TITLE = {
+  dn_distributor: ['DEBIT NOTE', 'Issued to distributor'],
+  cn_from_distributor: ['CREDIT NOTE (RECEIVED)', 'Received from distributor'],
+  dn_from_distributor: ['DEBIT NOTE (RECEIVED)', 'Received from distributor'],
+  cn_customer: ['CREDIT NOTE', 'Issued to customer'],
+  dn_customer: ['DEBIT NOTE', 'Issued to customer']
+};
+export const dcnEffect = d => ({
+  dn_distributor: 'Amount reduced from what we owe this distributor.',
+  cn_from_distributor: 'Amount reduced from what we owe this distributor.',
+  dn_from_distributor: 'Amount added to what we owe this distributor.',
+  cn_customer: d.settlement === 'cash' ? 'Amount refunded in cash.' : d.settlement === 'upi' ? 'Amount refunded by UPI.' : 'Amount reduced from the customer\'s dues.',
+  dn_customer: d.settlement === 'cash' ? 'Amount received in cash.' : d.settlement === 'upi' ? 'Amount received by UPI.' : 'Amount added to the customer\'s dues.'
+}[d.note_type] || '');
+export function dcNoteHTML(d, fmt = 'thermal', S = cachedSettings()) {
+  const th = fmt === 'thermal', s = d.shop || {}, dist = d.party_type === 'distributor';
+  const [title, sub] = DCN_TITLE[d.note_type] || ['NOTE', ''];
+  const row = (a, b, cls = '') => `<div class="r ${cls}"><span>${a}</span><span>${b}</span></div>`;
+  const recv = d.note_type === 'cn_from_distributor' || d.note_type === 'dn_from_distributor';
+  const party = `<div>${recv ? 'From' : 'To'}: <b>${e(d.party || 'Walk-in')}</b></div>${d.party_address ? `<div class="sm">${e(d.party_address)}</div>` : ''}${d.party_phone ? `<div class="sm">Ph: ${e(d.party_phone)}</div>` : ''}${d.party_gstin ? `<div class="sm">GSTIN: ${e(d.party_gstin)}</div>` : ''}`;
+  const info = `<div>Note No: <b>${e(d.note_no || '')}</b> <span class="sm">(${e(sub)})</span></div>
+    <div>Date: ${e(fmtDateWith(d.note_date, S.general.date_format))}</div>
+    ${d.party_note_no ? `<div>${dist ? 'Distributor' : 'Party'} note no: <b>${e(d.party_note_no)}</b>${d.party_note_date ? ` <span class="sm">dated ${e(fmtDateWith(d.party_note_date, S.general.date_format))}</span>` : ''}</div>` : ''}
+    ${d.bill_no ? `<div>${dist ? 'Against purchase bill' : 'Against bill'}: <b>${e(d.bill_no)}</b>${d.bill_date ? ` <span class="sm">dated ${e(fmtDateWith(d.bill_date, S.general.date_format))}</span>` : ''}</div>` : ''}
+    ${party}<hr>`;
+  const reason = `<div><b>Reason:</b> ${e(d.reason_label || '')}${d.reason ? ` — ${e(d.reason)}` : ''}</div><hr>`;
+  const amt = `${+d.gst_rate ? row(`Taxable value`, R(d.taxable_amount)) + row(`GST ${+d.gst_rate}%`, R(d.gst_amount)) : ''}
+    ${row('NOTE AMOUNT', '₹' + R(d.amount), 'tot')}
+    <div class="sm" style="margin-top:3px">${e(dcnEffect(d))}</div>
+    ${d.status === 'cancelled' ? `<div class="c" style="margin-top:6px;font-weight:900;font-size:${th ? 15 : 18}px">*** CANCELLED ***</div>${d.cancel_reason ? `<div class="c sm">${e(d.cancel_reason)}</div>` : ''}` : ''}<hr>
+    <div class="r sm" style="margin-top:${th ? 18 : 30}px"><span>${dist ? 'Distributor' : 'Customer'}<br>__________________</span><span>For ${e(s.name || 'Pallikkal Pharmacy')}<br>__________________</span></div>`;
+  return wrap(th, shopHeader(s, S, th, title) + info + reason + amt + (dist ? '' : shopFooter(s, S, null)));
+}
+export function showDcNote(d, { auto = false, onWhatsApp = null } = {}) {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'pp-print-dlg';
+  dlg.innerHTML = `<div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-bottom:.5rem"><b style="margin-right:auto">${e(DCN_TITLE[d.note_type]?.[0] || 'Note')} ${e(d.note_no || '')}</b>
+    <select id="dfm" aria-label="Paper"><option value="thermal">Thermal 80mm</option><option value="a4"${defFmt() === 'a4' ? ' selected' : ''}>A4</option></select>
+    <button id="dpr">Print</button>${onWhatsApp ? '<button id="dwa" class="sec">WhatsApp</button>' : ''}<button id="dcl" class="sec">Close</button></div><div id="dpv" style="overflow:auto;max-height:72vh;background:#fff"></div>`;
+  document.body.appendChild(dlg);
+  const q = s => dlg.querySelector(s), fmt = () => q('#dfm').value, draw = () => { q('#dpv').innerHTML = dcNoteHTML(d, fmt()); };
+  q('#dfm').onchange = draw; q('#dpr').onclick = () => printDoc(dcNoteHTML(d, fmt()), d.note_no || 'Note', fmt());
+  if (onWhatsApp) q('#dwa').onclick = () => onWhatsApp(d);
+  q('#dcl').onclick = () => { dlg.close(); dlg.remove(); }; draw(); dlg.showModal();
+  if (auto) q('#dpr').focus();
+  return dlg;
+}

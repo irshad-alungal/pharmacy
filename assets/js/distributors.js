@@ -422,6 +422,7 @@ function menuHtml(d) {
     canPurchase && d.active ? `<a href="purchases.html?new=1&dist=${encodeURIComponent(d.id)}">${I.bill}<span>New purchase bill</span></a><a href="purchases.html?order=1&dist=${encodeURIComponent(d.id)}">${I.order}<span>New purchase order</span></a>` : '',
     canPurchase ? `<a href="purchases.html?q=${encodeURIComponent(d.name)}">${I.cart}<span>View purchases</span></a>` : '',
     isAdmin && due(d.id) > 0.005 && d.active ? b('pay', I.rupee, `Record payment (${rupees0(due(d.id))} due)`) : '',
+    isAdmin ? `<a href="dc-notes.html?new=distributor&distributor=${encodeURIComponent(d.id)}">${I.bill}<span>Debit / credit note</span></a><a href="dc-notes.html?party=${encodeURIComponent(d.id)}">${I.cart}<span>View debit / credit notes</span></a>` : '',
     ps[0] ? `<a href="${esc(callHref(ps[0]))}">${I.phone}<span>Call ${esc(ps[0])}</span></a><a href="${esc(waHref(ps[0]))}" target="_blank" rel="noopener">${I.wa}<span>WhatsApp</span></a>` : '',
     d.email ? `<a href="mailto:${esc(d.email)}">${I.mail}<span>Email</span></a>` : '',
     canWrite ? b('toggle', I.power, d.active ? 'Deactivate' : 'Activate', d.active ? 'danger' : '') : ''
@@ -590,6 +591,7 @@ async function showDistributor(d) {
       ${canPurchase && full.active ? `<a class="pos-btn pos-btn-sm pos-btn-solid" href="purchases.html?new=1&dist=${encodeURIComponent(full.id)}">${I.bill}<span>New purchase bill</span></a><a class="pos-btn pos-btn-sm" href="purchases.html?order=1&dist=${encodeURIComponent(full.id)}">${I.order}<span>New order</span></a>` : ''}
       ${isAdmin && dd > 0.005 && full.active ? `<button type="button" class="pos-btn pos-btn-sm" data-dact="pay">${I.rupee}<span>Record payment</span></button>` : ''}
       ${canWrite ? `<button type="button" class="pos-btn pos-btn-sm" data-dact="edit">${I.pencil}<span>Edit</span></button>` : ''}
+      ${isAdmin ? `<a class="pos-btn pos-btn-sm" href="dc-notes.html?new=distributor&distributor=${encodeURIComponent(full.id)}">${I.bill}<span>Debit / credit note</span></a>` : ''}
       <button type="button" class="pos-btn pos-btn-sm" data-dact="print">${I.print}<span>Statement</span></button>
     </div>
     ${ords.length ? `<h4>Open purchase orders (${ords.length})</h4><div class="dl-table-wrap"><table class="dl-table md-plain"><thead><tr><th>Order</th><th>Date</th><th>Expected</th><th class="c-r">Received</th><th>Status</th></tr></thead><tbody>${ords.map(o => `<tr><td><a href="purchases.html?tab=${o.status === 'partial' ? 'partial' : 'ordered'}">${esc(o.po_no)}</a></td><td>${esc(dmy(o.order_date))}</td><td>${o.expected_date ? esc(dmy(o.expected_date)) : '—'}</td><td class="c-r">${count(o.received_qty)}/${count(o.ordered_qty)}</td><td>${o.status === 'partial' ? 'Partially received' : 'Ordered'}</td></tr>`).join('')}</tbody></table></div>` : ''}

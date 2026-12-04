@@ -123,6 +123,7 @@ view.innerHTML = `
   ${canCustomerReturn && canPurchaseReturn ? `<div class="rt-tabs" role="tablist">
     <button type="button" role="tab" id="customer-tab" data-kind="sales">${I.undo}<span>Sales Returns</span><small>from customers</small></button>
     <button type="button" role="tab" id="purchase-tab" data-kind="purchase">${I.truck}<span>Purchase Returns</span><small>to distributors</small></button>
+    <a class="rt-tab-link" href="dc-notes.html">${I.bill}<span>Debit / Credit Notes</span><small>no goods returned</small></a>
   </div>` : ''}
 
   <section class="dz-kpis dl-kpis md-kpis">

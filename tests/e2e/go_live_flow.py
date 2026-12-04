@@ -153,8 +153,8 @@ with sync_playwright() as p:
     ok('Initial stock can be entered again', bool(R('opening_stock_save_draft', {'p_items': [{'medicine_id': med[0]['id'], 'batch_no': 'OPEN-1', 'expiry': '2028-12-31', 'pack_size': 10, 'pack_qty': 2, 'qty': 20, 'srate': 30, 'prate': 20, 'tax_rate': 12}], 'p_notes': None})))
 
     # every page opens without errors for admin and staff
-    for who, pages in (('super_admin', ['dashboard', 'billing', 'delivery', 'medicines', 'inventory', 'customers', 'sales', 'returns', 'distributors', 'whatsapp', 'notes', 'purchases', 'expenses', 'finance', 'reports', 'staff', 'documents', 'settings', 'audit-logs']),
-                       ('billing_staff', ['billing', 'delivery', 'medicines', 'inventory', 'customers', 'sales', 'returns', 'distributors', 'whatsapp', 'notes'])):
+    for who, pages in (('super_admin', ['dashboard', 'billing', 'delivery', 'medicines', 'inventory', 'customers', 'sales', 'returns', 'dc-notes', 'distributors', 'whatsapp', 'notes', 'purchases', 'expenses', 'finance', 'reports', 'staff', 'documents', 'settings', 'audit-logs']),
+                       ('billing_staff', ['billing', 'delivery', 'medicines', 'inventory', 'customers', 'sales', 'returns', 'dc-notes', 'distributors', 'whatsapp', 'notes'])):
         c2, pg2, e2 = ctx(b, who); badp = []
         for page in pages:
             e2.clear(); pg2.goto(f'{BASE}/{page}.html'); pg2.wait_for_timeout(2300)

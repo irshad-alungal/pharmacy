@@ -1418,6 +1418,7 @@ async function openDetail(id) {
       ${canWrite ? `<button type="button" class="pos-btn pos-btn-sm" data-vact="attach">${I.clip}<span>Attach bill file</span></button>` : ''}
       ${costs && balance > 0.005 && i.status !== 'cancelled' ? `<button type="button" class="pos-btn pos-btn-sm pos-btn-solid" data-vact="pay">${I.rupee}<span>Record payment</span></button>` : ''}
       ${costs && i.status !== 'cancelled' ? `<button type="button" class="pos-btn pos-btn-sm" data-vact="return">${I.ret}<span>Purchase return</span></button>` : ''}
+      ${costs && i.status !== 'cancelled' && (i.distributor_id || row.distributor_id) ? `<a class="pos-btn pos-btn-sm" href="dc-notes.html?new=distributor&distributor=${encodeURIComponent(i.distributor_id || row.distributor_id)}&bill=${encodeURIComponent(id)}">${I.ret}<span>Debit / credit note</span></a>` : ''}
     </div>`;
   $('viewContent').dataset.id = id;
 }

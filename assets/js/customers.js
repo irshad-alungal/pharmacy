@@ -408,6 +408,7 @@ function menuHtml(c) {
     canBill && c.active ? `<a href="billing.html?customer=${encodeURIComponent(c.id)}">${I.bill}<span>New bill</span></a>` : '',
     `<a href="sales.html?q=${encodeURIComponent(c.phone)}">${I.cart}<span>View sales</span></a>`,
     b('balance', I.credit, 'Credit status'),
+    `<a href="dc-notes.html?new=customer&customer=${encodeURIComponent(c.id)}">${I.bill}<span>Debit / credit note</span></a>`,
     due > 0.005 && c.active ? b('receive', I.rupee, `Receive payment (${rupees0(due)})`) : '',
     isAdmin ? b('limit', I.credit, 'Edit credit limit') : '',
     b('loyal', I.crown, c.loyalty_member ? 'Remove from loyalty' : 'Add to loyalty'),
@@ -604,6 +605,7 @@ async function openCustomerView(customer) {
     <div class="pos-dialog-foot md-foot-left inv-acts ds-acts">
       ${canBill && customer.active ? `<a class="pos-btn pos-btn-sm pos-btn-solid" href="billing.html?customer=${encodeURIComponent(customer.id)}">${I.bill}<span>New bill</span></a>` : ''}
       ${due > 0.005 && customer.active ? `<button type="button" class="pos-btn pos-btn-sm" data-cact="receive">${I.rupee}<span>Receive payment</span></button>` : ''}
+      <a class="pos-btn pos-btn-sm" href="dc-notes.html?new=customer&customer=${encodeURIComponent(customer.id)}">${I.bill}<span>Debit / credit note</span></a>
       <button type="button" class="pos-btn pos-btn-sm" data-cact="edit">${I.pencil}<span>Edit</span></button>
       ${isAdmin ? `<button type="button" class="pos-btn pos-btn-sm" data-cact="limit">${I.credit}<span>Credit limit</span></button>` : ''}
       <button type="button" class="pos-btn pos-btn-sm" data-cact="loyal">${I.crown}<span>${customer.loyalty_member ? 'Remove from loyalty' : 'Add to loyalty'}</span></button>

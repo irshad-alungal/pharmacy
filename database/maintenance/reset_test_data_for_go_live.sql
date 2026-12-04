@@ -58,7 +58,8 @@ DECLARE
     'customer_receipts', 'party_opening_balances', 'expense_receipts', 'expenses', 'financial_ledger',
     'account_opening_balances', 'daily_cash_openings', 'daily_cash_closings',
     -- other
-    'whatsapp_messages', 'whatsapp_campaigns', 'report_runs', 'settings_backups', 'shop_notes'
+    'whatsapp_messages', 'whatsapp_campaigns', 'report_runs', 'settings_backups', 'shop_notes',
+    'dc_notes', 'dc_note_counters'
   ];
   t text; list text := ''; n bigint; total bigint := 0; seq text;
 BEGIN

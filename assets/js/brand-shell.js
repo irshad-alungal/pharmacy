@@ -32,12 +32,13 @@ const P = {
   key: '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7"/><path d="m17 6 3 3"/>',
   close: '<path d="M18 6 6 18M6 6l12 12"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 21c.8-4 3.8-6.5 7.5-6.5s6.7 2.5 7.5 6.5"/>',
-  note: '<path d="M5 3h10l4 4v14H5Z"/><path d="M15 3v4h4"/><path d="M8.5 11h7M8.5 14.5h7M8.5 18h4"/>'
+  note: '<path d="M5 3h10l4 4v14H5Z"/><path d="M15 3v4h4"/><path d="M8.5 11h7M8.5 14.5h7M8.5 18h4"/>',
+  dcnote: '<path d="M5 3h10l4 4v14H5Z"/><path d="M15 3v4h4"/><path d="M8 12h4M10 10v4"/><path d="M13 17h4"/>'
 };
 export const icon = (name, cls = '') =>
   `<svg class="pp-ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
 
-// Sidebar order. Staff see the first ten that their role allows; administrators also see the
+// Sidebar order. Staff see the first eleven that their role allows; administrators also see the
 // "More" group (Purchases … Audit logs) under a MORE label.
 const NAV = [
   ['dashboard', 'Dashboard', 'dashboard'],
@@ -48,6 +49,7 @@ const NAV = [
   ['customers', 'Customers', 'users'],
   ['sales', 'Sales', 'cart'],
   ['returns', 'Returns', 'undo'],
+  ['dc-notes', 'Debit / Credit Notes', 'dcnote'],
   ['distributors', 'Distributors', 'truck'],
   ['whatsapp', 'WhatsApp', 'chat'],
   ['notes', 'Notes', 'note'],

@@ -551,6 +551,7 @@ async function openBill(id) {
       <button type="button" class="pos-btn pos-btn-solid" data-bact="print">${I.print}<span>Preview / Print</span></button>
       <a class="pos-btn" href="invoice-view.html?id=${encodeURIComponent(id)}">${I.bill}<span>Open invoice page</span></a>
       ${canReturn && inv.status === 'final' ? `<a class="pos-btn" href="returns.html?invoice=${encodeURIComponent(id)}">${I.undo}<span>Sales return</span></a>` : ''}
+      ${canReturn && inv.status === 'final' ? `<a class="pos-btn" href="dc-notes.html?new=customer&bill=${encodeURIComponent(id)}">${I.undo}<span>Credit / debit note</span></a>` : ''}
       ${phone ? `<a class="pos-btn pos-btn-green" target="_blank" rel="noopener" href="https://wa.me/${waNumber(phone)}?text=${encodeURIComponent(billSummaryText({ ...r, ...inv }, d))}">${I.wa}<span>WhatsApp bill</span></a>` : ''}
       ${c ? `<a class="pos-btn" href="customers.html?q=${encodeURIComponent(c.phone)}">${I.user}<span>Customer</span></a>` : ''}
     </div>`;
@@ -563,6 +564,7 @@ function menuHtml(r) {
   return [
     b('view', I.eye, 'View details'), `<a href="invoice-view.html?id=${encodeURIComponent(r.id)}">${I.bill}<span>Open invoice page</span></a>`, b('print', I.print, 'Preview / Print'),
     canReturn && r.status === 'final' ? `<a href="returns.html?invoice=${encodeURIComponent(r.id)}">${I.undo}<span>Sales return</span></a>` : '',
+    canReturn && r.status === 'final' ? `<a href="dc-notes.html?new=customer&bill=${encodeURIComponent(r.id)}">${I.undo}<span>Credit / debit note</span></a>` : '',
     r.customer_phone ? b('wa', I.wa, 'WhatsApp bill to customer') : '',
     r.customer_id ? `<a href="customers.html?q=${encodeURIComponent(r.customer_phone || r.customer_name)}">${I.user}<span>Customer profile</span></a>` : '',
     r.customer_id ? `<a href="billing.html?customer=${encodeURIComponent(r.customer_id)}">${I.plusC}<span>New bill for this customer</span></a>` : '',
