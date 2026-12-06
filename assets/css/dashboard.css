@@ -453,3 +453,8 @@ body.pp-brand-body { --bg: #f4f6f9; --fg: #0f1d33; --card: #fff; --line: #dfe5ec
 .pp-nav-link { position: relative; }
 .pp-nav-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #f59e0b; color: #fff; font: 700 .7rem/20px Inter, system-ui, sans-serif; text-align: center; }
 .pp-nav-badge.late { background: #ef4444; }
+
+/* v87: developer credit under every page */
+.pp-dev { text-align: center; font: 500 .76rem/1.5 Inter, system-ui, sans-serif; color: #667085; padding: 0 16px 18px; }
+.pp-dev a { color: var(--pp-navy, #02224d); font-weight: 700; text-decoration: none; } .pp-dev a:hover { text-decoration: underline; }
+@media (max-width: 900px) { .pp-main + .pp-dev { margin-top: -86px; padding-bottom: 96px; } }

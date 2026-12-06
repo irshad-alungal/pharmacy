@@ -1,7 +1,7 @@
 -- =============================================================================
 -- PALLIKKAL PHARMACY · Clear all TEST data before going live
 -- -----------------------------------------------------------------------------
--- Run ONCE in Supabase → SQL editor, after migrations 0037, 0038 and 0039.
+-- Run in Supabase → SQL editor (works with version 87, migrations up to 0044). Can be run again any time.
 -- BEFORE running: download a backup (Supabase → Database → Backups, or in the app
 -- Settings → Backup & Data → Download backup). This cannot be undone.
 --
@@ -26,6 +26,7 @@
 --     medicine photos records, deactivation requests
 --   • Expenses, expense receipts, finance ledger, bank / cash opening balances,
 --     daily opening and closing balances
+--   • Debit / credit notes, Notes (customer requests and reminders)
 --   • WhatsApp messages and campaigns, report history, backup history,
 --     audit log of the test period, non-staff pharmacy documents
 --

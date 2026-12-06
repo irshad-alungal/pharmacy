@@ -5,6 +5,8 @@
 // Unit price for billing = Srate (MRP per pack) ÷ pack. GST is not added on top (MRP includes GST).
 // v82: Net Amount per row = (Prate ÷ Pack) × Qty (initial stock purchase expense), with a total; the sheet fits the
 // screen (no sideways scrolling) and becomes stacked cards on narrow screens.
+// v91: Qty is the TOTAL stock in units (not packs; never Pack × Qty). Pack is used only for prices
+// (Urate = Srate ÷ Pack, unit cost = Prate ÷ Pack). After submitting, Admin can edit every row, add and remove rows.
 import { sb, esc } from './supabase-client.js';
 import { friendly } from './ui.js';
 import { attachSuggest, matchNames } from './suggest.js';
@@ -18,7 +20,7 @@ const COLS = [
 const HEADERS = COLS.map(c => c[1]);
 // Older templates and common spellings that are still accepted when uploading.
 const ALIASES = { serial: ['sl no', 'sl.no', 'slno', 'serial', 's no'], item: ['item name', 'item', 'medicine', 'medicine name'], distributor: ['distributor', 'royal distributor', 'supplier', 'distributor name'],
-  batch: ['batch', 'batch no', 'batch no.'], pack: ['pack', 'pack size'], qty: ['qty', 'quantity', 'qty (packs)'], exp: ['exp', 'expiry', 'expiry date'],
+  batch: ['batch', 'batch no', 'batch no.'], pack: ['pack', 'pack size'], qty: ['qty', 'quantity', 'total qty', 'qty (units)', 'total units', 'stock'], exp: ['exp', 'expiry', 'expiry date'],
   srate: ['srate', 'mrp', 'mrp per pack', 'sales rate'], prate: ['prate', 'purchase rate', 'purchase rate per pack'], urate: ['urate', 'unit mrp', 'unit rate'], gst: ['gst %', 'gst', 'gst%', 'tax', 'tax %'] };
 const ADMIN_ROLES = ['super_admin', 'admin'];
 
@@ -56,7 +58,7 @@ export async function mountInitialStock(panel, prof) {
     return false;
   };
 
-  let medicines = [], distributors = [], rows = [], saved = null, busy = false, has37 = true;
+  let medicines = [], distributors = [], rows = [], saved = null, busy = false, has37 = true, editing = false;
   const submitted = () => (saved?.status || '') === 'submitted';
   const msg = (text, kind = '') => { const el = panel.querySelector('#os-msg'); if (el) { el.textContent = text; el.className = `os-status ${kind}`; } };
   const loadMasters = async () => {
@@ -70,9 +72,9 @@ export async function mountInitialStock(panel, prof) {
   const fromItem = (x, i) => ({
     serial: x.serial_no ?? i + 1, item: x.medicine_name || medicines.find(m => m.id === x.medicine_id)?.name || '', medicine_id: x.medicine_id,
     distributor: x.distributor_name || distributors.find(d => d.id === x.distributor_id)?.name || '',
-    batch: x.batch_no || '', pack: x.pack_size ?? 1, qty: x.pack_qty ?? x.qty ?? '', exp: toDate(x.expiry),
+    batch: x.batch_no || '', pack: x.pack_size ?? 1, qty: x.qty ?? '', exp: toDate(x.expiry),
     srate: x.srate ?? x.mrp ?? '', prate: x.prate ?? (Number(x.unit_cost || 0) * Number(x.pack_size || 1)), urate: x.urate ?? x.mrp ?? '',
-    gst: x.tax_rate ?? '', batch_id: x.batch_id || null
+    gst: x.tax_rate ?? '', batch_id: x.batch_id || null, item_id: x.id || null
   });
   const loadDraft = async () => {
     const { data, error } = await sb.rpc('opening_stock_get_draft');
@@ -84,8 +86,8 @@ export async function mountInitialStock(panel, prof) {
   const template = () => {
     if (!needExcel()) return;
     const X = window.XLSX, wb = X.utils.book_new();
-    const samples = [[1, 'Paracetamol 500 mg', 'Bismik Medical Agencies', 'PCM001', 10, 20, '31-12-2027', 50, 35, 5, 12],
-                     [2, 'Vitamin C 500 mg', '', 'VC2209', 15, 4, '30-06-2027', 120, 90, 8, 5]];
+    const samples = [[1, 'Paracetamol 500 mg', 'Bismik Medical Agencies', 'PCM001', 10, 200, '31-12-2027', 50, 35, 5, 12],
+                     [2, 'Vitamin C 500 mg', '', 'VC2209', 15, 60, '30-06-2027', 120, 90, 8, 5]];
     const ws = X.utils.aoa_to_sheet([[...HEADERS, 'Net Amount'], ...samples.map(r => [...r, netAmount(r[8], r[4], r[5])])]);
     samples.forEach((_, k) => { ws[`L${k + 2}`] = { t: 'n', f: `ROUND(I${k + 2}/E${k + 2}*F${k + 2},2)`, v: netAmount(samples[k][8], samples[k][4], samples[k][5]) }; });
     ws['!cols'] = [6, 30, 26, 14, 7, 7, 13, 9, 9, 9, 8, 12].map(wch => ({ wch }));
@@ -95,15 +97,15 @@ export async function mountInitialStock(panel, prof) {
       ['Item Name', 'Medicine name (required). A new name is added to Medicines automatically.'],
       ['Distributor', 'Optional. Supplier of this stock. A new name is added to Distributors.'],
       ['Batch', 'Batch number (required)'],
-      ['Pack', 'Units in one strip / pack (required, e.g. 10 tablets)'],
-      ['Qty', 'Number of packs (required)'],
+      ['Pack', 'Units in one strip / pack (required, e.g. 10 tablets). Used only to work out the unit prices.'],
+      ['Qty', 'TOTAL stock in units (required), e.g. 200 tablets — not the number of packs'],
       ['Net Amount', 'Worked out for you: (Prate ÷ Pack) × Qty. Not read when uploading.'],
       ['Exp', 'Expiry date: DD-MM-YYYY, MM/YYYY or an Excel date (required)'],
       ['Srate', 'MRP per pack (required)'],
       ['Prate', 'Purchase rate per pack (required, 0 if not known)'],
       ['Urate', 'Unit MRP = Srate ÷ Pack (optional — worked out if empty). This is the price per unit in billing.'],
       ['GST %', 'GST percentage (required, 0 if none). Shown in billing as entered; not added to the price.'],
-      ['Stock', 'Units added = Pack × Qty']];
+      ['Stock', 'Units added = Qty (it is NOT multiplied by Pack)']];
     const g = X.utils.aoa_to_sheet(guide); g['!cols'] = [{ wch: 14 }, { wch: 95 }];
     X.utils.book_append_sheet(wb, g, 'How to fill');
     X.writeFile(wb, 'PALLIKKAL_Initial_Stock_Template.xlsx');
@@ -112,6 +114,12 @@ export async function mountInitialStock(panel, prof) {
     const key = name.trim().toLocaleLowerCase();
     const found = medicines.find(m => m.name.trim().toLocaleLowerCase() === key);
     if (found) return found;
+    // v88: a medicine with this name may exist but be inactive — switch it back on instead of failing.
+    const { data: old } = await sb.from('medicines').select('id,name,strength,mrp,selling_price,active,tax_rate').eq('branch_id', prof.branch_id).ilike('name', name.trim()).limit(1);
+    if (old?.length) {
+      if (old[0].active === false) await sb.from('medicines').update({ active: true }).eq('id', old[0].id);
+      const m = { ...old[0], active: true }; medicines.push(m); return m;
+    }
     const { data, error } = await sb.from('medicines').insert({ branch_id: prof.branch_id, name: name.trim(), mrp: 0, selling_price: 0, tax_rate: 0, price_includes_tax: true, active: true })
       .select('id,name,strength,mrp,selling_price,active,tax_rate').single();
     if (error) throw new Error(`Could not add medicine "${name}": ${friendly(error)}`);
@@ -160,7 +168,7 @@ export async function mountInitialStock(panel, prof) {
     <td data-label="Distributor" class="c-distributor"><input class="os-dist" data-field="distributor" value="${a(r.distributor)}" ${locked ? 'disabled' : ''} autocomplete="off" placeholder="Optional" aria-label="Distributor"></td>
     <td data-label="Batch" class="c-batch"><input data-field="batch" value="${a(r.batch)}" ${locked ? 'disabled' : ''} required aria-label="Batch"></td>
     <td data-label="Pack" class="c-pack"><input data-field="pack" type="number" min="0.001" step="any" value="${a(r.pack)}" ${locked ? 'disabled' : ''} required aria-label="Pack"></td>
-    <td data-label="Qty" class="c-qty"><input data-field="qty" type="number" min="0.001" step="any" value="${a(r.qty)}" ${locked ? 'disabled' : ''} required aria-label="Qty (packs)"></td>
+    <td data-label="Qty" class="c-qty"><input data-field="qty" type="number" min="0.001" step="any" value="${a(r.qty)}" ${locked ? 'disabled' : ''} required aria-label="Qty (total units)" title="Total stock in units — not packs"></td>
     <td data-label="Exp" class="c-exp"><input data-field="exp" type="date" value="${a(r.exp)}" ${locked ? 'disabled' : ''} required aria-label="Expiry"></td>
     <td data-label="Srate" class="c-srate"><input data-field="srate" type="number" min="0" step="0.01" value="${a(r.srate)}" ${locked ? 'disabled' : ''} required aria-label="Srate (MRP per pack)"></td>
     <td data-label="Prate" class="c-prate"><input data-field="prate" type="number" min="0" step="0.01" value="${a(r.prate)}" ${locked ? 'disabled' : ''} required aria-label="Prate (purchase rate per pack)"></td>
@@ -172,11 +180,12 @@ export async function mountInitialStock(panel, prof) {
   const colgroup = `<colgroup><col class="w-sl"><col class="w-item"><col class="w-dist"><col class="w-batch"><col class="w-pack"><col class="w-qty"><col class="w-exp"><col class="w-rate"><col class="w-rate"><col class="w-rate"><col class="w-gst"><col class="w-net"><col class="w-act"></colgroup>`;
   const render = () => {
     const isPosted = submitted();
-    const units = rows.reduce((s, r) => s + (Number(r.pack) || 0) * (Number(r.qty) || 0), 0);
+    const units = rows.reduce((s, r) => s + (Number(r.qty) || 0), 0);
+    const locked = isPosted && !editing;
     const netTotal = round2(rows.reduce((s, r) => s + netAmount(r.prate, r.pack, r.qty), 0));
     panel.innerHTML = `<section class="os-wrap">
       <header><h3>Initial Stock</h3>
-        <p class="os-help">Enter the stock on your shelves when you start: type the rows or upload the Excel template, save a draft, then confirm once.
+        <p class="os-help">Enter the stock on your shelves when you start: type the rows or upload the Excel template, save a draft, then confirm once. <b>Qty</b> is the total stock in units (e.g. 200 tablets), not the number of packs.
         <b>Urate</b> (Srate ÷ Pack) is the price per unit in billing, and <b>GST %</b> is shown in billing as entered. Distributor is optional.</p></header>
       ${has37 ? '' : '<div class="os-status error">Run database migration 0037 to save the GST % and distributor of each row.</div>'}
       <div id="os-msg" class="os-status" role="status" aria-live="polite"></div>
@@ -185,23 +194,28 @@ export async function mountInitialStock(panel, prof) {
         ${isPosted ? '' : '<label class="sec os-file" for="os-file">↑ Upload Excel file</label><input id="os-file" type="file" accept=".xlsx,.xls" hidden>'}
         <span class="spacer"></span><strong>Status: ${isPosted ? 'Submitted' : saved ? 'Draft saved' : 'Not started'}</strong>
       </div>
-      ${saved?.submitted_at ? `<div class="os-status">Initial stock submitted on ${esc(new Date(saved.submitted_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}. Use the batch editor below for corrections.</div>` : ''}
-      <label class="os-notes">Notes / reference<input id="os-notes" value="${a(saved?.notes)}" ${isPosted ? 'disabled' : ''} placeholder="Optional"></label>
+      ${saved?.submitted_at ? `<div class="os-status">Initial stock submitted on ${esc(new Date(saved.submitted_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}. ${editing ? 'You are editing the submitted stock — change any row, add or remove rows, then save with a reason.' : 'Press <b>Edit initial stock</b> to correct it.'}</div>` : ''}
+      <label class="os-notes">Notes / reference<input id="os-notes" value="${a(saved?.notes)}" ${locked ? 'disabled' : ''} placeholder="Optional"></label>
       <div class="os-summary"><span>Rows: <strong id="os-count">${rows.length}</strong></span><span>Units: <strong id="os-total">${units.toLocaleString('en-IN')}</strong></span><span class="os-net-total">Total Net Amount (stock purchase cost): <strong id="os-net">${rupees(netTotal)}</strong></span></div>
       <div class="os-table-wrap"><table class="os-table os-grid">${colgroup}<thead><tr>${HEADERS.map((h, i) => `<th${i > 3 && i !== 6 ? ' class="c-r"' : ''} title="${esc(h)}">${esc(h === 'Sl No' ? 'Sl' : h)}</th>`).join('')}<th class="c-r" title="(Prate ÷ Pack) × Qty">Net Amount</th><th></th></tr></thead>
-        <tbody id="os-rows">${rows.map((r, i) => rowMarkup(r, i, isPosted)).join('') || `<tr class="os-empty"><td colspan="13">No rows yet — press <b>＋ Add row</b> or upload the Excel template.</td></tr>`}</tbody></table></div>
-      ${isPosted ? '<p class="os-small">Submitted stock is live. Batch corrections are audited; quantity changes are blocked once the batch has other stock movements.</p>' : `<div class="os-actions">
+        <tbody id="os-rows">${rows.map((r, i) => rowMarkup(r, i, locked)).join('') || `<tr class="os-empty"><td colspan="13">No rows yet — press <b>＋ Add row</b> or upload the Excel template.</td></tr>`}</tbody></table></div>
+      ${locked ? `<p class="os-small">Submitted stock is live in billing. Corrections are audited.</p><div class="os-actions"><button type="button" id="os-edit-start" class="os-primary">✎ Edit initial stock</button></div>`
+        : isPosted ? `<div class="os-actions os-edit-actions">
+        <button type="button" id="os-add">＋ Add row</button>
+        <label class="os-reason">Reason for the change <input id="os-reason" maxlength="500" placeholder="e.g. Qty entered as packs instead of units"></label>
+        <button type="button" id="os-edit-cancel" class="os-secondary">Cancel</button>
+        <button type="button" id="os-edit-save-all" class="os-primary">Save changes</button></div>
+        <p class="os-small">A row whose stock is already sold can't be removed or moved to another medicine, and its qty can't go below what is sold. Everything else can change.</p>` : `<div class="os-actions">
         <button type="button" id="os-add">＋ Add row</button>
         <button type="button" id="os-save" class="os-secondary">Save draft</button>
         <button type="button" id="os-submit" class="os-primary">Review &amp; confirm initial stock</button></div>`}
-      ${isPosted ? `<h4>Submitted batch editor</h4><div class="os-table-wrap"><table class="os-table os-grid os-edit"><thead><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th class="c-r">Pack</th><th class="c-r">Qty</th><th class="c-r">Srate</th><th class="c-r">Prate</th><th class="c-r">Urate</th><th class="c-r">GST %</th><th class="c-r">Net Amount</th><th></th></tr></thead><tbody id="os-edit-rows">${rows.map((r, i) => `<tr data-index="${i}"><td data-label="Medicine" class="c-item">${esc(r.item)}${r.distributor ? `<small class="os-sub">${esc(r.distributor)}</small>` : ''}</td><td data-label="Batch"><input data-edit="batch" value="${a(r.batch)}"></td><td data-label="Expiry" class="c-exp"><input data-edit="exp" type="date" value="${a(r.exp)}"></td><td data-label="Pack"><input data-edit="pack" type="number" min=".001" step="any" value="${a(r.pack)}"></td><td data-label="Qty"><input data-edit="qty" type="number" min=".001" step="any" value="${a(r.qty)}"></td><td data-label="Srate"><input data-edit="srate" type="number" min="0" step=".01" value="${a(r.srate)}"></td><td data-label="Prate"><input data-edit="prate" type="number" min="0" step=".01" value="${a(r.prate)}"></td><td data-label="Urate"><input data-edit="urate" type="number" min="0" step=".0001" value="${a(r.urate)}"></td><td data-label="GST %"><input data-edit="gst" type="number" min="0" max="100" step=".01" value="${a(r.gst)}"></td><td data-label="Net Amount" class="c-net"><output data-net>${rupees(netAmount(r.prate, r.pack, r.qty))}</output></td><td class="c-act"><button type="button" class="sec os-edit-save">Save</button></td></tr>`).join('')}</tbody></table></div>` : ''}
     </section>`;
   };
   const collect = () => [...panel.querySelectorAll('#os-rows tr[data-index]')].map(tr => {
     const v = f => tr.querySelector(`[data-field="${f}"]`)?.value ?? '';
     const old = rows[Number(tr.dataset.index)] || {};
     return { serial: v('serial'), item: v('item').trim(), distributor: v('distributor').trim(), batch: v('batch').trim(), pack: num(v('pack')), qty: num(v('qty')), exp: v('exp'),
-      srate: num(v('srate')), prate: num(v('prate')), urate: num(v('urate')), gst: num(v('gst')), medicine_id: old.item === v('item').trim() ? old.medicine_id || null : null, batch_id: old.batch_id || null };
+      srate: num(v('srate')), prate: num(v('prate')), urate: num(v('urate')), gst: num(v('gst')), medicine_id: old.item === v('item').trim() ? old.medicine_id || null : null, batch_id: old.batch_id || null, item_id: old.item_id || null };
   });
   const validate = data => {
     if (!data.length) throw new Error('Add at least one stock row.');
@@ -224,8 +238,8 @@ export async function mountInitialStock(panel, prof) {
     const out = [];
     for (const r of data) {
       const med = await medicineFor(r.item);
-      out.push({ medicine_id: med.id, batch_no: r.batch, expiry: r.exp, qty: round4(r.pack * r.qty), unit_cost: round4(r.prate / r.pack),
-        mrp: round2(r.urate), selling_price: round2(r.urate), serial_no: String(r.serial), pack_size: r.pack, pack_qty: r.qty,
+      out.push({ item_id: r.item_id || null, medicine_id: med.id, batch_no: r.batch, expiry: r.exp, qty: round4(r.qty), unit_cost: round4(r.prate / r.pack),
+        mrp: round2(r.urate), selling_price: round2(r.urate), serial_no: String(r.serial), pack_size: r.pack, pack_qty: round4(r.qty / r.pack),
         srate: r.srate, prate: r.prate, urate: r.urate, tax_rate: r.gst, distributor_name: r.distributor || null });
     }
     return out;
@@ -247,7 +261,7 @@ export async function mountInitialStock(panel, prof) {
       if (s >= 0 && p > 0) tr.querySelector('[data-field="urate"]').value = round4(s / p);
     }
     if (e.target.matches('[data-field="pack"],[data-field="qty"]')) {
-      const units = collect().reduce((s, r) => s + (r.pack > 0 && r.qty > 0 ? r.pack * r.qty : 0), 0);
+      const units = collect().reduce((s, r) => s + (r.qty > 0 ? r.qty : 0), 0);
       const t = panel.querySelector('#os-total'); if (t) t.textContent = units.toLocaleString('en-IN');
     }
     // Net Amount = (Prate ÷ Pack) × Qty, live for the row and the total
@@ -256,10 +270,6 @@ export async function mountInitialStock(panel, prof) {
       const out = tr.querySelector('[data-net]'); if (out) out.textContent = rupees(netAmount(num(f('prate')), num(f('pack')), num(f('qty'))));
       const tot = round2(collect().reduce((s, r) => s + netAmount(r.prate, r.pack, r.qty), 0));
       const t = panel.querySelector('#os-net'); if (t) t.textContent = rupees(tot);
-    }
-    if (e.target.matches('[data-edit="pack"],[data-edit="qty"],[data-edit="prate"]')) {
-      const tr = e.target.closest('tr'), f = k => tr.querySelector(`[data-edit="${k}"]`)?.value;
-      const out = tr.querySelector('[data-net]'); if (out) out.textContent = rupees(netAmount(num(f('prate')), num(f('pack')), num(f('qty'))));
     }
   });
   panel.addEventListener('click', async e => {
@@ -275,12 +285,15 @@ export async function mountInitialStock(panel, prof) {
       try {
         const data = collect(); validate(data);
         busy = true; target.disabled = true; msg('Saving…');
+        // v88: always read the medicine list fresh, so a list deleted/changed since the page opened
+        // (e.g. after the go-live reset) never sends old medicine ids. Missing medicines are created by name.
+        await loadMasters();
         const prepared = await prepare(data);
         const { error } = await sb.rpc('opening_stock_save_draft', { p_items: prepared, p_notes: panel.querySelector('#os-notes').value });
         if (error) throw error;
         await loadMasters(); await loadDraft();
         if (target.id === 'os-submit') {
-          const summary = data.map((r, i) => `${i + 1}. ${r.item} / ${r.batch} — ${r.pack} × ${r.qty} = ${r.pack * r.qty} units · Exp ${r.exp} · MRP ₹${r.srate}/pack · GST ${r.gst}% · Net ${rupees(netAmount(r.prate, r.pack, r.qty))}${r.distributor ? ` · ${r.distributor}` : ''}`).join('\n');
+          const summary = data.map((r, i) => `${i + 1}. ${r.item} / ${r.batch} — ${r.qty} units (pack ${r.pack}) · Exp ${r.exp} · MRP ₹${r.srate}/pack · GST ${r.gst}% · Net ${rupees(netAmount(r.prate, r.pack, r.qty))}${r.distributor ? ` · ${r.distributor}` : ''}`).join('\n');
           if (!confirm(`CONFIRM INITIAL STOCK\n\n${summary}\n\nTotal Net Amount (stock purchase cost): ${rupees(round2(data.reduce((s, r) => s + netAmount(r.prate, r.pack, r.qty), 0)))}\n\nThis creates live stock batches and cannot be undone from this screen. Continue?`)) { render(); msg('Draft saved. Not submitted.'); return; }
           const { error: submitError } = await sb.rpc('opening_stock_submit');
           if (submitError) throw submitError;
@@ -290,20 +303,24 @@ export async function mountInitialStock(panel, prof) {
       finally { busy = false; const b = panel.querySelector(`#${target.id}`); if (b) b.disabled = false; }
       return;
     }
-    if (target.classList.contains('os-edit-save')) {
-      const tr = target.closest('tr'), old = rows[Number(tr.dataset.index)];
-      const get = k => tr.querySelector(`[data-edit="${k}"]`).value;
-      const ed = { batch_no: get('batch').trim(), expiry: get('exp'), pack_size: num(get('pack')), pack_qty: num(get('qty')), srate: num(get('srate')), prate: num(get('prate')), urate: num(get('urate')), gst: num(get('gst')) };
-      if (!ed.batch_no || !ed.expiry || !(ed.pack_size > 0) || !(ed.pack_qty > 0) || !(ed.srate >= 0) || !(ed.prate >= 0) || !(ed.urate >= 0)) return msg('Complete all batch details before saving.', 'error');
-      if (!(ed.gst >= 0 && ed.gst <= 100)) return msg('Enter GST % (0 to 100).', 'error');
-      if (Math.abs(ed.urate - round4(ed.srate / ed.pack_size)) > .02) return msg('Urate must be Srate ÷ Pack.', 'error');
-      if (!old.batch_id) return msg('This row has no posted batch yet.', 'error');
-      target.disabled = true;
-      let { error } = await sb.rpc('opening_stock_edit_submitted_batch', { p_batch: old.batch_id, p_batch_no: ed.batch_no, p_expiry: ed.expiry, p_pack_size: ed.pack_size, p_pack_qty: ed.pack_qty, p_srate: ed.srate, p_prate: ed.prate, p_urate: ed.urate });
-      if (!error && Number(old.gst) !== ed.gst) ({ error } = await sb.rpc('opening_stock_set_batch_gst', { p_batch: old.batch_id, p_tax_rate: ed.gst }));
-      target.disabled = false;
-      if (error) return msg(friendly(error), 'error');
-      await loadDraft(); render(); msg('Batch updated (audited).', 'success');
+    if (target.id === 'os-edit-start') { editing = true; render(); msg('Edit any row, add or remove rows, then press Save changes.'); return; }
+    if (target.id === 'os-edit-cancel') { editing = false; await loadDraft(); render(); msg('Changes discarded.'); return; }
+    if (target.id === 'os-edit-save-all') {
+      if (busy) return;
+      const reason = panel.querySelector('#os-reason')?.value.trim();
+      try {
+        const data = collect(); validate(data);
+        if (!reason) { panel.querySelector('#os-reason')?.focus(); throw new Error('Write the reason for the change.'); }
+        busy = true; target.disabled = true; msg('Saving…');
+        await loadMasters();
+        const prepared = await prepare(data);
+        const { data: res, error } = await sb.rpc('opening_stock_edit', { p: { reason, notes: panel.querySelector('#os-notes').value, rows: prepared } });
+        if (error) throw error;
+        editing = false; await loadMasters(); await loadDraft(); render();
+        msg(`Initial stock updated (audited): ${res.changed} row(s) changed, ${res.added} added, ${res.removed} removed.`, 'success');
+      } catch (error) { msg(friendly(error) || error.message || 'Could not save the changes.', 'error'); }
+      finally { busy = false; const b = panel.querySelector('#os-edit-save-all'); if (b) b.disabled = false; }
+      return;
     }
   });
   panel.addEventListener('change', async e => {
@@ -311,6 +328,7 @@ export async function mountInitialStock(panel, prof) {
     const file = e.target.files?.[0]; if (!file) return;
     try {
       msg('Reading the Excel file…');
+      await loadMasters();
       const imported = await parseWorkbook(file);
       let created = 0;
       for (const r of imported) {

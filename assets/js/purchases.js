@@ -13,6 +13,7 @@ import { friendly, safeQ } from './ui.js';
 import { setNotifications } from './brand-shell.js';
 import { searchBox, mountGlobalSearch } from './global-search.js';
 import { attachSuggest, matchNames } from './suggest.js';
+import { openPurchaseEdit, EDIT_ICON } from './bill-edit.js';
 
 const prof = await mountShell('purchases', 'Purchases', { layout: 'brand' });
 const $ = id => document.getElementById(id);
@@ -820,9 +821,9 @@ async function sha256(file) {
 }
 const EXT = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
-async function uploadAttachments(invoiceId, distributorId, invoiceDate) {
+async function uploadAttachments(invoiceId, distributorId, invoiceDate, files = attachments) {
   const failed = [];
-  for (const f of attachments) {
+  for (const f of files) {
     const path = `${distributorId}/${crypto.randomUUID()}.${EXT[f.type]}`;
     const up = await sb.storage.from('purchase-documents').upload(path, f, { contentType: f.type, upsert: false });
     if (up.error) { failed.push(`${f.name}: ${friendly(up.error)}`); continue; }
@@ -1316,6 +1317,7 @@ function menuHtml(e) {
     canWrite ? b('attach', I.clip, 'Attach bill file') : '',
     isAdmin && num(e.balance) > 0.005 && e.status === 'received' ? b('pay', I.rupee, 'Record payment') : '',
     isAdmin && e.status === 'received' ? b('return', I.ret, 'Purchase return') : '',
+    isAdmin && e.status === 'received' ? b('editbill', EDIT_ICON, 'Edit bill') : '',
     canWrite && dist?.active !== false ? b('neworder', I.orderDoc, 'New order to this distributor') : '',
     `<a href="distributors.html?q=${encodeURIComponent(e.dist || '')}">${I.dist}<span>Open distributor</span></a>`
   ].join('');
@@ -1357,6 +1359,7 @@ async function rowAction(act, e) {
   if (act === 'attach') { attachTarget = e; $('attachFile').click(); return; }
   if (act === 'pay') return openPayment(e);
   if (act === 'return') return openReturn(e.id);
+  if (act === 'editbill') return editPurchase(e.id);
   if (act === 'neworder') return openOrderForm(null, { distributor_id: e.distId });
   if (act === 'vieworder') return viewOrder(e.o);
   if (act === 'receive') return receiveOrder(e.o);
@@ -1418,6 +1421,7 @@ async function openDetail(id) {
       ${canWrite ? `<button type="button" class="pos-btn pos-btn-sm" data-vact="attach">${I.clip}<span>Attach bill file</span></button>` : ''}
       ${costs && balance > 0.005 && i.status !== 'cancelled' ? `<button type="button" class="pos-btn pos-btn-sm pos-btn-solid" data-vact="pay">${I.rupee}<span>Record payment</span></button>` : ''}
       ${costs && i.status !== 'cancelled' ? `<button type="button" class="pos-btn pos-btn-sm" data-vact="return">${I.ret}<span>Purchase return</span></button>` : ''}
+      ${isAdmin && i.status !== 'cancelled' ? `<button type="button" class="pos-btn pos-btn-sm" data-vact="editbill">${EDIT_ICON}<span>Edit bill</span></button>` : ''}
       ${costs && i.status !== 'cancelled' && (i.distributor_id || row.distributor_id) ? `<a class="pos-btn pos-btn-sm" href="dc-notes.html?new=distributor&distributor=${encodeURIComponent(i.distributor_id || row.distributor_id)}&bill=${encodeURIComponent(id)}">${I.ret}<span>Debit / credit note</span></a>` : ''}
     </div>`;
   $('viewContent').dataset.id = id;
@@ -1437,7 +1441,16 @@ $('viewContent').onclick = async e => {
   $('viewDialog').close();
   if (v.dataset.vact === 'pay') return openPayment(entry);
   if (v.dataset.vact === 'return') return openReturn(id);
+  if (v.dataset.vact === 'editbill') return editPurchase(id);
 };
+// Admin: edit a purchase bill (v87). The server corrects stock, cost layers and the distributor balance.
+function editPurchase(id) {
+  openPurchaseEdit(sb, id, { uploadFiles: (files, inv, dist, date) => uploadAttachments(inv, dist, date, files), onSaved: async x => {
+    toast(`Purchase ${x.invoice_no} updated${x.files ? ` · ${x.files - x.failed.length} file(s) attached${x.failed.length ? ' — not attached: ' + x.failed.join('; ') : ''}` : ''} — total ${(v => '₹' + new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(+v || 0))(x.old_total)} → ${(v => '₹' + new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(+v || 0))(x.total)}.`);
+    await reloadAll();
+    openDetail(id);
+  } });
+}
 $('closeView').onclick = () => $('viewDialog').close();
 
 // ---------------------------------------------------------------------------

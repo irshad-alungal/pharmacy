@@ -127,6 +127,7 @@ export async function mountRiderPage(user) {
         </div>
       </header>
       <main class="pp-main" id="view"><div class="pos dl" id="riderRoot"><p class="dl-empty">Loading your deliveries…</p></div></main>
+      <footer class="pp-dev">Developed by <a href="https://irshad-alungal.github.io/" target="_blank" rel="noopener">Irshad Alungal</a></footer>
     </div>
     <nav class="pp-bottom-nav dl-bottom" aria-label="Quick navigation">
       ${NAV.slice(0, 5).map(([k, l, ic]) => `<a href="#${k}" data-nav="${k}">${ic}<span>${l}</span></a>`).join('')}

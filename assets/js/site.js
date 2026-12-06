@@ -1,5 +1,5 @@
 // Public home page (index.html): live pharmacy details, open / closed status, opening hours,
-// offers, delivery rules, medicine availability, WhatsApp ordering, Ayurvedic sister store,
+// offers, delivery rules, medicine availability, WhatsApp ordering, family store (Lukmania Aryavaidyasala),
 // map, English / Malayalam. Content comes from Settings → Website (migration 0035).
 // Without 0035 the page still works with the built-in defaults and the counter's
 // Open / Closed switch (public_shop_is_open, 0016).
@@ -22,7 +22,7 @@ const TR = {
     heroText: 'Trusted pharmacy care, genuine medicines and everyday health essentials for you and your family.',
     explore: 'Explore Our Services', orderOnline: 'Order Medicines Online', vCare: 'Care', vTrust: 'Trust', vWell: 'Wellbeing',
     f1: 'Genuine Medicines', f1s: 'From licensed distributors', f2: 'Pharmacist Guidance', f2s: 'Ask us anything', f3: 'Home Delivery', within: 'Within',
-    f4: 'Health &amp; Wellness', f4s: 'Everyday essentials', f5: 'Prescription Refill', f5s: 'Send it on WhatsApp', f6: 'Ayurvedic Products', f6s: 'At our sister store',
+    f4: 'Health &amp; Wellness', f4s: 'Everyday essentials', f5: 'Prescription Refill', f5s: 'Send it on WhatsApp', f6: 'Ayurvedic Products', f6s: 'At our family store',
     hlKicker: 'Quick Highlights', hlTitle: 'Everything You Need, at a Glance', hlText: 'Offers, delivery, refills and essentials — all in one place.',
     hl1: 'Special Offers', hl1t: "Save more on medicines and wellness products. Ask at the counter for today's offers.", viewOffers: 'View Offers',
     hl2: 'Home Delivery', minPurchase: 'Minimum purchase', knowMore: 'Know More', deliveryOff: 'Home delivery is paused right now. Please visit the store or call us.',
@@ -42,11 +42,11 @@ const TR = {
     aboutText: 'Pallikkal Pharmacy is a trusted local pharmacy at Pallikkal Bazar, Malappuram, dedicated to providing genuine medicines, reliable advice and everyday health essentials for you and your family.',
     a1: 'Quality &amp; Safety', a1t: 'Genuine medicines stored the right way, checked for expiry.', a2: 'Caring Guidance', a2t: 'Clear answers about how and when to take your medicines.',
     a3: 'Your Wellbeing', a3t: 'Everyday care for every member of your family.', aboutMore: 'Learn More About Us', badgeT: 'Licensed Pharmacy', badgeS: 'Qualified pharmacists',
-    ayurKicker: 'Our Sister Store', ayurText: 'Traditional Ayurvedic products and wellness essentials for a natural and healthier lifestyle.',
+    ayurKicker: 'Our Family Store', ayurText: 'Traditional Ayurvedic products and wellness essentials for a natural and healthier lifestyle.',
     ay1: 'Authentic Ayurvedic', ay2: 'Herbal Wellness', ay3: 'Trusted Brands', ay4: 'Expert Guidance', viewLocation: 'View Location on Map', ayExplore: 'Explore Ayurvedic Products',
-    storesKicker: 'Our Locations', storesTitle: 'Visit Our Stores in', storesText: 'Pick a store to see it on the map.', sister: 'Sister store',
+    storesKicker: 'Our Locations', storesTitle: 'Visit Our Stores in', storesText: 'Pick a store to see it on the map.', sister: 'Family store', everyDay: 'Every day', devBy: 'Developed by',
     saNote: 'Ayurvedic medicines, oils and herbal care', mapLoading: 'Loading map…', mapOpen: 'Open in Google Maps', open: 'Open', closed: 'Closed',
-    r1: 'Easy to Reach', r1t: 'Right at Pallikkal Bazar', r2: 'Parking Available', r2t: 'Two-wheeler and car parking nearby', r3: 'Near Key Landmarks', r3t: 'On the main road at Pallikkal Bazar',
+    r1: 'Easy to Reach', r1t: 'Right at Pallikkal Bazar', r2: 'Parking Available', r2t: 'Two-wheeler and car parking available (limited spaces)', r3: 'Near Key Landmarks', r3t: 'On the main road at Pallikkal Bazar',
     helpKicker: "We're here for you", contactTitle: 'Need Help or Have a Question?', contactText: 'Our pharmacists are happy to help with medicines, availability and delivery.',
     contactNow: 'Contact Us Now', staffPortal: 'Staff Portal', callUs: 'Call Us', callNow: 'Call now →', chatNow: 'Chat now →', emailUs: 'Email Us', writeUs: 'Write to us →', visitUs: 'Visit Us', getDir: 'Get directions →',
     footAbout: 'Your trusted neighbourhood pharmacy for genuine medicines, caring guidance and everyday wellness.',
@@ -75,7 +75,7 @@ const TR = {
     heroText: 'വിശ്വസ്തമായ ഫാർമസി സേവനം, യഥാർത്ഥ മരുന്നുകൾ, നിങ്ങൾക്കും കുടുംബത്തിനുമുള്ള ദൈനംദിന ആരോഗ്യ ഉൽപ്പന്നങ്ങൾ.',
     explore: 'സേവനങ്ങൾ കാണുക', orderOnline: 'മരുന്നുകൾ ഓൺലൈനായി ഓർഡർ ചെയ്യുക', vCare: 'പരിചരണം', vTrust: 'വിശ്വാസം', vWell: 'ക്ഷേമം',
     f1: 'യഥാർത്ഥ മരുന്നുകൾ', f1s: 'ലൈസൻസുള്ള വിതരണക്കാരിൽ നിന്ന്', f2: 'ഫാർമസിസ്റ്റ് സഹായം', f2s: 'എന്തും ചോദിക്കാം', f3: 'ഹോം ഡെലിവറി', within: 'പരിധി',
-    f4: 'ആരോഗ്യവും ക്ഷേമവും', f4s: 'ദൈനംദിന ആവശ്യങ്ങൾ', f5: 'പ്രിസ്ക്രിപ്ഷൻ റീഫിൽ', f5s: 'വാട്സാപ്പിൽ അയയ്ക്കൂ', f6: 'ആയുർവേദ ഉൽപ്പന്നങ്ങൾ', f6s: 'ഞങ്ങളുടെ അനുബന്ധ സ്റ്റോറിൽ',
+    f4: 'ആരോഗ്യവും ക്ഷേമവും', f4s: 'ദൈനംദിന ആവശ്യങ്ങൾ', f5: 'പ്രിസ്ക്രിപ്ഷൻ റീഫിൽ', f5s: 'വാട്സാപ്പിൽ അയയ്ക്കൂ', f6: 'ആയുർവേദ ഉൽപ്പന്നങ്ങൾ', f6s: 'ഞങ്ങളുടെ ഫാമിലി സ്റ്റോറിൽ',
     hlKicker: 'പ്രധാന വിവരങ്ങൾ', hlTitle: 'നിങ്ങൾക്ക് വേണ്ടതെല്ലാം ഒറ്റനോട്ടത്തിൽ', hlText: 'ഓഫറുകൾ, ഡെലിവറി, റീഫിൽ, ആവശ്യ സാധനങ്ങൾ — എല്ലാം ഒരിടത്ത്.',
     hl1: 'പ്രത്യേക ഓഫറുകൾ', hl1t: 'മരുന്നുകൾക്കും ആരോഗ്യ ഉൽപ്പന്നങ്ങൾക്കും കൂടുതൽ ലാഭം. ഇന്നത്തെ ഓഫറുകൾ കൗണ്ടറിൽ ചോദിക്കൂ.', viewOffers: 'ഓഫറുകൾ കാണുക',
     hl2: 'ഹോം ഡെലിവറി', minPurchase: 'കുറഞ്ഞ വാങ്ങൽ', knowMore: 'കൂടുതൽ അറിയുക', deliveryOff: 'ഹോം ഡെലിവറി ഇപ്പോൾ ലഭ്യമല്ല. സ്റ്റോർ സന്ദർശിക്കുകയോ വിളിക്കുകയോ ചെയ്യുക.',
@@ -95,11 +95,11 @@ const TR = {
     aboutText: 'യഥാർത്ഥ മരുന്നുകളും വിശ്വസനീയമായ ഉപദേശവും ദൈനംദിന ആരോഗ്യ ഉൽപ്പന്നങ്ങളും നൽകുന്ന മലപ്പുറം പള്ളിക്കൽ ബസാറിലെ വിശ്വസ്ത ഫാർമസിയാണ് പള്ളിക്കൽ ഫാർമസി.',
     a1: 'ഗുണമേന്മയും സുരക്ഷയും', a1t: 'ശരിയായി സൂക്ഷിച്ച, കാലാവധി പരിശോധിച്ച യഥാർത്ഥ മരുന്നുകൾ.', a2: 'കരുതലോടെയുള്ള മാർഗനിർദേശം', a2t: 'മരുന്നുകൾ എങ്ങനെ, എപ്പോൾ കഴിക്കണം എന്നതിന് വ്യക്തമായ മറുപടി.',
     a3: 'നിങ്ങളുടെ ക്ഷേമം', a3t: 'കുടുംബത്തിലെ എല്ലാവർക്കും ദൈനംദിന പരിചരണം.', aboutMore: 'ഞങ്ങളെക്കുറിച്ച് കൂടുതൽ', badgeT: 'ലൈസൻസുള്ള ഫാർമസി', badgeS: 'യോഗ്യതയുള്ള ഫാർമസിസ്റ്റുകൾ',
-    ayurKicker: 'ഞങ്ങളുടെ അനുബന്ധ സ്റ്റോർ', ayurText: 'പ്രകൃതിദത്തവും ആരോഗ്യകരവുമായ ജീവിതത്തിനായി പരമ്പരാഗത ആയുർവേദ ഉൽപ്പന്നങ്ങൾ.',
+    ayurKicker: 'ഞങ്ങളുടെ ഫാമിലി സ്റ്റോർ', ayurText: 'പ്രകൃതിദത്തവും ആരോഗ്യകരവുമായ ജീവിതത്തിനായി പരമ്പരാഗത ആയുർവേദ ഉൽപ്പന്നങ്ങൾ.',
     ay1: 'യഥാർത്ഥ ആയുർവേദം', ay2: 'ഹെർബൽ വെൽനസ്', ay3: 'വിശ്വസ്ത ബ്രാൻഡുകൾ', ay4: 'വിദഗ്ധ സഹായം', viewLocation: 'മാപ്പിൽ ലൊക്കേഷൻ കാണുക', ayExplore: 'ആയുർവേദ ഉൽപ്പന്നങ്ങൾ കാണുക',
-    storesKicker: 'ഞങ്ങളുടെ സ്റ്റോറുകൾ', storesTitle: 'ഞങ്ങളുടെ സ്റ്റോറുകൾ സന്ദർശിക്കൂ —', storesText: 'മാപ്പിൽ കാണാൻ ഒരു സ്റ്റോർ തിരഞ്ഞെടുക്കുക.', sister: 'അനുബന്ധ സ്റ്റോർ',
+    storesKicker: 'ഞങ്ങളുടെ സ്റ്റോറുകൾ', storesTitle: 'ഞങ്ങളുടെ സ്റ്റോറുകൾ സന്ദർശിക്കൂ —', storesText: 'മാപ്പിൽ കാണാൻ ഒരു സ്റ്റോർ തിരഞ്ഞെടുക്കുക.', sister: 'ഫാമിലി സ്റ്റോർ', everyDay: 'എല്ലാ ദിവസവും', devBy: 'Developed by',
     saNote: 'ആയുർവേദ മരുന്നുകൾ, എണ്ണകൾ, ഹെർബൽ പരിചരണം', mapLoading: 'മാപ്പ് ലോഡ് ചെയ്യുന്നു…', mapOpen: 'ഗൂഗിൾ മാപ്പിൽ തുറക്കുക', open: 'തുറന്നിരിക്കുന്നു', closed: 'അടച്ചിരിക്കുന്നു',
-    r1: 'എളുപ്പത്തിൽ എത്താം', r1t: 'പള്ളിക്കൽ ബസാറിൽ തന്നെ', r2: 'പാർക്കിംഗ് സൗകര്യം', r2t: 'ടൂവീലർ, കാർ പാർക്കിംഗ് സമീപത്ത്', r3: 'പ്രധാന സ്ഥലങ്ങൾക്ക് സമീപം', r3t: 'ബസ് സ്റ്റാൻഡിനും പ്രധാന റോഡുകൾക്കും അടുത്ത്',
+    r1: 'എളുപ്പത്തിൽ എത്താം', r1t: 'പള്ളിക്കൽ ബസാറിൽ തന്നെ', r2: 'പാർക്കിംഗ് സൗകര്യം', r2t: 'ടൂവീലർ, കാർ പാർക്കിംഗ് ലഭ്യമാണ് (പരിമിതം)', r3: 'പ്രധാന സ്ഥലങ്ങൾക്ക് സമീപം', r3t: 'ബസ് സ്റ്റാൻഡിനും പ്രധാന റോഡുകൾക്കും അടുത്ത്',
     helpKicker: 'ഞങ്ങൾ നിങ്ങൾക്കൊപ്പം', contactTitle: 'സഹായം വേണോ, എന്തെങ്കിലും ചോദിക്കാനുണ്ടോ?', contactText: 'മരുന്നുകൾ, ലഭ്യത, ഡെലിവറി എന്നിവയെക്കുറിച്ച് സഹായിക്കാൻ ഞങ്ങളുടെ ഫാർമസിസ്റ്റുകൾ തയ്യാർ.',
     contactNow: 'ഇപ്പോൾ ബന്ധപ്പെടുക', staffPortal: 'സ്റ്റാഫ് പോർട്ടൽ', callUs: 'വിളിക്കുക', callNow: 'ഇപ്പോൾ വിളിക്കൂ →', chatNow: 'ചാറ്റ് ചെയ്യൂ →', emailUs: 'ഇമെയിൽ', writeUs: 'എഴുതൂ →', visitUs: 'സന്ദർശിക്കുക', getDir: 'വഴി കാണുക →',
     footAbout: 'യഥാർത്ഥ മരുന്നുകൾക്കും കരുതലുള്ള മാർഗനിർദേശത്തിനും ദൈനംദിന ആരോഗ്യത്തിനുമുള്ള നിങ്ങളുടെ വിശ്വസ്ത ഫാർമസി.',
@@ -154,6 +154,7 @@ function prettyPhone(v) {
   return n.length === 10 ? `+91 ${n.slice(0, 5)} ${n.slice(5)}` : String(v);
 }
 const waLink = (num, text = '') => num ? `https://wa.me/${intl(num)}${text ? '?text=' + encodeURIComponent(text) : ''}` : '';
+// eslint-disable-next-line no-unused-vars
 const mapsLink = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 const mapsEmbed = q => `https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=16&output=embed`;
 function t12(hhmm) {
@@ -163,9 +164,16 @@ function t12(hhmm) {
   return `${hh}:${String(m || 0).padStart(2, '0')} ${ap}`;
 }
 const dayName = (i, short) => T(short ? 'daysS' : 'days').split('|')[i];
+// v87: fixed brand details for the public site.
+const BRAND = 'Pallikkal Pharmacy';
+const MAIN_MAP_URL = 'https://maps.app.goo.gl/jQfMXKdtdnm1rWz57';
+const AYUR_NAME = 'Lukmania Aryavaidyasala';
+const AYUR_MAP_URL = 'https://maps.app.goo.gl/tzxs5dScUr3shd3v9';
+const INSTAGRAM_URL = 'https://www.instagram.com/pallikkalpharmacy/';
+const INSTAGRAM_ID = 'pallikkalpharmacy';
 const fullAddress = () => INFO ? [INFO.address, INFO.city, INFO.state, INFO.pincode].filter(Boolean).join(', ') : '';
 const titleCase = v => v ? (v === v.toUpperCase() ? v.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) : v) : null;
-const shopName = () => titleCase(INFO?.name) || 'Pallikkal Pharmacy';
+const shopName = () => BRAND;
 function photo(path) { if (!path) return ''; try { return sb.storage.from('pharmacy-branding').getPublicUrl(path)?.data?.publicUrl || ''; } catch { return ''; } }
 // use an uploaded photo only once it has loaded; otherwise keep the built-in illustration
 function swapBg(el, path, cls) {
@@ -254,9 +262,9 @@ const ACTS = {
   },
   ayur() {
     const A = SITE.ayurveda || {};
-    openDlg(A.name || T('ayurT'), `<p>${esc(OVR.ayurText ?? T('ayurText'))}</p><ul>${T('ayurList').split('|').map(x => `<li>${esc(x)}</li>`).join('')}</ul>`,
+    openDlg((!A.name || /pallikkal ayurvedic/i.test(A.name)) ? AYUR_NAME : A.name, `<p>${esc(OVR.ayurText ?? T('ayurText'))}</p><ul>${T('ayurList').split('|').map(x => `<li>${esc(x)}</li>`).join('')}</ul>`,
       [A.phone ? `<a class="btn btn-green btn-sm" href="tel:+${intl(A.phone)}">${icon('phone')}<span>${T('ayurCall')}</span></a>` : '',
-        `<a class="btn btn-line btn-sm" href="${mapsLink(A.map_query || [A.name, A.address].filter(Boolean).join(', ') || 'Pallikkal Bazar, Pallikkal PO, Malappuram 673634')}" target="_blank" rel="noopener">${icon('map')}<span>${T('ayurVisit')}</span></a>`]);
+        `<a class="btn btn-line btn-sm" href="${AYUR_MAP_URL}" target="_blank" rel="noopener">${icon('map')}<span>${T('ayurVisit')}</span></a>`]);
   },
   map() { closeDlg(); showMap('main'); goTo('#stores'); }
 };
@@ -331,7 +339,7 @@ function renderHours() {
   const key = h => h.closed ? 'closed' : `${h.open}-${h.close}`;
   const groups = [];
   order.forEach(h => { const g = groups[groups.length - 1]; if (g && g.k === key(h)) g.days.push(+h.day); else groups.push({ k: key(h), h, days: [+h.day] }); });
-  const label = g => g.days.length === 1 ? dayName(g.days[0], g.days.length > 1) : `${dayName(g.days[0], true)} – ${dayName(g.days[g.days.length - 1], true)}`;
+  const label = g => g.days.length === 7 ? T('everyDay') : g.days.length === 1 ? dayName(g.days[0], g.days.length > 1) : `${dayName(g.days[0], true)} – ${dayName(g.days[g.days.length - 1], true)}`;
   const val = g => g.h.closed ? T('closed') : `${t12(g.h.open)} – ${t12(g.h.close)}`;
   $('#hoursTbl').innerHTML = `<tbody>${groups.map(g => `<tr class="${g.days.includes(INFO.dow) ? 'today' : ''}"><td>${label(g)}</td><td>${val(g)}</td></tr>`).join('')}</tbody>`;
   $('#fHours').innerHTML = groups.map(g => `${esc(label(g))}: ${esc(val(g))}`).join('<br>');
@@ -368,9 +376,9 @@ function applyInfo() {
   }
   const addr = fullAddress();
   setText('#tAddress', addr); setText('#fAddr', addr); setText('#smAddr', addr); setText('#cVisitT', [I.address, I.city].filter(Boolean).join(', '));
-  setText('#smName', titleCase(I.name));
-  setText('#fName', (I.name || '').toUpperCase());
-  setText('#storesCity', I.city);
+  setText('#smName', BRAND);
+  setText('#fName', BRAND.toUpperCase());
+  setText('#storesCity', 'Pallikkal Bazar');
   if (I.phone) {
     const p = prettyPhone(I.phone), tel = `tel:+${intl(I.phone)}`;
     ['#tPhone', '#fPhone'].forEach(s => { setText(s, p); setHref(s, tel); });
@@ -401,12 +409,13 @@ function applyInfo() {
   const A = SITE.ayurveda || {};
   if (A.enabled === false) { $('#ayurvedic').hidden = true; $$('[data-ayur]').forEach(e => { e.hidden = true; }); $('#navAyur').hidden = true; }
   else {
-    setText('#ayName', A.name); setText('#saName', A.name);
+    const an = !A.name || /pallikkal ayurvedic/i.test(A.name) ? AYUR_NAME : A.name;
+    setText('#ayName', an); setText('#saName', an);
     if (A.address) { setText('#ayAddr', A.address); setText('#saAddr', A.address); }
     if (A.phone) { $('#ayPhoneR').hidden = false; setText('#ayPhone', A.phone); setHref('#ayPhone', `tel:+${intl(A.phone)}`); setText('#saPhone', A.phone); } else $('#saPhoneR').hidden = true;
     if (A.email) { $('#ayEmailR').hidden = false; setText('#ayEmail', A.email); setHref('#ayEmail', `mailto:${A.email}`); }
     if (A.website) { $('#ayWebR').hidden = false; setText('#ayWeb', A.website.replace(/^https?:\/\//, '').replace(/\/$/, '')); setHref('#ayWeb', A.website); }
-    setHref('#ayMap', mapsLink(ayurQuery()));
+    setHref('#ayMap', AYUR_MAP_URL);
   }
   setHref('#cVisit', '#stores');
 
@@ -418,15 +427,18 @@ function applyInfo() {
 
   // social links
   const S = SITE.socials || {};
+  const soc = { ...S, instagram: /^https:\/\//i.test(S.instagram || '') ? S.instagram : INSTAGRAM_URL };
   $('#socials').innerHTML = [['facebook', 'fb', 'Facebook'], ['instagram', 'ig', 'Instagram'], ['youtube', 'yt', 'YouTube']]
-    .filter(([k]) => /^https:\/\//i.test(S[k] || '')).map(([k, ic, n]) => `<a href="${esc(S[k])}" target="_blank" rel="noopener" aria-label="${n}">${icon(ic)}</a>`).join('')
-    + (wa ? `<a href="${esc(waLink(wa))}" target="_blank" rel="noopener" aria-label="WhatsApp">${icon('wa')}</a>` : '');
+    .filter(([k]) => /^https:\/\//i.test(soc[k] || '')).map(([k, ic, n]) => `<a href="${esc(soc[k])}" target="_blank" rel="noopener" aria-label="${n}">${icon(ic)}</a>`).join('')
+    + (wa ? `<a href="${esc(waLink(wa))}" target="_blank" rel="noopener" aria-label="WhatsApp">${icon('wa')}</a>` : '')
+    + `<a href="mailto:${esc(I.email || 'pallikkalpharmacy@gmail.com')}" aria-label="Email">${icon('mail')}</a>`;
+  setHref('#fIg', soc.instagram); setText('#fIgT', '@' + (soc.instagram.replace(/^https:\/\/(www\.)?instagram\.com\//i, '').replace(/[/?#].*$/, '') || INSTAGRAM_ID));
 
   if (SITE.stock_check === false) $('#stockBox').hidden = true;
   setLanguage(lang);
 }
-const mainQuery = () => SITE.map_query || [shopName(), fullAddress()].filter(Boolean).join(', ') || 'Pallikkal Pharmacy, Pallikkal Bazar, Malappuram 673634';
-const ayurQuery = () => { const A = SITE.ayurveda || {}; return A.map_query || [A.name, A.address].filter(Boolean).join(', ') || 'Pallikkal Bazar, Pallikkal PO, Malappuram 673634'; };
+const mainQuery = () => SITE.map_query || 'Pallikkal Pharmacy, Pallikkal Bazar, Malappuram 673634';
+const ayurQuery = () => { const A = SITE.ayurveda || {}; return A.map_query || `${AYUR_NAME}, Pallikkal Bazar, Malappuram 673634`; };
 
 // ------------------------------------------------------------------ map
 let mapShown = false;
@@ -434,10 +446,10 @@ function showMap(which = mapStore) {
   mapStore = which;
   $$('.s-store').forEach(b => b.classList.toggle('on', b.dataset.store === which));
   const q = which === 'ayur' ? ayurQuery() : mainQuery();
-  setHref('#cVisit', mapsLink(mainQuery()));
+  setHref('#cVisit', MAIN_MAP_URL);
   const box = $('#mapBox');
   box.innerHTML = `<iframe title="Map" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="${esc(mapsEmbed(q))}"></iframe>
-    <a class="btn btn-white btn-sm" style="position:absolute;right:12px;bottom:12px;z-index:1;box-shadow:var(--sh)" href="${esc(mapsLink(q))}" target="_blank" rel="noopener">${icon('map')}<span>${T('mapOpen')}</span></a>`;
+    <a class="btn btn-white btn-sm" style="position:absolute;right:12px;bottom:12px;z-index:1;box-shadow:var(--sh)" href="${esc(which === 'ayur' ? AYUR_MAP_URL : MAIN_MAP_URL)}" target="_blank" rel="noopener">${icon('map')}<span>${T('mapOpen')}</span></a>`;
   mapShown = true;
 }
 if ('IntersectionObserver' in window) {

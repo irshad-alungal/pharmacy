@@ -70,6 +70,7 @@ export async function mountShell(page, title, opts = {}) {
       <main class="main">
         <h2>${esc(title)}</h2>
         <div id="view"></div>
+        <footer class="pp-dev">Developed by <a href="https://irshad-alungal.github.io/" target="_blank" rel="noopener">Irshad Alungal</a></footer>
       </main>
     </div>
   `;

@@ -118,6 +118,7 @@ export function brandShellMarkup(page, prof, canAccess) {
         </div>
       </header>
       <main class="pp-main" id="view"></main>
+      <footer class="pp-dev">Developed by <a href="https://irshad-alungal.github.io/" target="_blank" rel="noopener">Irshad Alungal</a></footer>
     </div>
     <nav class="pp-bottom-nav" aria-label="Quick navigation">
       ${bottomItems(canAccess).map(([p, l, ic]) => `<a href="${p}.html" class="${p === page ? 'active' : ''}"${p === page ? ' aria-current="page"' : ''}>${icon(ic)}<span>${l}</span></a>`).join('')}

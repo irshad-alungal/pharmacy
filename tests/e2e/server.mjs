@@ -37,6 +37,11 @@ await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0039_da
 await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0040_notes.sql'), 'utf8'));
 await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0041_footer_social_site_url.sql'), 'utf8'));
 await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0042_debit_credit_notes.sql'), 'utf8'));
+await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0043_admin_bill_edits.sql'), 'utf8'));
+await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0044_home_page_v87.sql'), 'utf8'));
+await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0045_same_batch_expiry.sql'), 'utf8'));
+await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0046_purchase_edit_everything.sql'), 'utf8'));
+await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0047_initial_stock_units_and_edit.sql'), 'utf8'));
 export const log = [];
 
 // ---- seed realistic data through the real functions --------------------------

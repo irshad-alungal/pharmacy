@@ -8,6 +8,7 @@ import { mountShell } from './navigation.js';
 import { esc } from './utils.js';
 import { friendly } from './ui.js';
 import { showReturnBill, printHTML } from './invoice.js';
+import { openReturnEdit, EDIT_ICON } from './bill-edit.js';
 import { setNotifications } from './brand-shell.js';
 import { searchBox, mountGlobalSearch } from './global-search.js';
 
@@ -560,12 +561,21 @@ async function openView(id) {
       <tbody>${d.items.map(x => `<tr><td><b>${esc(x.name)}</b> ${esc(x.strength || '')}</td><td>${esc(x.batch_no || '')}${x.expiry ? ` · ${esc(String(x.expiry).slice(0, 7))}` : ''}</td><td class="c-r">${count(x.qty)}</td>${k === 'sales' ? `<td>${x.disposition === 'damaged' ? '<span class="md-chip out"><i></i>Damaged</span>' : '<span class="md-chip in"><i></i>Back to stock</span>'}</td>` : `<td class="c-r">${money2(x.unit_price)}</td>`}<td class="c-r">${money2(x.line_total)}</td></tr>`).join('') || '<tr><td colspan="5" class="dl-empty">No items.</td></tr>'}</tbody></table></div>
     <div class="pos-dialog-foot sl-bill-acts">
       <button type="button" class="pos-btn pos-btn-solid" data-vact="print">${I.print}<span>Print return bill</span></button>
+      ${isAdmin ? `<button type="button" class="pos-btn" data-vact="edit">${EDIT_ICON}<span>Edit / delete return</span></button>` : ''}
       ${k === 'sales' && d.invoice_id ? `<a class="pos-btn" href="sales.html?invoice=${encodeURIComponent(d.invoice_id)}">${I.bill}<span>Open bill</span></a>` : ''}
       ${k === 'purchase' && d.invoice_no ? `<a class="pos-btn" href="purchases.html?q=${encodeURIComponent(d.invoice_no)}">${I.bill}<span>Open purchase</span></a>` : ''}
       ${k === 'sales' && n.refund_type === 'exchange' ? `<a class="pos-btn" href="billing.html${d.customer?.id ? `?customer=${encodeURIComponent(d.customer.id)}` : ''}">${I.swap}<span>Exchange bill</span></a>` : ''}
       ${phone ? `<a class="pos-btn pos-btn-green" target="_blank" rel="noopener" href="https://wa.me/${waNumber(phone)}?text=${encodeURIComponent(waText(d))}">${I.wa}<span>WhatsApp</span></a>` : ''}
     </div>`;
-  $('viewBody').onclick = e => { if (e.target.closest('[data-vact="print"]')) printNote(d); };
+  $('viewBody').onclick = e => { if (e.target.closest('[data-vact="edit"]')) { $('viewDlg').close(); return editReturn(k, id); } if (e.target.closest('[data-vact="print"]')) printNote(d); };
+}
+// Admin: edit or delete a return (v87). The server corrects stock and accounts.
+function editReturn(k, id) {
+  openReturnEdit(sb, k, id, { onSaved: async x => {
+    toast(x.deleted ? `Return ${x.return_no} deleted — stock and money reversed.` : `Return ${x.return_no} updated — total ${(v => '₹' + new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(+v || 0))(x.old_total)} → ${(v => '₹' + new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(+v || 0))(x.total)}.`);
+    await refresh();
+    if (!x.deleted) openView(id);
+  } });
 }
 function waText(d) {
   const n = d.note, items = (d.items || []).map(x => `• ${x.name}${x.strength ? ' ' + x.strength : ''} × ${count(x.qty)}`).join('\n');
@@ -579,6 +589,7 @@ function menuHtml(r) {
   const b = (a, ic, l) => `<button type="button" data-act="${a}">${ic}<span>${l}</span></button>`;
   return [
     b('view', I.eye, 'View details'), b('print', I.print, 'Print return bill'),
+    isAdmin ? b('edit', EDIT_ICON, 'Edit / delete return') : '',
     kind === 'sales' && r.invoice_id ? `<a href="sales.html?invoice=${encodeURIComponent(r.invoice_id)}">${I.bill}<span>Open bill</span></a>` : '',
     kind === 'sales' && r.invoice_id ? b('again', I.undo, 'Return more from this bill') : '',
     kind === 'purchase' && r.supplier_invoice_no ? `<a href="purchases.html?q=${encodeURIComponent(r.supplier_invoice_no)}">${I.bill}<span>Open purchase</span></a>` : '',
@@ -598,6 +609,7 @@ $('rows').addEventListener('click', async e => {
     e.stopPropagation(); closeMenu();
     const act = a.dataset.act;
     if (act === 'view') return openView(r.id);
+    if (act === 'edit') return editReturn(kind, r.id);
     if (act === 'copy') { try { await navigator.clipboard.writeText(r.return_no); toast(`${r.return_no} copied.`); } catch { prompt('Return number', r.return_no); } return; }
     if (act === 'again') return kind === 'sales' ? openSalesReturn(r.invoice_id) : openPurchaseReturn(r.purchase_invoice_id);
     try {

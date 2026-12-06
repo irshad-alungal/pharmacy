@@ -101,3 +101,8 @@
 .os-grid .os-remove { width: 26px; height: 26px; font-size: .8rem; }
 .os-grid col.w-item { width: 13.4%; } .os-grid col.w-exp { width: 13%; }
 .os-grid td.c-act { padding-left: 0 !important; padding-right: 0 !important; }
+
+/* v91: edit submitted initial stock */
+.os-edit-actions { flex-wrap: wrap; align-items: flex-end; }
+.os-reason { display: flex; flex-direction: column; gap: 4px; flex: 1 1 280px; font-size: .78rem; font-weight: 700; color: #344054; }
+.os-reason input { min-height: 40px; border: 1px solid #f5c26b; border-radius: 10px; padding: 0 10px; font: inherit; font-weight: 500; }

@@ -419,3 +419,6 @@ h1, h2, h3, h4 { color: var(--ink); margin: 0; }
   .s-help-g { grid-template-columns: minmax(0, 1fr); }
   .s-logo img { height: 36px; }
 }
+
+/* v87: developer credit */
+.s-dev a { color: #fff; font-weight: 600; text-decoration: none; } .s-dev a:hover { text-decoration: underline; }
