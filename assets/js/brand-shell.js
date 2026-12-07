@@ -176,3 +176,36 @@ export function setNotifications(items) {
     ? items.map(n => `<a class="pp-note pp-note-${esc(n.tone || 'info')}" href="${esc(n.href || '#')}"><span class="pp-note-dot"></span><span><strong>${esc(n.title)}</strong><small>${esc(n.detail || '')}</small></span></a>`).join('')
     : '<p class="pp-pop-empty">You’re all caught up.</p>';
 }
+
+// ---------------------------------------------------------------------------------------------
+// v96 · Row "⋯" menus float above the page. They used to be clipped by the table frame below
+// them (e.g. Medicines → ⋯ menu hidden). Works for every page that opens a .md-row-menu next to
+// its button: the menu stays where it is in the page (its click handlers keep working) but is
+// drawn with a fixed position next to the button, opening upward when there is no room below.
+// ---------------------------------------------------------------------------------------------
+const ROW_MENU = '.md-row-menu';
+function placeRowMenu(el) {
+  if (!el.isConnected || el.hidden || el.id) return;
+  const a = el._anchor || el.parentElement?.querySelector(':scope > [data-menu], :scope > button');
+  if (!a) return;
+  el._anchor = a;
+  const r = a.getBoundingClientRect();
+  Object.assign(el.style, { position: 'fixed', right: 'auto', bottom: 'auto', zIndex: '1000', maxHeight: 'calc(100vh - 16px)', overflowY: 'auto', margin: '0' });
+  const h = el.offsetHeight, w = el.offsetWidth;
+  const below = innerHeight - r.bottom - 8, up = below < h && r.top - 8 > below;
+  el.style.left = `${Math.max(8, Math.min(r.right - w, innerWidth - w - 8))}px`;
+  el.style.top = `${up ? Math.max(8, r.top - h - 6) : Math.max(8, Math.min(r.bottom + 6, innerHeight - h - 8))}px`;
+}
+if (typeof document !== 'undefined' && !window.__ppRowMenus) {
+  window.__ppRowMenus = true;
+  const all = () => document.querySelectorAll(ROW_MENU).forEach(placeRowMenu);
+  new MutationObserver(muts => {
+    for (const m of muts) for (const n of m.addedNodes) {
+      if (n.nodeType !== 1) continue;
+      if (n.matches?.(ROW_MENU)) placeRowMenu(n);
+      n.querySelectorAll?.(ROW_MENU).forEach(placeRowMenu);
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  addEventListener('resize', all);
+  document.addEventListener('scroll', e => { if (!e.target?.closest?.(ROW_MENU)) all(); }, true);
+}

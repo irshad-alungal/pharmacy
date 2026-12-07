@@ -58,9 +58,10 @@ with sync_playwright() as p:
     pg.click('.be-reasons [data-rs="Customer paid by card"]'); pg.click('#beSave'); pg.wait_for_timeout(1500)
     ok('Split Cash 10 + Card saved', pays(inv['id']) == {'cash': 10.0, 'card': round(t - 10, 2)}, pays(inv['id']))
     ok('Audit log has the change', any(a['action'] == 'sale_payment_changed' for a in Q('audit_logs', 'action,entity_id', filters=[['eq', 'entity_id', inv['id']]])))
-    old = [r for r in Q('sales_invoices', 'id,created_at,status') if r['created_at'][:10] < TODAY and r['status'] == 'final']
+    ist = lambda v: datetime.datetime.fromisoformat(v.replace('Z', '+00:00')).astimezone(zoneinfo.ZoneInfo('Asia/Kolkata')).strftime('%Y-%m-%d')
+    old = [r for r in Q('sales_invoices', 'id,created_at,status') if ist(r['created_at']) < TODAY and r['status'] == 'final']
     if old:
-        pg.goto(BASE + '/sales.html?from=' + old[0]['created_at'][:10]); pg.wait_for_timeout(1800)
+        pg.goto(BASE + '/sales.html?from=' + ist(old[0]['created_at'])); pg.wait_for_timeout(1800)
         if pg.query_selector(f'tr[data-id="{old[0]["id"]}"] [data-menu]'):
             pg.click(f'tr[data-id="{old[0]["id"]}"] [data-menu]'); pg.wait_for_timeout(200)
             ok('Staff: older bill has no Change payment', pg.locator('.pur-row-menu [data-act="pay"]').count() == 0)

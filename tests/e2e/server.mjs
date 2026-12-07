@@ -45,6 +45,7 @@ await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0047_in
 await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0048_previous_day_bills.sql'), 'utf8'));
 await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0049_sale_change_payment.sql'), 'utf8'));
 await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0050_billing_flexible_search.sql'), 'utf8'));
+await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0051_mrp_search_purchase_history_stock_bulk.sql'), 'utf8'));
 export const log = [];
 
 // ---- seed realistic data through the real functions --------------------------

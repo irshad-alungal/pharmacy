@@ -1011,10 +1011,19 @@ $('puDlg').addEventListener('click', e => { if (e.target.closest('[data-close]')
 // ---------------------------------------------------------------------------
 // Purchase order number 1, 2, 3 … (automatic, migration 0039).
 let purchaseNo = new Map();
+let enteredAt = new Map();   // v96: when each bill was entered — the list shows the latest entered first
 async function loadPurchaseNos() {
-  const { data, error } = await sb.from('purchase_invoices').select('id,purchase_no').eq('branch_id', prof.branch_id);
+  let { data, error } = await sb.from('purchase_invoices').select('id,purchase_no,created_at').eq('branch_id', prof.branch_id);
+  if (error) ({ data, error } = await sb.from('purchase_invoices').select('id,created_at').eq('branch_id', prof.branch_id));
   purchaseNo = error ? new Map() : new Map((data || []).filter(r => r.purchase_no != null).map(r => [r.id, r.purchase_no]));
+  enteredAt = error ? new Map() : new Map((data || []).map(r => [r.id, r.created_at || '']));
 }
+// Latest entered first: bills by entry time (then purchase no.), orders by creation, drafts by last save.
+const enteredKey = e => {
+  const t = e.kind === 'bill' ? (enteredAt.get(e.id) || '') : e.kind === 'order' ? (e.o?.created_at || '') : (e.d?.updated_at || '');
+  return t ? new Date(t).toISOString() : `${e.date || ''}T00:00:00.000Z`;
+};
+const byLatest = (a, b) => enteredKey(b).localeCompare(enteredKey(a)) || (num(b.pno) - num(a.pno)) || (b.date || '').localeCompare(a.date || '');
 async function loadPurchases() {
   await loadPurchaseNos();
   const { data, error } = await sb.rpc('purchase_list_v2', { p_from: null, p_to: null, p_limit: 5000 });
@@ -1112,7 +1121,7 @@ function visible() {
   else if (key === 'closed') list = inPeriod(orders).filter(o => o.status === 'closed' || o.rawStatus === 'received');
   else if (key === 'cancelled') list = inPeriod(bills).filter(b => b.status === 'cancelled');
   else list = [...inPeriod(bills), ...inPeriod(openOrders)];
-  list.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.kind === 'order') - (a.kind === 'order'));
+  list.sort(byLatest);
   return { list, counts };
 }
 function renderList(errorText) {
@@ -1866,6 +1875,8 @@ const purchaseParams = new URLSearchParams(location.search);
 if (purchaseParams.get('q')) { $('searchPurchase').value = purchaseParams.get('q'); $('period').value = 'all'; }
 await reloadAll();
 if (purchaseParams.get('tab')) setTab(purchaseParams.get('tab'));
+// ?id=<purchase bill> (from Billing → purchase details) opens that bill.
+if (purchaseParams.get('id')) openDetail(purchaseParams.get('id'));
 // ?dist=<distributor id> (from the Distributors page) pre-selects the supplier.
 const presetDist = dists.find(d => d.id === purchaseParams.get('dist'))?.id || '';
 if (purchaseParams.get('new') === '1' && canWrite) { $('newPurchase').click(); if (presetDist) { $('supplier').value = presetDist; renderSupplier(); $('invoiceNo').focus(); } }

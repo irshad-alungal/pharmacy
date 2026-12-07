@@ -677,6 +677,7 @@ $('detailsOpen').onclick = () => { if (selectedId) showMedicine(selectedId); };
 // ---------------------------------------------------------------- row menu + quick actions
 let menuEl = null;
 function closeMenu() { menuEl?.remove(); menuEl = null; }
+
 function openMenu(btn, m) {
   closeMenu();
   menuEl = document.createElement('div');
@@ -691,7 +692,7 @@ function openMenu(btn, m) {
     <button type="button" data-act="duplicate">${I.copy}<span>Duplicate</span></button>
     <button type="button" data-act="label">${I.printer}<span>Print label</span></button>
     ${m.active ? `<button type="button" data-act="toggle" class="danger">${I.trash}<span>Request deactivation</span></button>` : isSuperAdmin ? `<button type="button" data-act="toggle">${I.check}<span>Activate</span></button>` : ''}`;
-  btn.parentElement.append(menuEl);
+  btn.parentElement.append(menuEl);   // floats above the table (brand-shell.js floatRowMenus)
   menuEl.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.photos) { setTimeout(closeMenu, 0); return; }   // handled by medicine-photos.js

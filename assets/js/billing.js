@@ -38,6 +38,9 @@ const $ = id => document.getElementById(id);
 // ---------------------------------------------------------------------------
 const svg = (body, sw = 1.9) => `<svg class="pp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 const I = {
+  eye: svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'),
+  tag: svg('<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>'),
+  ext: svg('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
   kbd: svg('<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'),
   info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
   cart: svg('<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.7l2.6 12.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.5-1.2L21.5 7H6.1"/>', 2),
@@ -155,6 +158,7 @@ $('view').innerHTML = `
           </div>
           <div class="pos-tools-end">
             <button type="button" class="pos-btn pos-btn-green pos-btn-sm" id="addMed" title="Add medicine (F2)">${I.plus}<span>Add Medicine</span></button>
+            <button type="button" class="pos-btn pos-btn-blue pos-btn-sm" id="mrpSearch" title="Find medicines by MRP (F6)">${I.tag}<span>MRP Search</span></button>
             <button type="button" class="pos-btn pos-btn-red pos-btn-sm" id="clear" title="Clear cart">${I.trash}<span>Clear Cart</span></button>
             <button type="button" class="pos-btn pos-btn-sm" id="hold" title="Save as hold (F8)">${I.bookmark}<span>Save as Hold</span></button>
           </div>
@@ -258,11 +262,28 @@ $('view').innerHTML = `
   <div id="msg" class="pos-msg billing-message" aria-live="polite" role="status"></div>
 </div>
 <dialog id="askDlg" class="pos-dialog pos-ask-dlg"></dialog>
+<dialog id="mrpDlg" class="pos-dialog pos-mrp-dlg" aria-labelledby="mrpTitle">
+  <div class="pos-mrp-head"><h3 id="mrpTitle">${I.tag}MRP Search</h3><button type="button" class="pos-icon-btn pos-x" id="mrpClose" aria-label="Close" title="Close (Esc)">${I.close}</button></div>
+  <form class="pos-mrp-form" id="mrpForm">
+    <label class="pos-field"><span>MRP (₹)</span><span class="pos-in-unit pos-in-rs pos-mrp-in"><i>₹</i><input id="mrpVal" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="e.g. 65" required></span></label>
+    <button type="submit" class="pos-btn pos-btn-solid" id="mrpGo">${I.search}<span>Find</span></button>
+    <label class="pos-field pos-mrp-filter"><span>Search in the list</span><span class="pos-search pos-mrp-q">${I.search}<input id="mrpQ" placeholder="Name, brand, generic or batch" autocomplete="off" disabled></span></label>
+  </form>
+  <p class="pos-muted pos-mrp-note" id="mrpNote">Type the MRP printed on the strip / pack or the MRP of one unit. Every medicine with that MRP is listed.</p>
+  <div class="pos-mrp-list" id="mrpList"></div>
+  <div class="pos-dialog-foot"><button type="button" class="pos-btn" id="mrpClose2">Close</button></div>
+</dialog>
+<dialog id="histDlg" class="pos-dialog pos-hist-dlg" aria-labelledby="histTitle">
+  <div class="pos-mrp-head"><h3 id="histTitle">Purchase details</h3><button type="button" class="pos-icon-btn pos-x" aria-label="Close" title="Close (Esc)" onclick="this.closest('dialog').close()">${I.close}</button></div>
+  <div id="histBody"></div>
+  <div class="pos-dialog-foot"><button type="button" class="pos-btn" onclick="this.closest('dialog').close()">Close</button></div>
+</dialog>
 <dialog id="aiDlg" class="pos-dialog pos-ai-dlg"><section class="pos-assistant assistant-card" id="assistant"></section><div class="pos-dialog-foot"><button class="pos-btn" type="button" onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <dialog id="keysDlg" class="pos-dialog pos-keys-dlg"><h3>Keyboard shortcuts</h3>
   <table class="pos-keys">
     <tr><td><kbd>F2</kbd></td><td>Search medicine (type, then <kbd>Enter</kbd> to add; <kbd>↑</kbd> <kbd>↓</kbd> to choose)</td></tr>
     <tr><td><kbd>F4</kbd></td><td>Select customer</td></tr>
+    <tr><td><kbd>F6</kbd></td><td>MRP Search — find medicines by the MRP on the pack</td></tr>
     <tr><td><kbd>F7</kbd></td><td>Bill discount (% on the total)</td></tr>
     <tr><td><kbd>F8</kbd></td><td>Save as hold</td></tr>
     <tr><td><kbd>F9</kbd> / <kbd>Ctrl</kbd> + <kbd>Enter</kbd></td><td>Generate bill</td></tr>
@@ -792,7 +813,7 @@ function renderCartRows() {
       <td class="c-r c-amt">${perm.discount && rows.length
         ? `<input type="number" min="0" step="0.01" inputmode="decimal" class="pos-amt-in g-total" data-gamt="${esc(g.key)}" data-gtotal="${esc(g.key)}" value="${t.errors ? '' : t.total.toFixed(2)}" aria-label="Amount for ${esc(g.name)} — type the final amount to set the discount" title="Type the final amount; the discount % is worked out">`
         : `<strong class="g-total" data-gtotal="${esc(g.key)}">${t.errors ? '—' : money(t.total)}</strong>`}</td>
-      <td class="c-x"><button class="remove-item pos-del" aria-label="Remove ${esc(g.name)}" title="Remove" data-gremove="${esc(g.key)}">${I.trash}</button></td>
+      <td class="c-x"><div class="pos-row-acts"><button type="button" class="pos-view" aria-label="Purchase details of ${esc(g.name)}" title="Purchase details: distributor, bill, cost, GST, discount" data-ghist="${esc(g.key)}">${I.eye}</button><button class="remove-item pos-del" aria-label="Remove ${esc(g.name)}" title="Remove" data-gremove="${esc(g.key)}">${I.trash}</button></div></td>
     </tr>`;
     const body = rows.map(r => {
       const v = rowValues(g, r);
@@ -1084,6 +1105,7 @@ $('cart').addEventListener('click', e => {
   const t = e.target.closest('button');
   if (!t) return;
   if (t.dataset.gremove) return removeGroup(t.dataset.gremove);
+  if (t.dataset.ghist) return openPurchaseHistory(findGroup(t.dataset.ghist));
   if (t.dataset.qminus || t.dataset.qplus) {
     const g = findGroup(t.dataset.qminus || t.dataset.qplus);
     if (!g) return;
@@ -2127,6 +2149,133 @@ mountAssistant({
   onApplied: msg => note(msg)
 });
 
+// ---- v96 · MRP Search: every medicine with that MRP (strip / pack MRP or unit MRP)
+let mrpRows = [];
+const normQ = t => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+function openMrpSearch() {
+  const d = $('mrpDlg');
+  if (!d.open) d.showModal();
+  $('mrpVal').focus(); $('mrpVal').select();
+}
+function drawMrp() {
+  const words = String($('mrpQ').value || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const list = mrpRows.filter(m => {
+    if (!words.length) return true;
+    const hay = normQ(`${m.name} ${m.strength || ''} ${m.brand || ''} ${m.generic_name || ''} ${(m.batches || []).map(b => b.batch_no).join(' ')}`);
+    return words.every(w => hay.includes(w));
+  });
+  const x = num($('mrpVal').value);
+  $('mrpNote').textContent = mrpRows.length
+    ? `${list.length} of ${mrpRows.length} medicine(s) with MRP ${inr(x)}${list.length < mrpRows.length ? ' (filtered)' : ''}. Press “Add to Billing” to put one in the bill.`
+    : 'Type the MRP printed on the strip / pack or the MRP of one unit. Every medicine with that MRP is listed.';
+  if (!mrpRows.length && $('mrpList').dataset.done !== '1') { $('mrpList').innerHTML = ''; return; }
+  $('mrpList').innerHTML = list.length ? `<table class="pos-mrp-table"><colgroup><col class="w-med"><col class="w-match"><col class="w-bt"><col class="w-st"><col class="w-add"></colgroup>
+    <thead><tr><th>Medicine</th><th>MRP</th><th>Batches with this MRP</th><th class="c-r">Stock</th><th></th></tr></thead><tbody>
+    ${list.map(m => {
+      const mb = (m.batches || []).filter(b => b.match);
+      const matchTxt = m.match === 'pack' && mb[0] ? `${inr(mb[0].pack_mrp)} / pack of ${+mb[0].pack}<small>${inr(mb[0].mrp)} per unit</small>`
+        : m.match === 'unit' && mb[0] ? `${inr(mb[0].mrp)} per unit${+mb[0].pack > 1 ? `<small>${inr(mb[0].pack_mrp)} / pack of ${+mb[0].pack}</small>` : ''}`
+        : `${inr(m.mrp)}<small>Medicine MRP</small>`;
+      const out = !(num(m.stock) > 0);
+      return `<tr class="${out ? 'is-out' : ''}">
+        <td class="c-med"><b>${esc(m.name)}${m.strength ? ` ${esc(m.strength)}` : ''}</b><small>${esc([[m.brand, m.generic_name].filter(Boolean).join(' · ') || m.dosage_form || '', m.shelf_location ? `Shelf ${m.shelf_location}` : ''].filter(Boolean).join(' · '))}</small></td>
+        <td class="c-match">${matchTxt}</td>
+        <td class="c-bt">${mb.length ? mb.map(b => `<span class="pos-mrp-batch">${esc(b.batch_no)} · ${esc(dateShort(b.expiry))} · ${+b.qty}</span>`).join('') : '<span class="pos-muted">—</span>'}</td>
+        <td class="c-r c-st">${out ? '<span class="pos-out">No stock</span>' : `<b>${+num(m.stock)}</b>`}</td>
+        <td class="c-add"><button type="button" class="pos-btn ${out ? '' : 'pos-btn-solid'} pos-btn-sm" data-mrpadd="${esc(m.id)}" ${out ? 'disabled title="No sellable stock"' : ''}>${I.plus}<span>Add to Billing</span></button></td>
+      </tr>`;
+    }).join('')}</tbody></table>`
+    : `<p class="pos-mrp-empty">${mrpRows.length ? 'No medicine in this list matches the search.' : `No medicine has MRP ${inr(x)}.`}</p>`;
+}
+$('mrpForm').onsubmit = async e => {
+  e.preventDefault();
+  const x = num($('mrpVal').value);
+  if (!(x > 0)) { $('mrpVal').focus(); return; }
+  $('mrpGo').disabled = true; $('mrpList').innerHTML = '<p class="pos-mrp-empty">Searching…</p>';
+  const { data, error } = await sb.rpc('billing_mrp_search', { p_mrp: x, p_limit: 300 });
+  $('mrpGo').disabled = false;
+  if (error) {
+    mrpRows = [];
+    $('mrpList').innerHTML = `<p class="pos-mrp-empty bad">${esc(/billing_mrp_search|schema cache|does not exist/i.test(error.message || '') ? 'MRP Search needs database migration 0051_mrp_search_purchase_history_stock_bulk.sql. Ask the admin to run it in Supabase.' : friendly(error))}</p>`;
+    return;
+  }
+  mrpRows = data || [];
+  $('mrpList').dataset.done = '1';
+  $('mrpQ').disabled = !mrpRows.length;
+  drawMrp();
+  if (mrpRows.length > 1) $('mrpQ').focus();
+  else $('mrpList').querySelector('[data-mrpadd]:not([disabled])')?.focus();
+};
+$('mrpQ').addEventListener('input', drawMrp);
+$('mrpQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('mrpList').querySelector('[data-mrpadd]:not([disabled])')?.click(); } });
+$('mrpList').onclick = e => {
+  const b = e.target.closest('[data-mrpadd]'); if (!b) return;
+  const m = mrpRows.find(x => String(x.id) === b.dataset.mrpadd); if (!m) return;
+  $('mrpDlg').close();
+  addMedicine(m);
+  note(`${m.name} added from MRP Search.`);
+};
+const closeMrp = () => $('mrpDlg').close();
+$('mrpClose').onclick = closeMrp; $('mrpClose2').onclick = closeMrp;
+$('mrpDlg').addEventListener('close', () => { if (!groups.length || document.activeElement === document.body || document.activeElement === $('mrpSearch')) setTimeout(() => { if (document.activeElement === document.body || document.activeElement === $('mrpSearch')) focusEntry(); }, 0); });
+$('mrpSearch').onclick = openMrpSearch;
+
+// ---- v96 · Purchase details of a billing row (👁): every purchase / initial-stock entry, the billed batch first
+const pct1 = n => `${(Math.round(n * 10) / 10).toFixed(1)}%`;
+async function openPurchaseHistory(g) {
+  if (!g) return;
+  const batch = g.alloc?.rows?.[0]?.batch_id || null;
+  $('histTitle').textContent = `Purchase details · ${g.name}${g.strength ? ` ${g.strength}` : ''}`;
+  $('histBody').innerHTML = '<p class="pos-mrp-empty">Loading…</p>';
+  if (!$('histDlg').open) $('histDlg').showModal();
+  const { data, error } = await sb.rpc('billing_purchase_history', { p_medicine: g.medicine_id, p_batch: batch });
+  if (error) {
+    $('histBody').innerHTML = `<p class="pos-mrp-empty bad">${esc(/billing_purchase_history|schema cache|does not exist/i.test(error.message || '') ? 'Purchase details need database migration 0051_mrp_search_purchase_history_stock_bulk.sql. Ask the admin to run it in Supabase.' : friendly(error))}</p>`;
+    return;
+  }
+  const adm = !!data.admin, list = data.entries || [];
+  const calc = e => {
+    const cost = num(e.cost_unit), gst = num(e.gst) || 0, mrpU = num(e.mrp_unit);
+    const costG = Number.isFinite(cost) ? cost * (1 + gst / 100) : NaN;
+    const margin = Number.isFinite(costG) && mrpU > 0 ? (mrpU - costG) / mrpU * 100 : NaN;
+    return { cost, costG, mrpU, margin };
+  };
+  const latest = list.find(e => e.current) || list[0];
+  const lc = latest ? calc(latest) : null;
+  const top = `<div class="pos-hist-top">
+    <span><small>Stock now</small><b>${+num(data.medicine.stock)} units</b></span>
+    <span><small>MRP per unit${latest?.current ? ' (billed batch)' : ''}</small><b>${latest ? inr(lc.mrpU) : inr(data.medicine.mrp)}</b></span>
+    ${adm && lc && Number.isFinite(lc.costG) ? `<span><small>Cost per unit incl. GST</small><b>${inr(lc.costG)}</b></span>
+      <span class="${lc.margin < 0 ? 'bad' : 'good'}"><small>Margin = highest discount without loss</small><b>${pct1(lc.margin)} · ${inr(lc.mrpU - lc.costG)}/unit</b></span>` : ''}
+    <span><small>Entries</small><b>${list.length}</b></span>
+  </div>`;
+  const rowHtml = (e, i) => {
+    const c = calc(e);
+    const billLink = e.kind === 'purchase' ? `purchases.html?id=${encodeURIComponent(e.ref_id)}` : 'inventory.html?view=opening';
+    return `<tr class="${e.current ? 'is-current' : ''}${e.cancelled ? ' is-cancelled' : ''}">
+      <td class="c-n">${i + 1}</td>
+      <td class="c-bill"><b>${esc(e.distributor || (e.kind === 'opening' ? '—' : 'Unknown distributor'))}</b>
+        <small>${e.kind === 'purchase' ? `Bill ${esc(e.bill_no || '—')}${e.purchase_no != null ? ` · PO No. ${esc(e.purchase_no)}` : ''}` : 'Initial stock'}${e.cancelled ? ' · <b class="bad">Cancelled</b>' : ''}</small>
+        <small>${esc(dateShort2(e.bill_date))}${e.row_no ? ` · Row ${esc(e.row_no)}` : ''}</small></td>
+      <td class="c-batch"><b>${esc(e.batch_no || '—')}</b>${e.current ? '<em class="pos-in-bill">In this bill</em>' : ''}<small>Exp ${esc(dateShort(e.expiry))}</small><small>Stock now ${e.stock_now == null ? '—' : +num(e.stock_now)}</small></td>
+      <td class="c-r c-qty">${e.kind === 'purchase' ? `<b>${+num(e.qty_packs)}</b> × ${+num(e.pack)}${num(e.free_packs) > 0 ? `<small>+ ${+num(e.free_packs)} free</small>` : ''}` : `<b>${+num(e.units)}</b>`}<small>${+num(e.units)} units</small></td>
+      ${adm ? `<td class="c-r c-rate">${e.rate == null ? '—' : `${inr(e.rate)}<small>per pack</small>`}${num(e.disc_amt) > 0 ? `<small class="good">Disc ${inr(e.disc_amt)} (${pct1(num(e.disc_pct))})</small>` : e.kind === 'purchase' ? '<small>No discount</small>' : ''}</td>` : ''}
+      <td class="c-r c-gst">${e.gst == null ? '—' : `${+num(e.gst)}%`}</td>
+      ${adm ? `<td class="c-r c-cost">${Number.isFinite(c.cost) ? `<b>${inr(c.cost)}</b><small>+GST ${inr(c.costG)}</small>` : '—'}</td>` : ''}
+      <td class="c-r c-mrp"><b>${Number.isFinite(c.mrpU) ? inr(c.mrpU) : '—'}</b>${num(e.mrp_pack) > 0 && num(e.pack) > 1 ? `<small>${inr(e.mrp_pack)} / pack</small>` : ''}</td>
+      ${adm ? `<td class="c-r c-margin ${c.margin < 0 ? 'bad' : ''}">${Number.isFinite(c.margin) ? `<b>${pct1(c.margin)}</b><small>${inr(c.mrpU - c.costG)}/unit</small>` : '—'}</td>
+      <td class="c-open"><a class="pos-btn pos-btn-sm" href="${billLink}" target="_blank" rel="noopener" title="${e.kind === 'purchase' ? 'Open this purchase bill' : 'Open the initial stock'}">${I.ext}<span>Open</span></a></td>` : ''}
+    </tr>`;
+  };
+  $('histBody').innerHTML = top + (list.length ? `<div class="pos-hist-wrap"><table class="pos-hist-table${adm ? '' : ' is-staff'}">
+    <colgroup><col class="w-n"><col class="w-bill"><col class="w-batch"><col class="w-qty">${adm ? '<col class="w-rate">' : ''}<col class="w-gst">${adm ? '<col class="w-cost">' : ''}<col class="w-mrp">${adm ? '<col class="w-margin"><col class="w-open">' : ''}</colgroup>
+    <thead><tr><th>#</th><th>Distributor · Bill · Date · Row</th><th>Batch</th><th class="c-r">Qty</th>${adm ? '<th class="c-r">Rate · Discount</th>' : ''}<th class="c-r">GST</th>${adm ? '<th class="c-r">Cost / unit</th>' : ''}<th class="c-r">MRP / unit</th>${adm ? '<th class="c-r" title="(MRP − cost incl. GST) ÷ MRP: the highest discount that still covers the cost">Margin</th><th></th>' : ''}</tr></thead>
+    <tbody>${list.map(rowHtml).join('')}</tbody></table></div>
+    <p class="pos-muted pos-hist-foot">${adm ? 'Cost per unit = line amount after the line discount ÷ all units received (free units included); “+GST” adds the purchase GST. Margin = (MRP − cost incl. GST) ÷ MRP — a discount up to this % still covers the cost.' : 'Purchase rates, discounts, costs and margins are shown to the admin only.'}</p>`
+    : '<p class="pos-mrp-empty">No purchase or initial-stock entry found for this medicine.</p>');
+}
+const dateShort2 = v => { const s = String(v || '').slice(0, 10); const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : (s || '—'); };
+
 // ---- in-page question box (v95). Browser prompt()/confirm() can be switched off by the browser
 // ("prevent this page from creating additional dialogs") — then Save as Hold silently did nothing.
 function ask({ title, text = '', input = null, ok = 'OK', cancel = 'Cancel', danger = false }) {
@@ -2194,6 +2343,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'F2') return go(() => { $('q').focus(); $('q').select(); });
   if (e.key === 'F4') return go(() => { $('custInput').focus(); $('custInput').select(); });
   if (e.key === 'F7') return go(openDiscount);
+  if (e.key === 'F6') return go(openMrpSearch);
   if (e.key === 'F8') return go(() => $('hold').click());
   if (e.key === 'F9' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) return go(() => { if (!$('pay').disabled) $('pay').click(); });
   if (e.key === '?' && !typing) return go(() => $('keysDlg').showModal());

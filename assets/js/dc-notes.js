@@ -122,7 +122,7 @@ async function load() {
   const [f, t] = range();
   const { data, error } = await sb.rpc('dc_note_list', { p_from: f, p_to: t, p_party: S.party || null, p_type: S.type || null, p_status: S.status || null, p_search: S.q || null, p_party_id: S.partyId, p_limit: 2000 });
   if (error) { $('rows').innerHTML = `<tr><td colspan="9" class="dc-empty bad">${esc(nice(error))}</td></tr>`; return; }
-  S.list = data || [];
+  S.list = (data || []).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));   // v96: latest entered first
   render(); loadSummary();
 }
 

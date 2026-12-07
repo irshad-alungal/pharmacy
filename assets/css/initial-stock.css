@@ -106,3 +106,27 @@
 .os-edit-actions { flex-wrap: wrap; align-items: flex-end; }
 .os-reason { display: flex; flex-direction: column; gap: 4px; flex: 1 1 280px; font-size: .78rem; font-weight: 700; color: #344054; }
 .os-reason input { min-height: 40px; border: 1px solid #f5c26b; border-radius: 10px; padding: 0 10px; font: inherit; font-weight: 500; }
+/* v96 · export / bulk update from Excel */
+.os-bulk-btn{border-color:#1d4ed8!important;color:#1d4ed8!important}
+.os-used{display:block;margin-top:2px;font-size:.7rem;font-weight:600;color:#b45309;text-align:right}
+.os-bulk-dlg{width:min(1000px,96vw);max-height:92vh;padding:0;border:0;border-radius:16px;box-shadow:0 30px 80px rgba(15,23,42,.35)}
+.os-bulk-dlg::backdrop{background:rgba(15,23,42,.45)}
+.os-bulk{display:flex;flex-direction:column;gap:.75rem;padding:1.1rem 1.2rem;max-height:92vh;box-sizing:border-box}
+.os-bulk h3{margin:0;font-size:1.15rem}
+.os-bulk header p{margin:.25rem 0 0;color:#475569;font-size:.9rem}
+.os-bulk-wrap{flex:1;min-height:120px;overflow-y:auto;overflow-x:hidden;border:1px solid #e2e8f0;border-radius:10px}
+.os-bulk-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.86rem}
+.os-bulk-table col.w1{width:74px}.os-bulk-table col.w2{width:86px}.os-bulk-table col.w3{width:30%}
+.os-bulk-table th{position:sticky;top:0;background:#f1f5f9;text-align:left;padding:.5rem .6rem;font-size:.78rem;color:#334155;z-index:1}
+.os-bulk-table td{padding:.5rem .6rem;border-top:1px solid #eef2f7;vertical-align:top;overflow-wrap:anywhere}
+.os-bulk-table td small{display:block;color:#64748b;font-size:.76rem}
+.os-bulk-table tr.k-error{background:#fef2f2}.os-bulk-table tr.k-add .c-what{color:#166534;font-weight:700}
+.os-bulk-table tr.k-remove .c-what{color:#b91c1c;font-weight:700}.os-bulk-table tr.k-change .c-what{color:#1d4ed8;font-weight:700}
+.os-chg{display:inline-block;margin:0 .6rem .2rem 0;white-space:nowrap}.os-chg ins{text-decoration:none;font-weight:700;color:#166534}
+.os-err{color:#b91c1c;font-weight:600}
+.os-bulk .os-reason{display:grid;gap:.3rem;font-weight:600;font-size:.86rem}.os-bulk .os-reason input{height:40px;padding:0 .7rem;border:1px solid #cbd5e1;border-radius:8px}
+.os-bulk .os-reason input.bad{border-color:#dc2626;box-shadow:0 0 0 3px rgba(220,38,38,.15)}
+.os-bulk footer{display:flex;justify-content:flex-end;gap:.6rem}
+.os-bulk footer button{height:42px;padding:0 1.1rem;border-radius:9px;font-weight:700;cursor:pointer}
+.os-bulk footer button:disabled{opacity:.5;cursor:not-allowed}
+@media (max-width:640px){.os-bulk-table col.w1{width:46px}.os-bulk-table col.w2{width:64px}.os-chg{white-space:normal}}

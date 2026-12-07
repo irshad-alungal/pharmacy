@@ -1,1 +1,1 @@
-{ "version": "95.0", "build": "2026-12-07", "notes": ["Billing: type the medicine in the bill row (Enter → qty → Enter → next row)", "Flexible medicine search (spaces, hyphens, word order ignored)", "Save as Hold fixed (in-page box instead of browser pop-up)"] }
+{ "version": "96.0", "build": "2026-12-08", "notes": ["Billing: MRP Search pop-up", "Billing: purchase details (eye icon) on each row", "Initial stock: Excel export and bulk update", "Purchase lists: latest entered first", "Medicines: row menu never hidden"] }

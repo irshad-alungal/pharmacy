@@ -958,3 +958,79 @@
   .pos-table tbody#entryBody .pos-entry-cell { flex: 1; min-width: 0; }
   .pos-entry { height: 46px !important; }
 }
+
+/* ==========================================================================
+   v96 · MRP Search · purchase details (👁) on each row
+   ========================================================================== */
+.pos-btn-blue { border-color: #b8cdf5 !important; background: #fff !important; color: #1d4ed8 !important; }
+.pos-btn-blue:hover { background: #eff4ff !important; border-color: #1d4ed8 !important; }
+.pos-table col.w-x { width: 70px; }
+.pos-row-acts { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.pos-view { display: grid !important; place-items: center; width: 30px; height: 30px; border-radius: 8px !important; color: #1d4ed8 !important; background: transparent !important; }
+.pos-view:hover { background: #eff4ff !important; }
+.pos-view .pp-ic { width: 18px; height: 18px; }
+
+.pos-mrp-dlg { width: min(1000px, 96vw); }
+.pos-hist-dlg { width: min(1240px, 97vw); }
+.pos-mrp-dlg, .pos-hist-dlg { max-height: 92vh; display: none; flex-direction: column; overflow: hidden; }
+.pos-mrp-dlg[open], .pos-hist-dlg[open] { display: flex; }
+.pos-mrp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.pos-mrp-head h3 { display: flex; align-items: center; gap: 8px; margin: 0; font: 800 1.15rem var(--pp-head); color: var(--pp-ink); }
+.pos-mrp-head h3 .pp-ic { width: 22px; height: 22px; color: #1d4ed8; }
+.pos-x { width: 36px !important; height: 36px !important; border-radius: 50% !important; }
+.pos-mrp-form { display: grid; grid-template-columns: 170px auto minmax(0, 1fr); gap: 10px; align-items: end; }
+.pos-mrp-form .pos-field { display: grid; gap: 4px; }
+.pos-mrp-form .pos-field > span:first-child { font-size: .8rem; font-weight: 600; color: var(--pp-ink); }
+.pos .pos-mrp-in > input, .pos-mrp-in > input { width: 100% !important; height: 42px !important; font-size: 1.05rem; font-weight: 700; padding: 0 10px 0 24px !important; text-align: left !important; }
+.pos-mrp-in { display: flex !important; position: relative; }
+.pos-mrp-in > i { position: absolute; left: 9px; font-style: normal; font-weight: 700; color: var(--pp-muted); }
+.pos-mrp-form #mrpGo { height: 42px; }
+.pos-mrp-q { height: 42px !important; }
+.pos-mrp-note { margin: 8px 0; font-size: .84rem; }
+.pos-mrp-list, .pos-hist-wrap { flex: 1; min-height: 120px; overflow-y: auto; overflow-x: hidden; border: 1px solid var(--pp-line); border-radius: 10px; }
+.pos-mrp-table, .pos-hist-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .86rem; }
+.pos-mrp-table th, .pos-hist-table th { position: sticky; top: 0; z-index: 1; background: #f2f5f9; padding: 8px; text-align: left; font-size: .76rem; font-weight: 700; color: #475467; }
+.pos-mrp-table td, .pos-hist-table td { padding: 8px; border-top: 1px solid #eef1f5; vertical-align: top; overflow-wrap: anywhere; }
+.pos-mrp-table .c-r, .pos-hist-table .c-r { text-align: right; }
+.pos-mrp-table td small, .pos-hist-table td small { display: block; margin-top: 2px; font-size: .74rem; color: var(--pp-muted); }
+.pos-mrp-table col.w-med { width: 34%; } .pos-mrp-table col.w-match { width: 17%; } .pos-mrp-table col.w-st { width: 70px; } .pos-mrp-table col.w-add { width: 168px; }
+.pos-mrp-table tr.is-out td { color: #98a2b3; }
+.pos-mrp-batch { display: inline-block; margin: 0 4px 4px 0; padding: 1px 7px; border-radius: 6px; background: #eef4ff; color: #1d4ed8; font-size: .74rem; font-weight: 600; white-space: nowrap; }
+.pos-out { color: #b42318; font-weight: 700; font-size: .78rem; }
+.pos-mrp-table .c-add { text-align: right; }
+.pos-mrp-table .c-add .pos-btn { height: 34px; padding: 0 10px !important; white-space: nowrap; }
+.pos-mrp-empty { margin: 0; padding: 24px 12px; text-align: center; color: var(--pp-muted); }
+.pos-mrp-empty.bad { color: #b42318; font-weight: 600; }
+
+.pos-hist-top { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.pos-hist-top > span { display: grid; gap: 2px; padding: 8px 12px; border-radius: 10px; background: #f6f8fb; border: 1px solid var(--pp-line); min-width: 120px; }
+.pos-hist-top > span small { font-size: .72rem; color: var(--pp-muted); font-weight: 600; }
+.pos-hist-top > span b { font-size: 1rem; color: var(--pp-ink); }
+.pos-hist-top > span.good { background: #effbf0; border-color: #b6e3ba; } .pos-hist-top > span.good b { color: #0b7a14; }
+.pos-hist-top > span.bad { background: #fff4f3; border-color: #f5c2bd; } .pos-hist-top > span.bad b { color: #b42318; }
+.pos-hist-table col.w-n { width: 32px; } .pos-hist-table col.w-bill { width: 21%; } .pos-hist-table col.w-batch { width: 12%; }
+.pos-hist-table col.w-qty { width: 8%; } .pos-hist-table col.w-rate { width: 11%; } .pos-hist-table col.w-gst { width: 6%; }
+.pos-hist-table col.w-cost { width: 9%; } .pos-hist-table col.w-mrp { width: 9%; } .pos-hist-table col.w-margin { width: 8%; } .pos-hist-table col.w-open { width: 86px; }
+.pos-hist-table.is-staff col.w-bill { width: 40%; } .pos-hist-table.is-staff col.w-batch { width: 24%; } .pos-hist-table.is-staff col.w-qty { width: 12%; } .pos-hist-table.is-staff col.w-gst { width: 8%; } .pos-hist-table.is-staff col.w-mrp { width: 13%; }
+.pos-hist-table tr.is-current td { background: #f0fbf1; }
+.pos-hist-table tr.is-current td:first-child { box-shadow: inset 3px 0 0 #12a01b; }
+.pos-hist-table tr.is-cancelled td { opacity: .55; }
+.pos-in-bill { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 5px; background: #12a01b; color: #fff; font: 700 .66rem var(--pp-body); vertical-align: middle; }
+.pos-hist-table .good { color: #0b7a14 !important; }
+.pos-hist-table .bad, .pos-hist-table .c-margin.bad b { color: #b42318 !important; }
+.pos-hist-table .c-margin b { color: #0b7a14; }
+.pos-hist-table .c-open { text-align: right; }
+.pos-hist-table .c-open .pos-btn { height: 32px; padding: 0 9px !important; text-decoration: none; }
+.pos-hist-table .c-open .pp-ic { width: 15px; height: 15px; }
+.pos-hist-foot { margin: 8px 0 0; font-size: .76rem; }
+@media (max-width: 760px) {
+  .pos-mrp-form { grid-template-columns: minmax(0, 1fr) auto; }
+  .pos-mrp-filter { grid-column: 1 / -1; }
+  .pos-mrp-table colgroup, .pos-hist-table colgroup, .pos-mrp-table thead, .pos-hist-table thead { display: none; }
+  .pos-mrp-table, .pos-mrp-table tbody, .pos-hist-table, .pos-hist-table tbody { display: block; }
+  .pos-mrp-table tr, .pos-hist-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; padding: 10px; border-top: 1px solid #eef1f5; }
+  .pos-mrp-table td, .pos-hist-table td { display: block; border: 0; padding: 0; text-align: left !important; }
+  .pos-mrp-table .c-med, .pos-hist-table .c-bill { grid-column: 1 / -1; }
+  .pos-mrp-table .c-add, .pos-hist-table .c-open { grid-column: 1 / -1; text-align: right !important; }
+  .pos-hist-table .c-n { display: none; }
+}

@@ -152,7 +152,7 @@ with sync_playwright() as p:
     # trend, top, summary, payment
     open_page(pg)
     w7 = SQL(f"select coalesce(sum(total),0)::float s, count(*)::int n from sales_invoices where status='final' and {D} between $1::date - 6 and $1::date", [TODAY])[0]
-    ok('Sales Trend (7 days) total and bills match', pg.locator('#chart svg circle.dz-pt').count() == 7 and f"₹{round(w7['s']):,}".replace(',', '') in pg.inner_text('#chartSub').replace(',', '') and f"{w7['n']} bill" in pg.inner_text('#chartSub'), pg.inner_text('#chartSub'))
+    ok('Sales Trend (7 days) total and bills match', pg.locator('#chart svg circle.dz-pt').count() == 7 and f"₹{int(w7['s'] + 0.5):,}".replace(',', '') in pg.inner_text('#chartSub').replace(',', '') and f"{w7['n']} bill" in pg.inner_text('#chartSub'), (pg.inner_text('#chartSub'), w7, pg.locator('#chart svg circle.dz-pt').count()))
     pg.select_option('#trendRange', '6m'); pg.wait_for_timeout(1200)
     ok('Trend Last 6 Months: 6 monthly points', pg.locator('#chart svg circle.dz-pt').count() == 6 and '6 Months' in pg.inner_text('#topLabel'))
     pg.select_option('#trendRange', '7'); pg.wait_for_timeout(1200)

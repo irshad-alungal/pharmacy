@@ -737,7 +737,7 @@ async function openPurchaseReturn(invoiceId = null, preset = null) {
   if (!$('newDlg').open) $('newDlg').showModal();
   $('pq').addEventListener('input', renderPurchaseList);
   $('purchase-list').addEventListener('click', e => { const id = e.target.closest('[data-purchase]')?.dataset.purchase; if (id) showPurchase(id); });
-  if (!purchases.length) { const { data, error } = await sb.rpc('purchase_list', { p_limit: 300 }); if (error) { $('purchase-list').textContent = friendly(error); return; } purchases = data || []; }
+  if (!purchases.length) { const { data, error } = await sb.rpc('purchase_list', { p_limit: 300 }); if (error) { $('purchase-list').textContent = friendly(error); return; } purchases = (data || []).sort((a, b) => String(b.created_at || b.invoice_date || '').localeCompare(String(a.created_at || a.invoice_date || ''))); }
   if (invoiceId) showPurchase(invoiceId, preset); else { renderPurchaseList(); $('pq').focus(); }
 }
 function renderPurchaseList() {

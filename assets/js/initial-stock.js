@@ -58,7 +58,7 @@ export async function mountInitialStock(panel, prof) {
     return false;
   };
 
-  let medicines = [], distributors = [], rows = [], saved = null, busy = false, has37 = true, editing = false;
+  let medicines = [], distributors = [], rows = [], saved = null, busy = false, has37 = true, editing = false, editOrig = [];   // editOrig: rows as saved when editing started
   const submitted = () => (saved?.status || '') === 'submitted';
   const msg = (text, kind = '') => { const el = panel.querySelector('#os-msg'); if (el) { el.textContent = text; el.className = `os-status ${kind}`; } };
   const loadMasters = async () => {
@@ -74,7 +74,8 @@ export async function mountInitialStock(panel, prof) {
     distributor: x.distributor_name || distributors.find(d => d.id === x.distributor_id)?.name || '',
     batch: x.batch_no || '', pack: x.pack_size ?? 1, qty: x.qty ?? '', exp: toDate(x.expiry),
     srate: x.srate ?? x.mrp ?? '', prate: x.prate ?? (Number(x.unit_cost || 0) * Number(x.pack_size || 1)), urate: x.urate ?? x.mrp ?? '',
-    gst: x.tax_rate ?? '', batch_id: x.batch_id || null, item_id: x.id || null
+    gst: x.tax_rate ?? '', batch_id: x.batch_id || null, item_id: x.id || null,
+    stock_now: x.stock_now ?? null, used: Number(x.used || 0)
   });
   const loadDraft = async () => {
     const { data, error } = await sb.rpc('opening_stock_get_draft');
@@ -168,7 +169,7 @@ export async function mountInitialStock(panel, prof) {
     <td data-label="Distributor" class="c-distributor"><input class="os-dist" data-field="distributor" value="${a(r.distributor)}" ${locked ? 'disabled' : ''} autocomplete="off" placeholder="Optional" aria-label="Distributor"></td>
     <td data-label="Batch" class="c-batch"><input data-field="batch" value="${a(r.batch)}" ${locked ? 'disabled' : ''} required aria-label="Batch"></td>
     <td data-label="Pack" class="c-pack"><input data-field="pack" type="number" min="0.001" step="any" value="${a(r.pack)}" ${locked ? 'disabled' : ''} required aria-label="Pack"></td>
-    <td data-label="Qty" class="c-qty"><input data-field="qty" type="number" min="0.001" step="any" value="${a(r.qty)}" ${locked ? 'disabled' : ''} required aria-label="Qty (total units)" title="Total stock in units — not packs"></td>
+    <td data-label="Qty" class="c-qty"><input data-field="qty" type="number" min="${r.used > 0 ? r.used : 0.001}" step="any" value="${a(r.qty)}" ${locked ? 'disabled' : ''} required aria-label="Qty (total units)" title="Total stock in units — not packs${r.used > 0 ? ` · ${r.used} sold / used, so not less than ${r.used}` : ''}">${r.used > 0 ? `<small class="os-used" title="Units already sold or used from this batch">${r.used} sold</small>` : ''}</td>
     <td data-label="Exp" class="c-exp"><input data-field="exp" type="date" value="${a(r.exp)}" ${locked ? 'disabled' : ''} required aria-label="Expiry"></td>
     <td data-label="Srate" class="c-srate"><input data-field="srate" type="number" min="0" step="0.01" value="${a(r.srate)}" ${locked ? 'disabled' : ''} required aria-label="Srate (MRP per pack)"></td>
     <td data-label="Prate" class="c-prate"><input data-field="prate" type="number" min="0" step="0.01" value="${a(r.prate)}" ${locked ? 'disabled' : ''} required aria-label="Prate (purchase rate per pack)"></td>
@@ -191,7 +192,9 @@ export async function mountInitialStock(panel, prof) {
       <div id="os-msg" class="os-status" role="status" aria-live="polite"></div>
       <div class="os-toolbar">
         <button type="button" id="os-template" class="os-secondary">↓ Download Excel template</button>
-        ${isPosted ? '' : '<label class="sec os-file" for="os-file">↑ Upload Excel file</label><input id="os-file" type="file" accept=".xlsx,.xls" hidden>'}
+        ${rows.some(r => r.item_id) ? '<button type="button" id="os-export" class="os-secondary" title="All initial stock rows with the qty entered, the qty sold / used and the stock left now">↓ Export initial stock (Excel)</button>' : ''}
+        ${isPosted ? (locked ? '<label class="sec os-file os-bulk-btn" for="os-bulk-file" title="Change many rows at once: export, edit the sheet, upload it here">↑ Bulk update from Excel</label><input id="os-bulk-file" type="file" accept=".xlsx,.xls" hidden>' : '')
+          : '<label class="sec os-file" for="os-file">↑ Upload Excel file</label><input id="os-file" type="file" accept=".xlsx,.xls" hidden>'}
         <span class="spacer"></span><strong>Status: ${isPosted ? 'Submitted' : saved ? 'Draft saved' : 'Not started'}</strong>
       </div>
       ${saved?.submitted_at ? `<div class="os-status">Initial stock submitted on ${esc(new Date(saved.submitted_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))}. ${editing ? 'You are editing the submitted stock — change any row, add or remove rows, then save with a reason.' : 'Press <b>Edit initial stock</b> to correct it.'}</div>` : ''}
@@ -245,6 +248,170 @@ export async function mountInitialStock(panel, prof) {
     return out;
   };
 
+  // ---------------------------------------------------------------- v96: change detection, Excel export, bulk update
+  const same = (x, y) => Math.abs(Number(x) - Number(y)) < 0.0005;
+  const lc = v => String(v ?? '').trim().toLowerCase();
+  function rowChanged(o, r) {
+    if (!o) return true;
+    return lc(o.item) !== lc(r.item) || lc(o.batch) !== lc(r.batch) || lc(o.distributor) !== lc(r.distributor) || String(o.exp) !== String(r.exp)
+      || !same(o.pack, r.pack) || !same(o.qty, r.qty) || !same(o.srate, r.srate) || !same(o.prate, r.prate) || !same(o.urate, r.urate)
+      || !same(o.gst === '' ? 0 : o.gst, r.gst) || String(o.serial ?? '') !== String(r.serial ?? '');
+  }
+  const dmyOut = iso => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
+  const EXPORT_HEAD = ['Row ID', 'Sl No', 'Item Name', 'Distributor', 'Batch', 'Pack', 'Qty', 'Exp', 'Srate', 'Prate', 'Urate', 'GST %', 'Net Amount', 'Sold / used (units)', 'Stock now (units)', 'Lowest Qty allowed', 'Remove'];
+  const exportStock = () => {
+    if (!needExcel()) return;
+    const X = window.XLSX, wb = X.utils.book_new();
+    const list = rows.filter(r => r.item_id);
+    const aoa = [EXPORT_HEAD, ...list.map(r => [r.item_id, r.serial, r.item, r.distributor, r.batch, Number(r.pack), Number(r.qty), dmyOut(r.exp), Number(r.srate), Number(r.prate), Number(r.urate),
+      r.gst === '' ? '' : Number(r.gst), netAmount(r.prate, r.pack, r.qty), Number(r.used || 0), r.stock_now == null ? '' : Number(r.stock_now), Math.max(Number(r.used || 0), 0), ''])];
+    const ws = X.utils.aoa_to_sheet(aoa);
+    list.forEach((_, k) => { const n = k + 2; ws[`M${n}`] = { t: 'n', f: `ROUND(J${n}/F${n}*G${n},2)`, v: aoa[k + 1][12] }; });
+    ws['!cols'] = [38, 6, 30, 24, 14, 7, 9, 12, 9, 9, 9, 7, 12, 12, 12, 12, 9].map(wch => ({ wch }));
+    ws['!autofilter'] = { ref: `A1:Q${list.length + 1}` };
+    X.utils.book_append_sheet(wb, ws, 'Initial Stock');
+    const guide = [['How to bulk-update the initial stock'],
+      ['1. Change the values in this sheet: Item Name, Distributor, Batch, Pack, Qty, Exp, Srate, Prate, Urate, GST %.'],
+      ['2. Do not change the Row ID — it tells the system which row is which. Rows you do not change are left as they are.'],
+      ['3. Qty = TOTAL stock in units (not packs). It cannot be less than "Sold / used (units)" — that stock has already gone out.'],
+      ['4. To add a new batch, add a new line and leave Row ID empty.'],
+      ['5. To remove a row, type Yes in the Remove column (only rows with nothing sold / used can be removed).'],
+      ['6. Exp: DD-MM-YYYY, MM/YYYY or an Excel date. Urate = Srate ÷ Pack (worked out if empty).'],
+      ['7. Inventory → Initial Stock → "Bulk update from Excel" → choose this file → check the list of changes → Apply.'],
+      ['Sold / used, Stock now, Lowest Qty allowed and Net Amount are for reading only; they are not uploaded.']];
+    const g = X.utils.aoa_to_sheet(guide); g['!cols'] = [{ wch: 110 }];
+    X.utils.book_append_sheet(wb, g, 'How to update');
+    const t = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    X.writeFile(wb, `PALLIKKAL_Initial_Stock_${t}.xlsx`);
+    msg(`${list.length} row(s) exported. Change the sheet and upload it with “Bulk update from Excel”.`, 'success');
+  };
+  // Read an exported (or template) sheet; every problem is collected per row instead of stopping at the first.
+  const UPD_ALIASES = { ...ALIASES, id: ['row id', 'id', 'item id'], remove: ['remove', 'delete', 'remove (yes)'] };
+  const readUpdateSheet = async file => {
+    if (!window.XLSX) throw new Error('The Excel reader did not load. Check your internet connection and refresh the page.');
+    const wb = window.XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+    const sheet = wb.Sheets[wb.SheetNames[0]];
+    const raw = sheet ? window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true }) : [];
+    if (raw.length < 2) throw new Error('The sheet has no rows below the heading row.');
+    const head = raw[0].map(v => String(v ?? '').trim().toLowerCase());
+    const idx = Object.fromEntries(Object.entries(UPD_ALIASES).map(([k, names]) => [k, head.findIndex(h => names.includes(h))]));
+    const need = ['item', 'batch', 'pack', 'qty', 'exp', 'srate', 'prate', 'gst'];
+    const missing = need.filter(k => idx[k] < 0).map(k => COLS.find(c => c[0] === k)[1]);
+    if (missing.length) throw new Error(`These columns are missing: ${missing.join(', ')}. Use “Export initial stock (Excel)” and change that sheet.`);
+    const out = [];
+    for (let i = 1; i < raw.length; i++) {
+      const cells = raw[i];
+      if (!cells.some(v => String(v ?? '').trim() !== '')) continue;
+      const get = k => idx[k] >= 0 ? cells[idx[k]] : '';
+      const pack = num(get('pack')), qty = num(get('qty')), srate = num(get('srate')), prate = num(get('prate')), gstRaw = get('gst'), gst = num(gstRaw);
+      const urateGiven = num(get('urate'));
+      const r = { line: i + 1, item_id: String(get('id') ?? '').trim() || null, remove: /^(y|yes|true|1|remove|delete)$/i.test(String(get('remove') ?? '').trim()),
+        serial: String(get('serial') ?? '').trim(), item: String(get('item') ?? '').trim(), distributor: String(get('distributor') ?? '').trim(),
+        batch: String(get('batch') ?? '').trim(), pack, qty, exp: toDate(get('exp')), srate, prate,
+        urate: Number.isFinite(urateGiven) ? urateGiven : (pack > 0 && srate >= 0 ? round4(srate / pack) : NaN), gst, problems: [] };
+      if (!r.remove) {
+        if (!r.item) r.problems.push('Item Name is empty');
+        if (!r.batch) r.problems.push('Batch is empty');
+        if (!(pack > 0)) r.problems.push('Pack must be more than 0');
+        if (!(qty > 0)) r.problems.push('Qty must be more than 0');
+        if (!r.exp) r.problems.push('Exp is not a valid date');
+        if (!(srate >= 0) || !(prate >= 0)) r.problems.push('Srate and Prate must be 0 or more');
+        if (!(gst >= 0 && gst <= 100)) r.problems.push('GST % must be 0 to 100');
+        if (pack > 0 && srate >= 0 && Number.isFinite(r.urate) && Math.abs(r.urate - round4(srate / pack)) > 0.02) r.problems.push(`Urate should be Srate ÷ Pack = ${round4(srate / pack)}`);
+      }
+      out.push(r);
+    }
+    return out;
+  };
+  // Compare the sheet with the saved stock → list of changes
+  const planUpdate = sheet => {
+    const byId = new Map(rows.filter(r => r.item_id).map(r => [r.item_id, r]));
+    const byKey = new Map(rows.filter(r => r.item_id).map(r => [`${lc(r.item)}|${lc(r.batch)}`, r]));
+    const seen = new Set(), plan = [];
+    for (const r of sheet) {
+      let o = r.item_id ? byId.get(r.item_id) : byKey.get(`${lc(r.item)}|${lc(r.batch)}`);
+      if (r.item_id && !o) r.problems.push('Row ID not found (was the row removed?). Clear the Row ID to add it as a new row.');
+      if (o) {
+        if (seen.has(o.item_id)) { r.problems.push('This row appears twice in the sheet'); plan.push({ r, o, kind: 'error' }); continue; }
+        seen.add(o.item_id);
+      }
+      if (r.remove) {
+        if (!o) { r.problems.push('Remove = Yes, but the row is not in the initial stock'); plan.push({ r, kind: 'error' }); continue; }
+        if (o.used > 0) r.problems.push(`${o.used} unit(s) already sold or used — this row cannot be removed`);
+        plan.push({ r, o, kind: r.problems.length ? 'error' : 'remove' });
+        continue;
+      }
+      if (o && o.used > 0 && r.qty < o.used) r.problems.push(`${o.used} unit(s) already sold or used, so Qty cannot be less than ${o.used}`);
+      if (r.problems.length) { plan.push({ r, o, kind: 'error' }); continue; }
+      if (!o) { plan.push({ r, kind: 'add' }); continue; }
+      const cur = { ...r, serial: r.serial || o.serial, gst: r.gst };
+      if (rowChanged(o, cur)) plan.push({ r: cur, o, kind: 'change' });
+    }
+    return plan;
+  };
+  const diffText = (o, r) => {
+    const f = [];
+    const put = (label, a, b, isNum = true) => { if (isNum ? !same(a, b) : lc(a) !== lc(b)) f.push(`<span class="os-chg"><b>${esc(label)}</b> ${esc(String(a ?? '') || '—')} → <ins>${esc(String(b ?? '') || '—')}</ins></span>`); };
+    put('Item', o.item, r.item, false); put('Batch', o.batch, r.batch, false); put('Qty', o.qty, r.qty); put('Pack', o.pack, r.pack);
+    if (String(o.exp) !== String(r.exp)) f.push(`<span class="os-chg"><b>Exp</b> ${esc(dmyOut(o.exp))} → <ins>${esc(dmyOut(r.exp))}</ins></span>`);
+    put('Srate', o.srate, r.srate); put('Prate', o.prate, r.prate); put('GST %', o.gst === '' ? 0 : o.gst, r.gst); put('Distributor', o.distributor, r.distributor, false);
+    if (String(o.serial ?? '') !== String(r.serial ?? '')) f.push(`<span class="os-chg"><b>Sl</b> ${esc(o.serial)} → <ins>${esc(r.serial)}</ins></span>`);
+    return f.join(' ');
+  };
+  const bulkDialog = plan => new Promise(resolve => {
+    const d = document.createElement('dialog');
+    d.className = 'os-bulk-dlg';
+    const errs = plan.filter(p => p.kind === 'error'), ok = plan.filter(p => p.kind !== 'error');
+    const n = k => plan.filter(p => p.kind === k).length;
+    const row = p => `<tr class="k-${p.kind}"><td class="c-line">${p.r.line}</td><td class="c-what">${{ change: 'Change', add: 'New row', remove: 'Remove', error: 'Problem' }[p.kind]}</td>
+      <td class="c-med"><b>${esc(p.o?.item || p.r.item)}</b><small>Batch ${esc(p.o?.batch || p.r.batch)}${p.o?.used > 0 ? ` · ${p.o.used} sold` : ''}</small></td>
+      <td class="c-chg">${p.kind === 'error' ? `<span class="os-err">${esc(p.r.problems.join(' · '))}</span>` : p.kind === 'add' ? `Qty <ins>${esc(p.r.qty)}</ins> · Pack ${esc(p.r.pack)} · Exp ${esc(dmyOut(p.r.exp))} · Srate ${esc(p.r.srate)} · Prate ${esc(p.r.prate)} · GST ${esc(p.r.gst)}%` : p.kind === 'remove' ? 'The row and its unsold stock are removed' : diffText(p.o, p.r)}</td></tr>`;
+    d.innerHTML = `<form method="dialog" class="os-bulk">
+      <header><h3>Bulk update from Excel</h3><p>${n('change')} row(s) to change · ${n('add')} new · ${n('remove')} to remove${errs.length ? ` · <b class="os-err">${errs.length} with problems</b>` : ''}. Rows that are the same are left as they are.</p></header>
+      ${errs.length ? '<p class="os-status error">Fix the rows marked “Problem” in the Excel sheet and upload it again. Nothing is saved while there are problems.</p>' : ''}
+      <div class="os-bulk-wrap"><table class="os-bulk-table"><colgroup><col class="w1"><col class="w2"><col class="w3"><col class="w4"></colgroup>
+        <thead><tr><th>Excel row</th><th>What</th><th>Medicine</th><th>Change</th></tr></thead>
+        <tbody>${[...errs, ...ok].map(row).join('') || '<tr><td colspan="4" class="os-empty">No changes found — the sheet is the same as the saved stock.</td></tr>'}</tbody></table></div>
+      <label class="os-reason">Reason for the change <input id="os-bulk-reason" maxlength="500" placeholder="e.g. Stock count corrected" ${errs.length || !ok.length ? 'disabled' : ''}></label>
+      <footer><button type="button" class="os-secondary" data-x>Cancel</button><button type="submit" class="os-primary" id="os-bulk-apply" ${errs.length || !ok.length ? 'disabled' : ''}>Apply ${ok.length} change(s)</button></footer>
+    </form>`;
+    document.body.append(d);
+    const done = v => { d.close(); d.remove(); resolve(v); };
+    d.querySelector('[data-x]').onclick = () => done(null);
+    d.oncancel = e => { e.preventDefault(); done(null); };
+    d.querySelector('form').onsubmit = e => {
+      e.preventDefault();
+      const reason = d.querySelector('#os-bulk-reason').value.trim();
+      if (!reason) { d.querySelector('#os-bulk-reason').focus(); d.querySelector('#os-bulk-reason').classList.add('bad'); return; }
+      done({ reason, plan: ok });
+    };
+    d.showModal();
+    (errs.length || !ok.length ? d.querySelector('[data-x]') : d.querySelector('#os-bulk-reason')).focus();
+  });
+  const bulkUpdate = async file => {
+    msg('Reading the Excel file…');
+    await loadMasters(); await loadDraft();
+    const plan = planUpdate(await readUpdateSheet(file));
+    msg('');
+    const pick = await bulkDialog(plan);
+    if (!pick) { msg('Bulk update cancelled — nothing changed.'); return; }
+    msg('Saving…');
+    const send = [];
+    for (const p of pick.plan.filter(x => x.kind !== 'remove')) {
+      const r = p.r, med = await medicineFor(r.item);
+      send.push({ row: String(r.line), item_id: p.o?.item_id || null, medicine_id: med.id, batch_no: r.batch, expiry: r.exp, qty: round4(r.qty), pack_size: r.pack,
+        srate: r.srate, prate: r.prate, urate: r.urate, tax_rate: r.gst, serial_no: String(r.serial || p.o?.serial || ''), distributor_name: r.distributor || null });
+    }
+    const remove = pick.plan.filter(x => x.kind === 'remove').map(x => x.o.item_id);
+    const { data: res, error } = await sb.rpc('opening_stock_bulk_update', { p: { reason: pick.reason, rows: send, remove, source: 'excel' } });
+    if (error) {
+      if (/opening_stock_bulk_update|schema cache|does not exist/i.test(error.message || '')) throw new Error('Bulk update needs database migration 0051_mrp_search_purchase_history_stock_bulk.sql. Ask the admin to run it in Supabase.');
+      throw error;
+    }
+    await loadMasters(); await loadDraft(); render();
+    msg(`Initial stock updated from Excel (audited): ${res.changed} row(s) changed, ${res.added} added, ${res.removed} removed.`, 'success');
+  };
+
   try { await loadMasters(); await loadDraft(); }
   catch (error) { panel.innerHTML = `<p class="notice">Could not load Initial Stock: ${esc(friendly(error))}</p>`; return; }
   render();
@@ -275,6 +442,7 @@ export async function mountInitialStock(panel, prof) {
   panel.addEventListener('click', async e => {
     const target = e.target.closest('button, label') || e.target;
     if (target.id === 'os-template') { template(); return; }
+    if (target.id === 'os-export') { exportStock(); return; }
     if (target.id === 'os-add') {
       rows = collect(); rows.push({ serial: rows.length + 1, pack: 1, gst: '' }); render();
       panel.querySelector(`#os-rows tr[data-index="${rows.length - 1}"] [data-field="item"]`)?.focus(); return;
@@ -303,7 +471,7 @@ export async function mountInitialStock(panel, prof) {
       finally { busy = false; const b = panel.querySelector(`#${target.id}`); if (b) b.disabled = false; }
       return;
     }
-    if (target.id === 'os-edit-start') { editing = true; render(); msg('Edit any row, add or remove rows, then press Save changes.'); return; }
+    if (target.id === 'os-edit-start') { editing = true; editOrig = rows.map(r => ({ ...r })); render(); msg('Edit any row, add or remove rows, then press Save changes.'); return; }
     if (target.id === 'os-edit-cancel') { editing = false; await loadDraft(); render(); msg('Changes discarded.'); return; }
     if (target.id === 'os-edit-save-all') {
       if (busy) return;
@@ -314,7 +482,17 @@ export async function mountInitialStock(panel, prof) {
         busy = true; target.disabled = true; msg('Saving…');
         await loadMasters();
         const prepared = await prepare(data);
-        const { data: res, error } = await sb.rpc('opening_stock_edit', { p: { reason, notes: panel.querySelector('#os-notes').value, rows: prepared } });
+        // v96: send only what changed (fast for thousands of rows); fall back to the full edit before migration 0051
+        const before = new Map(editOrig.filter(r => r.item_id).map(r => [r.item_id, r]));   // compare with the saved rows, not the edited grid
+        const changed = prepared.filter((pr, i) => !pr.item_id || rowChanged(before.get(pr.item_id), data[i]));
+        const keep = new Set(prepared.map(pr => pr.item_id).filter(Boolean));
+        const remove = [...before.keys()].filter(id => !keep.has(id));
+        const tooLow = data.find(r => r.item_id && before.get(r.item_id)?.used > 0 && r.qty < before.get(r.item_id).used);
+        if (tooLow) throw new Error(`${tooLow.item} (batch ${tooLow.batch}): ${before.get(tooLow.item_id).used} unit(s) already sold or used, so the qty cannot be less than ${before.get(tooLow.item_id).used}.`);
+        let { data: res, error } = await sb.rpc('opening_stock_bulk_update', { p: { reason, notes: panel.querySelector('#os-notes').value, rows: changed, remove, source: 'edit' } });
+        if (error && /opening_stock_bulk_update|schema cache|does not exist/i.test(error.message || '')) {
+          ({ data: res, error } = await sb.rpc('opening_stock_edit', { p: { reason, notes: panel.querySelector('#os-notes').value, rows: prepared } }));
+        }
         if (error) throw error;
         editing = false; await loadMasters(); await loadDraft(); render();
         msg(`Initial stock updated (audited): ${res.changed} row(s) changed, ${res.added} added, ${res.removed} removed.`, 'success');
@@ -324,6 +502,14 @@ export async function mountInitialStock(panel, prof) {
     }
   });
   panel.addEventListener('change', async e => {
+    if (e.target.id === 'os-bulk-file') {
+      const file = e.target.files?.[0]; if (!file) return;
+      if (busy) return;
+      busy = true;
+      try { await bulkUpdate(file); } catch (error) { msg(error.message || friendly(error), 'error'); }
+      finally { busy = false; e.target.value = ''; }
+      return;
+    }
     if (e.target.id !== 'os-file') return;
     const file = e.target.files?.[0]; if (!file) return;
     try {
