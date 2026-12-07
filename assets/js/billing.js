@@ -11,6 +11,7 @@ import { openAllBills, openDayClose } from './day-close.js';
 import { openNoteForm, addDays as ndAdd, todayIST as ndToday } from './note-form.js';
 import { calcLine, validateLineInput, summarize, detectAnomalies, explainAllocation, GST_FALLBACK_RATES } from './billing-engine.js';
 import { mountAssistant } from './billing-assistant.js';
+import { openPaymentChange, PAY_ICON } from './bill-edit.js';
 import { icon, setNotifications } from './brand-shell.js';
 import { searchBox, mountGlobalSearch } from './global-search.js';
 import { can } from './permissions.js';
@@ -182,6 +183,7 @@ $('view').innerHTML = `
           <div class="pos-qa">
             <button type="button" data-qa="browse" title="Browse all medicines">${I.box}<span>Browse Medicines</span></button>
             <button type="button" data-qa="last" title="Print the last bill again">${I.printer}<span>Print Last Bill</span></button>
+            <button type="button" data-qa="paylast" title="Wrong payment option on the last bill? Change it (Cash / UPI / Card / Credit)">${PAY_ICON.replace("<svg ", "<svg class=\"pp-ic\" ")}<span>Change Payment</span></button>
             <button type="button" data-qa="request" title="Medicine the customer wants but is not in stock">${I.doc}<span>Medicine Request</span></button>
             ${canReturns ? `<a href="returns.html" title="Sales returns">${I.undo}<span>Returns</span></a>` : ''}
             <button type="button" data-qa="assistant" title="Billing assistant: check the bill">${I.spark}<span>Assistant</span></button>
@@ -1861,6 +1863,17 @@ $('held').onclick = async () => {
 
 // ---- quick actions
 let lastInvoiceId = null;
+async function lastBillId() {
+  if (lastInvoiceId) return lastInvoiceId;
+  const { data, error } = await sb.from('sales_invoices').select('id').eq('branch_id', prof.branch_id).eq('created_by', prof.user_id || prof.id).order('created_at', { ascending: false }).limit(1);
+  if (error) { note(friendly(error), true); return null; }
+  return data?.[0]?.id || null;
+}
+async function changeLastPayment() {
+  const id = await lastBillId();
+  if (!id) return note('You have not generated any bill yet. For an older bill use Bill History → ⋯ → Change payment.', true);
+  openPaymentChange(sb, id, { onSaved: x => note(x.changed ? `${x.invoice_no}: payment changed to ${x.text}.` : `${x.invoice_no}: payment not changed.`) });
+}
 async function printLastBill() {
   let id = lastInvoiceId;
   if (!id) {
@@ -1922,6 +1935,7 @@ document.querySelector('.pos-qa').onclick = e => {
   else if (act === 'assistant') $('aiDlg').showModal();
   else if (act === 'keys') $('keysDlg').showModal();
   else if (act === 'last') printLastBill();
+  else if (act === 'paylast') changeLastPayment();
   else if (act === 'allbills') openAllBills(sb, prof);
   else if (act === 'dayclose') openDayClose(sb, prof);
   else if (act === 'request') openMedicineRequest({});

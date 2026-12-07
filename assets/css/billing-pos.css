@@ -878,3 +878,8 @@
   .pos-fit .pos-grand strong { font-size: 1.32rem; }
   .pos-fit .pos-generate { font-size: .98rem !important; }
 }
+/* v94: quick bar has Change Payment; shorter labels on laptops */
+@media (min-width: 1300px) and (max-width: 1599px) {
+  .pos-fit .pos-foot .pos-qa > [data-qa="keys"] span, .pos-fit .pos-foot .pos-qa > [data-qa="assistant"] span, .pos-fit .pos-foot .pos-qa > a[href="returns.html"] span { display: none; }
+}
+.pos-foot .pos-qa > * { white-space: nowrap; }

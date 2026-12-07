@@ -1,6 +1,6 @@
 # PALLIKKAL MEDICALS pharmacy management
 
-**Current version: 93.** See `FINAL_V93.md` (and FINAL_V87–92). Live address: https://pallikkalpharmacy.in
+**Current version: 94.** See `FINAL_V94.md` (and FINAL_V87–93). Live address: https://pallikkalpharmacy.in
 
 ---
 

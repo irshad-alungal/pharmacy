@@ -1,1 +1,1 @@
-{ "version": "93.0", "build": "2026-12-07", "notes": ["Billing fits the screen: no sideways or page scrolling", "Row discount % or final amount per item, discount % for all items", "Bill discount on the total in % or ₹, round off", "Keyboard shortcuts, quick cash buttons, customer savings"] }
+{ "version": "94.0", "build": "2026-12-07", "notes": ["Change the payment of a saved bill (Cash / UPI / Card / Credit / Split): Admin any bill, staff today's bills"] }

@@ -462,3 +462,78 @@ export async function openReturnEdit(sb, kind, id, { onSaved } = {}) {
   q('#beDel').onclick = () => send(true);
   ui.form.onsubmit = e => { e.preventDefault(); send(false); };
 }
+
+// =====================================================================================================
+// Change the payment of a saved sales bill (v94, migration 0049)
+// Admin: any bill · Staff: today's bills before Day Close. Total stays the same; only the payment split changes.
+// =====================================================================================================
+const PAY_M = [['cash', 'Cash'], ['upi', 'UPI'], ['card', 'Card'], ['credit', 'Credit']];
+export const PAY_ICON = SV('<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M2.5 10h19M6.5 15h4"/><path d="m16 13.5 2 2 3-3" stroke-width="2.1"/>');
+export async function openPaymentChange(sb, id, { onSaved } = {}) {
+  const ui = shell('Change payment', 'Fix a wrong payment option · the bill total does not change');
+  ui.d.classList.add('be-pay-dlg');
+  ui.q('.be-ic').innerHTML = PAY_ICON;
+  const { data: L, error } = await sb.rpc('sale_payment_load', { p_invoice: id });
+  if (error) {
+    const m = String(error.message || '');
+    return blockedView(ui, /sale_payment_load|schema cache|does not exist/i.test(m) ? 'Changing the payment needs database migration 0049_sale_change_payment.sql. Ask the admin to run it in Supabase.' : nice(error));
+  }
+  const inv = L.invoice, total = r2(inv.total), cust = L.customer;
+  ui.q('.be-head h3').textContent = `Change payment · ${inv.invoice_no}`;
+  ui.q('.be-head p').textContent = `${dateIN(inv.created_at)} · Bill total ${money(total)} · the total does not change`;
+  if (L.blocked) return blockedView(ui, L.blocked);
+  const cur = Object.fromEntries(PAY_M.map(([m]) => [m, r2(L.payments?.[m])]));
+  const curText = PAY_M.filter(([m]) => cur[m] > 0).map(([m, l]) => `${l} ${money(cur[m])}`).join(' + ') || '—';
+  const used = PAY_M.filter(([m]) => cur[m] > 0).map(([m]) => m);
+  const S = { mode: used.length === 1 ? used[0] : 'split', amt: { ...cur } };
+  const credOK = !!cust;
+  ui.body.innerHTML = `
+    ${L.day_closed ? `<p class="be-note">${I.warn}<span>This day is already closed (Day Close). Changing Cash ↔ UPI/Card changes that day's cash total.</span></p>` : ''}
+    <p class="be-paynow">Now saved as: <b>${esc(curText)}</b></p>
+    <div class="be-paym" role="radiogroup" aria-label="New payment">
+      ${[...PAY_M, ['split', 'Split']].map(([m, l]) => `<button type="button" role="radio" data-pm="${m}" ${m === 'credit' && !credOK ? 'disabled title="Credit needs a customer on the bill"' : ''}>${l}</button>`).join('')}
+    </div>
+    <div class="be-paysplit" id="bePaySplit" hidden>
+      ${PAY_M.map(([m, l]) => `<div class="be-f"><label for="bePc_${m}">${l} (₹)</label><input id="bePc_${m}" data-amt="${m}" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0" ${m === 'credit' && !credOK ? 'disabled' : ''}></div>`).join('')}
+    </div>
+    <p class="be-hint" id="bePayLeft"></p>
+    ${cust ? `<p class="be-hint">Customer: <b>${esc(cust.name)}</b> · balance ${money(cust.outstanding)} · credit limit ${money(cust.credit_limit)}</p>` : '<p class="be-hint">Walk-in bill: Credit is not available.</p>'}
+    <div class="be-f be-wide be-reason"><label for="beReason">Why is it being changed? <em>· saved in the audit log</em></label>
+      <input id="beReason" maxlength="500" value="Wrong payment option selected">
+      <div class="be-reasons">${['Wrong payment option selected', 'Customer paid by UPI', 'Customer paid in cash', 'Customer paid by card', 'Paid later — not credit'].map(t => `<button type="button" data-rs="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
+  ui.foot.innerHTML = '<button type="button" class="be-btn" data-close>Cancel</button><button type="submit" class="be-btn solid" id="beSave">Save payment</button>';
+  const q = ui.q;
+  const newPays = () => S.mode === 'split' ? PAY_M.map(([m]) => ({ method: m, amount: r2(S.amt[m]) })).filter(x => x.amount > 0) : [{ method: S.mode, amount: total }];
+  const draw = () => {
+    ui.d.querySelectorAll('[data-pm]').forEach(b => { const on = b.dataset.pm === S.mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+    q('#bePaySplit').hidden = S.mode !== 'split';
+    if (S.mode === 'split') PAY_M.forEach(([m]) => { const el = q(`#bePc_${m}`); if (document.activeElement !== el) el.value = S.amt[m] ? S.amt[m] : ''; });
+    const sum = r2(newPays().reduce((a, x) => a + x.amount, 0)), left = r2(total - sum);
+    const el = q('#bePayLeft');
+    el.className = 'be-hint ' + (left === 0 ? 'ok' : 'bad');
+    el.textContent = S.mode !== 'split' ? `${PAY_M.find(x => x[0] === S.mode)[1]} ${money(total)}` : left === 0 ? `Adds up to ${money(total)} ✓` : left > 0 ? `${money(left)} still to assign` : `${money(-left)} more than the bill total`;
+  };
+  ui.d.querySelector('.be-paym').onclick = e => {
+    const b = e.target.closest('[data-pm]'); if (!b || b.disabled) return;
+    S.mode = b.dataset.pm;
+    if (S.mode === 'split' && r2(Object.values(S.amt).reduce((a, v) => a + v, 0)) !== total) S.amt = { ...cur };
+    draw();
+    if (S.mode === 'split') q('#bePc_cash').focus();
+  };
+  q('#bePaySplit').addEventListener('input', e => { const m = e.target.dataset.amt; if (m) { S.amt[m] = num(e.target.value); draw(); } });
+  q('.be-reasons').onclick = e => { const b = e.target.closest('[data-rs]'); if (b) q('#beReason').value = b.dataset.rs; };
+  draw();
+  ui.form.onsubmit = async e => {
+    e.preventDefault(); ui.msg('');
+    const p = newPays(), sum = r2(p.reduce((a, x) => a + x.amount, 0)), reason = q('#beReason').value.trim();
+    if (sum !== total) return ui.msg(`The payments (${money(sum)}) must add up to the bill total ${money(total)}.`);
+    if (reason.length < 3) { q('#beReason').focus(); return ui.msg('Write why the payment is being changed.'); }
+    if (p.some(x => x.method === 'credit') && !credOK) return ui.msg('Credit needs a customer on the bill.');
+    const btn = q('#beSave'); btn.disabled = true; btn.textContent = 'Saving…';
+    const { data, error: err } = await sb.rpc('sale_change_payment', { p_invoice: id, p_payments: p, p_reason: reason });
+    btn.disabled = false; btn.textContent = 'Save payment';
+    if (err) return ui.msg(nice(err));
+    ui.d.close();
+    onSaved?.({ ...data, text: p.map(x => `${PAY_M.find(m => m[0] === x.method)[1]} ${money(x.amount)}`).join(' + ') });
+  };
+}

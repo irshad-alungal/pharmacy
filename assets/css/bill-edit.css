@@ -71,3 +71,18 @@
 .be-chg + .be-rm { margin-left: 0; }
 .be-chgbox { margin: 0 0 8px; position: relative; } .be-chgbox input { border-color: #f5c26b; }
 @media (max-width: 760px) { .be-payrow { grid-template-columns: 1fr 1fr; } .be-payrow .be-rm { justify-self: end; } }
+/* v94 · change payment */
+.be-pay-dlg { width: min(560px, 97vw); }
+.be-paynow { margin: 0 0 10px; font-size: .9rem; color: #475467; }
+.be-paynow b { color: #0d1b4b; }
+.be-paym { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.be-paym button { min-height: 46px; border: 1.5px solid #d0d5dd; border-radius: 10px; background: #fff; font: 700 .9rem Inter, system-ui, sans-serif; color: #344054; cursor: pointer; }
+.be-paym button.on { border-color: #12a01b; background: #effbf0; color: #0b7a14; box-shadow: 0 0 0 3px rgba(18, 160, 27, .12); }
+.be-paym button:disabled { opacity: .45; cursor: not-allowed; }
+.be-paysplit { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.be-paysplit[hidden] { display: none; }
+.be-hint.ok { color: #0b7a14; font-weight: 600; } .be-hint.bad { color: #b42318; font-weight: 600; }
+.be-reasons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.be-reasons button { border: 1px solid #d0d5dd; border-radius: 999px; background: #fff; padding: 4px 10px; font: 600 .74rem Inter, system-ui, sans-serif; color: #475467; cursor: pointer; }
+.be-reasons button:hover { border-color: #12a01b; color: #0b7a14; }
+@media (max-width: 520px) { .be-paym { grid-template-columns: repeat(3, minmax(0, 1fr)); } .be-paysplit { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

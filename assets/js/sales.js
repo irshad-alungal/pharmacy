@@ -9,7 +9,7 @@ import { sendInvoice } from './whatsapp-invoice.js';
 import { esc } from './utils.js';
 import { friendly } from './ui.js';
 import { showInvoice } from './invoice.js';
-import { openSaleEdit, EDIT_ICON } from './bill-edit.js';
+import { openSaleEdit, EDIT_ICON, openPaymentChange, PAY_ICON } from './bill-edit.js';
 import { openAllBills } from './day-close.js';
 import { setNotifications } from './brand-shell.js';
 import { searchBox, mountGlobalSearch } from './global-search.js';
@@ -551,6 +551,7 @@ async function openBill(id) {
     ${rets.length ? `<h4 class="sl-sub">${I.undo} Returns</h4><div class="dl-table-wrap"><table class="dl-table md-plain"><thead><tr><th>Credit note</th><th>Date</th><th>Refund</th><th>Reason</th></tr></thead><tbody>${rets.map(x => `<tr><td>${esc(x.return_no)}</td><td>${esc(when(x.created_at))}</td><td>${fmtMoney(x.total)} · ${esc(String(x.refund_method || '').toUpperCase())}</td><td>${esc(x.reason)}</td></tr>`).join('')}</tbody></table></div>` : ''}
     <div class="pos-dialog-foot sl-bill-acts">
       <button type="button" class="pos-btn pos-btn-solid" data-bact="print">${I.print}<span>Preview / Print</span></button>
+      ${canPayChange({ status: inv.status, created_at: inv.created_at }) ? `<button type="button" class="pos-btn" data-bact="pay">${PAY_IC}<span>Change payment</span></button>` : ''}
       ${isAdminView && inv.status === 'final' ? `<button type="button" class="pos-btn" data-bact="edit">${EDIT_ICON}<span>Edit bill</span></button>` : ''}
       <a class="pos-btn" href="invoice-view.html?id=${encodeURIComponent(id)}">${I.bill}<span>Open invoice page</span></a>
       ${canReturn && inv.status === 'final' ? `<a class="pos-btn" href="returns.html?invoice=${encodeURIComponent(id)}">${I.undo}<span>Sales return</span></a>` : ''}
@@ -558,7 +559,18 @@ async function openBill(id) {
       ${phone ? `<a class="pos-btn pos-btn-green" target="_blank" rel="noopener" href="https://wa.me/${waNumber(phone)}?text=${encodeURIComponent(billSummaryText({ ...r, ...inv }, d))}">${I.wa}<span>WhatsApp bill</span></a>` : ''}
       ${c ? `<a class="pos-btn" href="customers.html?q=${encodeURIComponent(c.phone)}">${I.user}<span>Customer</span></a>` : ''}
     </div>`;
-  $('billBody').onclick = e => { if (e.target.closest('[data-bact="edit"]')) { $('billDlg').close(); return editBill(id); } if (e.target.closest('[data-bact="print"]')) { $('billDlg').close(); showInvoice(d, undefined, { whatsapp: (x, say) => sendInvoice(sb, x.invoice.id, x, say) }); } };
+  $('billBody').onclick = e => { if (e.target.closest('[data-bact="pay"]')) { $('billDlg').close(); return changePayment(id); } if (e.target.closest('[data-bact="edit"]')) { $('billDlg').close(); return editBill(id); } if (e.target.closest('[data-bact="print"]')) { $('billDlg').close(); showInvoice(d, undefined, { whatsapp: (x, say) => sendInvoice(sb, x.invoice.id, x, say) }); } };
+}
+// Change payment (v94): Admin any bill · staff only today's bills (the server checks Day Close too).
+const todayISTd = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+const billDayIST = v => new Date(v).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+const PAY_IC = PAY_ICON.replace('<svg ', '<svg class="pp-ic" ');
+const canPayChange = r => r && r.status === 'final' && (isAdminView || billDayIST(r.created_at) === todayISTd());
+function changePayment(id) {
+  openPaymentChange(sb, id, { onSaved: async x => {
+    toast(x.changed ? `${x.invoice_no}: payment changed to ${x.text}.${x.day_closed ? ' (that day was already closed)' : ''}` : `${x.invoice_no}: payment not changed.`);
+    await Promise.allSettled([loadList(), loadKpis()]);
+  } });
 }
 // Admin: edit a bill (v87). The server corrects stock, payments and accounts.
 function editBill(id) {
@@ -574,6 +586,7 @@ function menuHtml(r) {
   const b = (a, ic, l) => `<button type="button" data-act="${a}">${ic}<span>${l}</span></button>`;
   return [
     b('view', I.eye, 'View details'), `<a href="invoice-view.html?id=${encodeURIComponent(r.id)}">${I.bill}<span>Open invoice page</span></a>`, b('print', I.print, 'Preview / Print'),
+    canPayChange(r) ? b('pay', PAY_IC, 'Change payment') : '',
     isAdminView && r.status === 'final' ? b('edit', EDIT_ICON, 'Edit bill') : '',
     canReturn && r.status === 'final' ? `<a href="returns.html?invoice=${encodeURIComponent(r.id)}">${I.undo}<span>Sales return</span></a>` : '',
     canReturn && r.status === 'final' ? `<a href="dc-notes.html?new=customer&bill=${encodeURIComponent(r.id)}">${I.undo}<span>Credit / debit note</span></a>` : '',
@@ -594,6 +607,7 @@ $('rows').addEventListener('click', async e => {
     if (a.dataset.act === 'view') return openBill(r.id);
     if (a.dataset.act === 'print') return printBill(r.id);
     if (a.dataset.act === 'edit') return editBill(r.id);
+    if (a.dataset.act === 'pay') return changePayment(r.id);
     if (a.dataset.act === 'copy') { try { await navigator.clipboard.writeText(r.invoice_no); toast(`${r.invoice_no} copied.`); } catch { prompt('Invoice number', r.invoice_no); } return; }
     if (a.dataset.act === 'wa') {
       let d = null; try { d = await loadDetail(r.id); } catch { /* summary without items */ }
