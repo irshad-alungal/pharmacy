@@ -36,3 +36,10 @@ Fix a wrong payment option (for example Cash chosen but the customer paid by UPI
 ## Tests
 - **Database:** 28/28 pass. Covers Cash → UPI, split, wallet, the credit rules, staff limits, a closed day, the bill-date rule, the ledger and the audit log.
 - **Browser:** the new payment_change_flow passes 19/19. Billing, the screen-fit checks, sales, bill edit, day close, previous-day bills, returns, finance, settings, invoice view and reports all pass.
+
+## 94.1 · Fix: editing a purchase bill said "fill batch no., expiry, …" even though the fields were filled
+- **Cause:** the Expiry box in Edit purchase was a calendar date box. It stays empty until a full day/month/year is entered, so typing the expiry the usual way (06/28) left it empty.
+- **Fix:** Expiry now works like the purchase entry form. Type MM/YY (06/28), MM/YYYY, DD/MM/YYYY or a full date; it is tidied to MM/YY and saved as the month's last day.
+- **Messages:** the error now names exactly what is missing or wrong (for example "check expiry", or "expiry “13/28” (type MM/YY, e.g. 06/28)") and highlights that box in red.
+- **New medicines:** adding a newly created medicine to the bill, or changing a line to one, works.
+- **Install:** frontend only, no SQL. Upload the hosting zip and press Ctrl + F5.

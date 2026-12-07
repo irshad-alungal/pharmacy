@@ -223,6 +223,30 @@ export async function openSaleEdit(sb, id, { onSaved } = {}) {
 // =====================================================================================================
 // Purchase bill
 // =====================================================================================================
+// Expiry typed like on the purchase form: MM/YY (06/28), MM/YYYY, DD/MM/YYYY or YYYY-MM-DD (v94.1)
+const okDateE = (y, mo, d) => { const dt = new Date(Date.UTC(y, mo - 1, d)); return dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d ? dt.toISOString().slice(0, 10) : null; };
+export function parseExpiry(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  let m;
+  if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) return okDateE(+m[1], +m[2], +m[3]);
+  if ((m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2}|\d{4})$/))) return okDateE(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[2], +m[1]);
+  if ((m = s.match(/^(\d{1,2})[\/\-.\s]?(\d{2}|\d{4})$/))) { const y = m[2].length === 2 ? 2000 + +m[2] : +m[2], mo = +m[1]; if (mo < 1 || mo > 12) return null; return new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10); }
+  return null;
+}
+export const expiryShow = iso => { const v = String(iso || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return String(iso || ''); const [y, mo, d] = v.split('-').map(Number); const last = new Date(Date.UTC(y, mo, 0)).getUTCDate(); return d === last ? `${String(mo).padStart(2, '0')}/${String(y).slice(2)}` : `${String(d).padStart(2, '0')}/${String(mo).padStart(2, '0')}/${y}`; };
+// What is missing on a purchase line (empty list = fine)
+function purchaseLineProblems(x) {
+  const p = [];
+  if (!String(x.batch_no || '').trim()) p.push(['batch_no', 'batch no.']);
+  const ex = parseExpiry(x.expiry_text ?? x.expiry);
+  if (!ex) p.push(['expiry', ex === null ? `expiry “${x.expiry_text}” (type MM/YY, e.g. 06/28)` : 'expiry']);
+  if (!(num(x.pack) >= 1)) p.push(['pack', 'pack']);
+  if (!(num(x.qty) > 0)) p.push(['qty', 'quantity']);
+  if (x.price === '' || x.price == null || !(num(x.price) >= 0)) p.push(['price', 'rate']);
+  if (x.tax_rate === '' || x.tax_rate == null || !(num(x.tax_rate) >= 0)) p.push(['tax_rate', 'GST %']);
+  return p;
+}
 export async function openPurchaseEdit(sb, id, { onSaved, uploadFiles } = {}) {
   const ui = shell('Edit purchase bill', 'Admin only · every detail can change · stock, cost, payments and the distributor balance are corrected automatically');
   const { data: L, error } = await sb.rpc('purchase_edit_load', { p_invoice: id });
@@ -232,7 +256,8 @@ export async function openPurchaseEdit(sb, id, { onSaved, uploadFiles } = {}) {
   if (L.blocked) return blockedView(ui, L.blocked);
   const { data: dists } = await sb.from('distributors').select('id,name,active').order('name').limit(2000);
   const S = {
-    lines: L.items.map(x => ({ ...x, key: x.purchase_item_id, orig: { medicine_id: x.medicine_id, pack: num(x.pack), batch_no: x.batch_no } })),
+    lines: L.items.map(x => ({ ...x, pack: num(x.pack) || 1, expiry: String(x.expiry || '').slice(0, 10), expiry_text: expiryShow(x.expiry), price: x.price ?? '', tax_rate: x.tax_rate ?? '',
+      key: x.purchase_item_id, orig: { medicine_id: x.medicine_id, pack: num(x.pack), batch_no: x.batch_no } })),
     pays: (L.payments || []).map(x => ({ ...x, amount: num(x.amount) })),
     files: []
   };
@@ -282,7 +307,7 @@ export async function openPurchaseEdit(sb, id, { onSaved, uploadFiles } = {}) {
       <div class="be-chgbox" data-box="${i}" hidden><input data-chgin="${i}" placeholder="Type the right medicine name"></div>
       <div class="be-line-g pur">
         <label class="be-f"><span>Batch no.</span><input data-k="batch_no" maxlength="40" value="${esc(x.batch_no || '')}"></label>
-        <label class="be-f"><span>Expiry</span><input data-k="expiry" type="date" value="${esc(String(x.expiry || '').slice(0, 10))}"></label>
+        <label class="be-f"><span>Expiry <em>MM/YY</em></span><input data-k="expiry" placeholder="MM/YY" maxlength="10" inputmode="numeric" value="${esc(x.expiry_text ?? expiryShow(x.expiry))}"></label>
         <label class="be-f"><span>Pack</span><input data-k="pack" type="number" min="1" step="1" value="${pk}"${lock}></label>
         <label class="be-f"><span>Qty</span><input data-k="qty" type="number" min="0.001" step="any" value="${x.qty}"></label>
         <label class="be-f"><span>Free</span><input data-k="free_qty" type="number" min="0" step="any" value="${num(x.free_qty) || ''}" placeholder="0"></label>
@@ -316,7 +341,9 @@ export async function openPurchaseEdit(sb, id, { onSaved, uploadFiles } = {}) {
   q('#beLines').addEventListener('input', e => {
     const f = e.target.closest('[data-k]'); if (!f) return;
     const x = S.lines[+f.closest('.be-line').dataset.i];
-    x[f.dataset.k] = ['batch_no', 'expiry', 'discount', 'hsn'].includes(f.dataset.k) ? f.value : (f.value === '' ? '' : num(f.value));
+    if (f.dataset.k === 'expiry') { x.expiry_text = f.value; x.expiry = parseExpiry(f.value) || ''; f.classList.remove('be-bad'); }
+    else x[f.dataset.k] = ['batch_no', 'discount', 'hsn'].includes(f.dataset.k) ? f.value : (f.value === '' ? '' : num(f.value));
+    f.classList.remove('be-bad');
     f.closest('.be-line').querySelector('.be-amt b').textContent = money(net(x));
     totals();
   });
@@ -335,6 +362,12 @@ export async function openPurchaseEdit(sb, id, { onSaved, uploadFiles } = {}) {
       }
     }
   });
+  q('#beLines').addEventListener('change', e => {
+    const f = e.target.closest('[data-k="expiry"]'); if (!f) return;
+    const iso = parseExpiry(f.value);
+    if (iso) f.value = expiryShow(iso);
+    else if (f.value.trim()) f.classList.add('be-bad');
+  });
   q('#bePays').addEventListener('input', e => { const f = e.target.closest('[data-pk]'); if (!f) return; S.pays[+f.closest('[data-p]').dataset.p][f.dataset.pk] = f.dataset.pk === 'amount' ? num(f.value) : f.value; totals(); });
   q('#bePays').addEventListener('change', e => { const f = e.target.closest('select[data-pk]'); if (f) S.pays[+f.closest('[data-p]').dataset.p].method = f.value; });
   q('#bePays').addEventListener('click', e => { const b = e.target.closest('[data-prm]'); if (b) { S.pays.splice(+b.dataset.prm, 1); drawPays(); } });
@@ -351,7 +384,7 @@ export async function openPurchaseEdit(sb, id, { onSaved, uploadFiles } = {}) {
   }, (input, it) => {
     input.value = '';
     const pk = num(it.data.pack) || 1;
-    S.lines.push({ key: 'n' + Date.now(), medicine_id: it.data.id, name: it.data.name, strength: it.data.strength, batch_no: '', expiry: '', pack: pk, qty: 1, free_qty: 0,
+    S.lines.push({ key: 'n' + Date.now(), medicine_id: it.data.id, name: it.data.name, strength: it.data.strength, batch_no: '', expiry: '', expiry_text: '', pack: pk, qty: 1, free_qty: 0,
       price: r2(num(it.data.purchase_price) * pk), discount: '', tax_rate: num(it.data.tax_rate), mrp: r2(num(it.data.mrp) * pk) || '' });
     drawLines();
     q(`#beLines .be-line[data-i="${S.lines.length - 1}"] [data-k="batch_no"]`)?.focus();
@@ -361,8 +394,16 @@ export async function openPurchaseEdit(sb, id, { onSaved, uploadFiles } = {}) {
     e.preventDefault(); ui.msg('');
     const reason = q('#beReason').value.trim();
     if (!S.lines.length) return ui.msg('Add at least one line.');
-    const bad = S.lines.find(x => !String(x.batch_no || '').trim() || !x.expiry || !(num(x.qty) > 0) || x.price === '' || x.tax_rate === '' || !(num(x.pack) >= 1));
-    if (bad) return ui.msg(`${bad.name}: fill batch no., expiry, pack, quantity, rate and GST.`);
+    q('#beLines').querySelectorAll('.be-bad').forEach(el => el.classList.remove('be-bad'));
+    const badI = S.lines.findIndex(x => purchaseLineProblems(x).length);
+    if (badI >= 0) {
+      const bad = S.lines[badI], probs = purchaseLineProblems(bad), line = q(`#beLines .be-line[data-i="${badI}"]`);
+      probs.forEach(([k]) => line?.querySelector(`[data-k="${k}"]`)?.classList.add('be-bad'));
+      const first = line?.querySelector(`[data-k="${probs[0][0]}"]`);
+      first?.scrollIntoView({ block: 'center', behavior: 'smooth' }); first?.focus();
+      return ui.msg(`${bad.name}${bad.batch_no ? ` (batch ${bad.batch_no})` : ''}: check ${probs.map(p => p[1]).join(', ')}.`);
+    }
+    S.lines.forEach(x => { x.expiry = parseExpiry(x.expiry_text ?? x.expiry) || x.expiry; });
     const badD = S.lines.find(x => discOf(x) < 0 || net(x) < 0);
     if (badD) return ui.msg(`${badD.name}: the discount is more than the line amount.`);
     const badP = S.pays.find(x => num(x.amount) < 0);

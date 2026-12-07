@@ -104,7 +104,7 @@ $('view').innerHTML = `
       </span>
     </div>
     <div class="pos-head-actions">
-      <button type="button" class="pos-btn" id="held" title="Held bills (F7)">${I.history}<span>Hold Bills</span><b class="pos-count" id="heldCount" hidden>0</b></button>
+      <button type="button" class="pos-btn" id="held" title="Held bills — resume or delete">${I.history}<span>Hold Bills</span><b class="pos-count" id="heldCount" hidden>0</b></button>
       <button type="button" class="pos-btn" id="allBillsBtn" title="Print every bill of today on one 80 mm roll">${I.printer}<span>All Bills for Today</span></button>
       <button type="button" class="pos-btn" id="dayCloseBtn" title="Enter today's closing cash balance">${I.doc}<span>Close Day</span></button>
       ${canSales ? `<a class="pos-btn" href="sales.html" title="Bill History">${I.doc}<span>Bill History</span></a>` : ''}
@@ -128,13 +128,15 @@ $('view').innerHTML = `
             </div>
             <button type="button" class="pos-btn pos-btn-sm" id="custAdd" title="Add a new customer">${I.userPlus}<span>Add</span></button>
           </div>
-          <div class="pos-search-row">
-            <div class="pos-search" id="searchWrap">
-              ${I.search}
-              <input id="q" placeholder="Search medicine by name, brand, or barcode..." autocomplete="off" aria-label="Search medicine by name, brand, or barcode" autofocus>
-              <kbd class="pos-search-kbd">F2</kbd>
-              <div id="res" class="medicine-results" role="listbox"></div>
-            </div>
+          <div class="pos-box pos-rx">
+            <span class="pos-box-ic">${I.clip}</span>
+            <button type="button" class="pos-rx-toggle" id="rxToggle" aria-expanded="false" aria-controls="rxPanel"><b>Prescription</b> <span>(Optional)</span>${I.chevron}</button>
+            <label class="pos-btn pos-btn-green pos-btn-sm" id="rxUploadBtn" title="Upload prescription">${I.upload}<span>Upload</span><input type="file" id="rxFile" accept="application/pdf,image/jpeg,image/png,image/webp" hidden></label>
+          </div>
+          <div class="pos-notes" id="notesBox">
+            <button type="button" class="pos-notes-btn" id="notesToggle" aria-expanded="false">${I.note}<span>Add Notes <em>(Optional)</em></span></button>
+          </div>
+          <div class="pos-scan-btns">
             <button type="button" class="pos-icon-btn" id="camScan" title="Scan with camera" aria-label="Scan barcode with camera">${I.scan}</button>
             <button type="button" class="pos-btn pos-btn-green" id="scanMode" title="Scan Barcode">${I.barcode}<span>Scan Barcode</span></button>
           </div>
@@ -144,19 +146,12 @@ $('view').innerHTML = `
         <div class="pos-items-head">
           <h2>Items <span id="itemCount">(0)</span></h2>
           <div class="pos-tools">
-            <div class="pos-box pos-rx">
-              <span class="pos-box-ic">${I.clip}</span>
-              <button type="button" class="pos-rx-toggle" id="rxToggle" aria-expanded="false" aria-controls="rxPanel"><b>Prescription</b> <span>(Optional)</span>${I.chevron}</button>
-              <label class="pos-btn pos-btn-green pos-btn-sm" id="rxUploadBtn" title="Upload prescription">${I.upload}<span>Upload</span><input type="file" id="rxFile" accept="application/pdf,image/jpeg,image/png,image/webp" hidden></label>
-            </div>
-            <div class="pos-notes" id="notesBox">
-              <button type="button" class="pos-notes-btn" id="notesToggle" aria-expanded="false">${I.note}<span>Add Notes <em>(Optional)</em></span></button>
-            </div>
             <div class="pos-all-disc" title="Set the same discount % on every item in the bill">
               <label for="allDisc">All items</label>
               <span class="pos-in-unit"><input id="allDisc" type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="0"><i>%</i></span>
               <button type="button" class="pos-btn pos-btn-sm" id="allDiscApply">Apply</button>
             </div>
+            <span class="pos-flow-hint">Type medicine → <kbd>Enter</kbd> → qty → <kbd>Enter</kbd> → next medicine</span>
           </div>
           <div class="pos-tools-end">
             <button type="button" class="pos-btn pos-btn-green pos-btn-sm" id="addMed" title="Add medicine (F2)">${I.plus}<span>Add Medicine</span></button>
@@ -177,7 +172,19 @@ $('view').innerHTML = `
           <colgroup><col class="w-no"><col class="w-med"><col class="w-batch"><col class="w-exp"><col class="w-mrp"><col class="w-qty"><col class="w-gst"><col class="w-disc"><col class="w-amt"><col class="w-x"></colgroup>
           <thead><tr>
           <th class="c-no">#</th><th>Medicine</th><th>Batch</th><th>Expiry</th><th class="c-r">MRP (₹)</th><th class="c-c">Qty</th><th class="c-c c-gst">GST</th><th class="c-c">Disc. %</th><th class="c-r">Amount (₹)</th><th class="c-x"></th>
-        </tr></thead><tbody id="cart"></tbody></table></div>
+        </tr></thead><tbody id="cart"></tbody>
+          <tbody id="entryBody"><tr class="pos-entry-row">
+            <td class="c-no" id="entryNo">1</td>
+            <td colspan="9" class="pos-entry-cell">
+              <div class="pos-search pos-entry" id="searchWrap">
+                ${I.search}
+                <input id="q" placeholder="Type medicine name, brand or barcode — Enter to add" autocomplete="off" spellcheck="false" aria-label="Add medicine: type name, brand or barcode" autofocus>
+                <kbd class="pos-search-kbd">F2</kbd>
+              </div>
+            </td>
+          </tr></tbody>
+          <tbody id="emptyBody"><tr class="pos-empty-row"><td colspan="10"><div class="pos-empty">${I.cart}<b>Your bill is empty</b><span>Type the medicine in the box above and press <kbd>Enter</kbd>, type the quantity and press <kbd>Enter</kbd> again — the next row opens. Press <kbd>?</kbd> for shortcuts.</span></div></td></tr></tbody></table></div>
+        <div id="res" class="medicine-results pos-res-float" role="listbox"></div>
 
         <div class="pos-foot">
           <div class="pos-qa">
@@ -250,6 +257,7 @@ $('view').innerHTML = `
   </div>
   <div id="msg" class="pos-msg billing-message" aria-live="polite" role="status"></div>
 </div>
+<dialog id="askDlg" class="pos-dialog pos-ask-dlg"></dialog>
 <dialog id="aiDlg" class="pos-dialog pos-ai-dlg"><section class="pos-assistant assistant-card" id="assistant"></section><div class="pos-dialog-foot"><button class="pos-btn" type="button" onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <dialog id="keysDlg" class="pos-dialog pos-keys-dlg"><h3>Keyboard shortcuts</h3>
   <table class="pos-keys">
@@ -814,7 +822,9 @@ function renderCartRows() {
     }).join('');
     return head + body;
   }).join('');
-  $('cart').innerHTML = html || `<tr class="pos-empty-row"><td colspan="10"><div class="pos-empty">${I.cart}<b>Your bill is empty</b><span>Search above or scan a barcode to add medicines. Press <kbd>F2</kbd> to search, <kbd>?</kbd> for shortcuts.</span></div></td></tr>`;
+  $('cart').innerHTML = html;
+  $('emptyBody').hidden = !!html;
+  $('entryNo').textContent = String(groups.length + 1);
   $('itemCount').textContent = `(${groups.length})`;
   updateTot();
 }
@@ -894,7 +904,7 @@ function stockAlert(g, data) {
 
 function scheduleAllocate(g, delay = 350) {
   clearTimeout(qtyTimers.get(g.key));
-  qtyTimers.set(g.key, setTimeout(() => allocate(g), delay));
+  qtyTimers.set(g.key, setTimeout(() => { qtyTimers.delete(g.key); allocate(g); }, delay));
 }
 
 // Discount set on the medicine (Medicines page): "10%" or "₹5" off each unit.
@@ -916,7 +926,10 @@ async function addMedicine(med, qty = 1, extra = {}) {
     enrichGroup(g);
   }
   if (extra.discountPct != null) g.discountPct = extra.discountPct;
-  await allocate(g);
+  const pAlloc = allocate(g);          // draws the row at once (stock check runs in the background)
+  const focusQty = () => { const inp = $('cart').querySelector(`[data-gqty="${CSS.escape(key)}"]`); if (inp) { inp.focus(); inp.select(); inp.closest('tr')?.scrollIntoView({ block: 'nearest' }); } };
+  if (!extra.silent) focusQty();
+  await pAlloc;
   // The database decides the discount. If the medicine has one but the database returns 0,
   // the billing functions are out of date — say so instead of silently billing without it.
   const r0 = g.alloc?.rows?.[0];
@@ -924,9 +937,8 @@ async function addMedicine(med, qty = 1, extra = {}) {
     discWarned = true;
     note(`${med.name} has a ${medDiscText(med)} discount in Medicines, but the database billing functions did not apply it. Ask the admin to run database migration 0038_billing_medicine_discount.sql.`, true);
   }
-  if (!extra.silent) $('cart').querySelector(`tr[data-group="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'nearest' });
-  const input = $('cart').querySelector(`[data-gqty="${CSS.escape(key)}"]`);
-  if (input && !extra.silent) { input.focus(); input.select(); }
+  // after the stock check: put the cursor back on the quantity only if it is not somewhere else already
+  if (!extra.silent && (!document.activeElement || document.activeElement === document.body)) focusQty();
   return g;
 }
 
@@ -1031,9 +1043,17 @@ $('cart').addEventListener('input', e => {
 $('cart').addEventListener('keydown', e => {
   if (e.key === 'Enter' && (e.target.dataset.gamt || e.target.dataset.gdisc)) { e.preventDefault(); e.target.blur(); return; }
   if (e.key === 'Enter' && e.target.dataset.gqty) {
+    e.preventDefault();
     const g = findGroup(e.target.dataset.gqty);
-    if (g) { clearTimeout(qtyTimers.get(g.key)); allocate(g); }
+    const qv = Math.floor(num(e.target.value));
+    if (g && qv >= 1) {
+      const waiting = qtyTimers.has(g.key);
+      clearTimeout(qtyTimers.get(g.key)); qtyTimers.delete(g.key);
+      if (waiting || qv !== g.requestedQty) { g.requestedQty = qv; allocate(g); }
+      focusEntry();                    // next medicine on a new row
+    }
   }
+  if (e.key === 'Escape' && e.target.dataset.gqty) { e.preventDefault(); focusEntry(); }
 });
 
 // Remember values at focus so 'change' can audit before → after.
@@ -1193,19 +1213,34 @@ function openOverride(g) {
 // ---- medicine search (name, brand or barcode; Enter adds; scanners type + Enter)
 let t;
 let results = [], resActive = -1;
+// Flexible search (v95): spaces, hyphens and dots ignored, any word order — "K - GLIM", "K GLIM", "KGLIM", "GLIM" all find K-GLIM.
+let flexSearch = true;   // false when database migration 0050 is not installed yet
+const searchWords = t => String(t || '').toLowerCase().replace(/([a-z])([0-9])/g, '$1 $2').replace(/([0-9])([a-z])/g, '$1 $2').split(/[^a-z0-9]+/).filter(Boolean);
 async function findMedicines(term) {
-  const s = safeQ(term);
-  const base = 'id,name,strength,barcode,brand,mrp,selling_price,shelf_location,tax_rate,need_doctor_sheet,dosage_form';
-  const run = cols => sb.from('medicines').select(cols)
-    .eq('branch_id', prof.branch_id)
-    .eq('active', true)
-    .or(`name.ilike.%${s}%,brand.ilike.%${s}%,barcode.eq.${s}`)
-    .order('name')
-    .limit(8);
-  let { data, error } = await run(`${base},discount_percentage,discount_amount`);
-  if (error && /discount/i.test(error.message || '')) ({ data, error } = await run(base));   // before migration 0037
-  if (error) throw error;
-  const medicines = data || [];
+  let medicines = null;
+  if (flexSearch) {
+    const { data, error } = await sb.rpc('billing_find_medicines', { p_q: term, p_limit: 12 });
+    if (!error) medicines = data || [];
+    else if (/billing_find_medicines|schema cache|does not exist|Could not find/i.test(error.message || '')) flexSearch = false;
+    else throw error;
+  }
+  if (!medicines) {
+    // Without 0050: words in order, anything between them ("k glim" → %k%glim%)
+    const s = safeQ(term);
+    const words = searchWords(term);
+    const pat = words.length ? `%${words.join('%')}%` : `%${s}%`;
+    const base = 'id,name,strength,barcode,brand,mrp,selling_price,shelf_location,tax_rate,need_doctor_sheet,dosage_form';
+    const run = cols => sb.from('medicines').select(cols)
+      .eq('branch_id', prof.branch_id)
+      .eq('active', true)
+      .or(`name.ilike.${pat},brand.ilike.${pat},barcode.eq.${s}`)
+      .order('name')
+      .limit(12);
+    let { data, error } = await run(`${base},discount_percentage,discount_amount`);
+    if (error && /discount/i.test(error.message || '')) ({ data, error } = await run(base));   // before migration 0037
+    if (error) throw error;
+    medicines = data || [];
+  }
   // Live eligible branch stock (same eligibility rules as the FEFO allocator).
   const medicineIds = medicines.map(m => m.id);
   const stockByMedicine = new Map();
@@ -1225,11 +1260,31 @@ async function findMedicines(term) {
   return medicines;
 }
 function closeResults() { $('res').innerHTML = ''; $('res').classList.remove('open'); results = []; resActive = -1; }
+// The result list floats over the bill, under (or above) the row being typed.
+function placeRes() {
+  const r = $('searchWrap').getBoundingClientRect(), el = $('res');
+  const below = innerHeight - r.bottom - 10, above = r.top - 10;
+  const up = below < 240 && above > below;
+  el.style.left = `${Math.max(8, r.left)}px`;
+  el.style.width = `${Math.min(Math.max(r.width, 460), innerWidth - 16)}px`;
+  el.style.maxHeight = `${Math.max(160, Math.min(420, up ? above : below))}px`;
+  el.style.top = up ? '' : `${r.bottom + 4}px`;
+  el.style.bottom = up ? `${innerHeight - r.top + 4}px` : '';
+}
+addEventListener('resize', () => { if ($('res').classList.contains('open')) placeRes(); });
+document.addEventListener('scroll', () => { if ($('res').classList.contains('open')) placeRes(); }, true);
+new MutationObserver(() => { if ($('res').classList.contains('open')) placeRes(); }).observe($('res'), { attributes: true, attributeFilter: ['class'], childList: true });
 function paintResults() { $('res').querySelectorAll('.medicine-result').forEach((b, i) => b.classList.toggle('active', i === resActive)); }
 function addFromSearch(m) {
-  addMedicine(m);
   $('q').value = '';
   closeResults();
+  addMedicine(m);
+}
+// Back to the typing row (after Enter in a quantity)
+function focusEntry() {
+  const q = $('q');
+  q.focus();
+  q.closest('tr')?.scrollIntoView({ block: 'nearest' });
 }
 async function runSearch(fromEnter = false) {
   const raw = $('q').value.trim();
@@ -1286,10 +1341,10 @@ $('res').onclick = e => {
   const b = e.target.closest('.medicine-result');
   if (b) addFromSearch(results[+b.dataset.i]);
 };
-document.addEventListener('click', e => { if (!$('searchWrap').contains(e.target)) $('res').classList.remove('open'); });
+document.addEventListener('click', e => { if (!$('searchWrap').contains(e.target) && !$('res').contains(e.target)) $('res').classList.remove('open'); });
 $('q').addEventListener('focus', () => { if (results.length) $('res').classList.add('open'); });
 
-$('addMed').onclick = () => { $('q').focus(); $('q').scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+$('addMed').onclick = () => focusEntry();
 $('scanMode').onclick = () => {
   $('q').value = '';
   $('q').focus();
@@ -1297,7 +1352,7 @@ $('scanMode').onclick = () => {
   $('q').placeholder = 'Ready — scan the barcode now…';
   note('Scanner ready: scan a barcode and the medicine is added automatically.');
 };
-$('q').addEventListener('blur', () => { $('searchWrap').classList.remove('scan-ready'); $('q').placeholder = 'Search medicine by name, brand, or barcode...'; });
+$('q').addEventListener('blur', () => { $('searchWrap').classList.remove('scan-ready'); $('q').placeholder = 'Type medicine name, brand or barcode — Enter to add'; });
 
 // Camera scanning where the browser supports it (Chrome on Android, Edge, Chrome desktop)
 let camStream = null, camLoop = 0;
@@ -1676,7 +1731,7 @@ $('pay').onclick = async () => {
   if (due < 0) return note('Payments cannot exceed the bill total.', true);
   if (due > 0 && !cust) return note('Select a customer before leaving an unpaid balance.', true);
   if (due > avail) return note(`Customer credit limit exceeded. Available: ${inr(avail)}.`, true);
-  if (rxFile && !cust && !confirm('The prescription file can only be saved for a selected customer. Generate the bill without saving the file?')) return;
+  if (rxFile && !cust && !(await ask({ title: 'Prescription file not saved', text: 'The prescription file can only be saved for a selected customer. Generate the bill without saving the file?', ok: 'Generate bill' }))) return;
 
   const items = groups.flatMap(g => g.alloc.rows.map(r => {
     const v = rowValues(g, r);
@@ -1741,7 +1796,8 @@ async function refreshHeldCount() {
 $('hold').onclick = async () => {
   if (!groups.length) return note('Nothing to hold.', true);
 
-  const label = prompt('Label for this held bill (optional)') ?? null;
+  const label = await ask({ title: 'Save as hold', text: `${groups.length} item(s) · ${inr(computeBill().grandTotal)}. The bill is kept so you can resume it later; reserved stock is released.`,
+    input: { label: 'Label (optional)', placeholder: cust ? cust.name : 'e.g. customer name or token no.', value: cust?.name || '' }, ok: 'Save as hold' });
   if (label === null) return;
 
   const heldPayments = (payMode === 'credit' ? [] : pays).map(p => ({
@@ -1764,10 +1820,11 @@ $('hold').onclick = async () => {
     payments: heldPayments
   });
 
-  if (error) return note(friendly(error), true);
+  if (error) return note(`Could not save the held bill: ${friendly(error)}`, true);
   await reset();
   refreshHeldCount();
-  note('Bill held. Reserved stock was released; batches are re-allocated by FEFO on resume.');
+  note(`Bill held${label.trim() ? ` as “${label.trim()}”` : ''}. Open Hold Bills (top right) to resume it.`);
+  focusEntry();
 };
 
 $('held').onclick = async () => {
@@ -1782,7 +1839,7 @@ $('held').onclick = async () => {
     const { res, del } = e.target.closest('button')?.dataset || {};
 
     if (del) {
-      if (!confirm('Delete this held bill?')) return;
+      if (!(await ask({ title: 'Delete this held bill?', text: 'It cannot be resumed after deleting.', ok: 'Delete', danger: true }))) return;
       await sb.from('held_bills').delete().eq('id', del).eq('branch_id', prof.branch_id);
       refreshHeldCount();
       return $('held').click();
@@ -1791,7 +1848,7 @@ $('held').onclick = async () => {
     if (!res) return;
     const h = data.find(x => x.id === res);
 
-    if (groups.length && !confirm('Replace the current cart?')) return;
+    if (groups.length && !(await ask({ title: 'Replace the current bill?', text: 'The items now in the bill will be removed and the held bill opened.', ok: 'Replace' }))) return;
     await reset();
 
     // Support both the new (medicine_id) and legacy (batch_id only) formats.
@@ -2070,6 +2127,25 @@ mountAssistant({
   onApplied: msg => note(msg)
 });
 
+// ---- in-page question box (v95). Browser prompt()/confirm() can be switched off by the browser
+// ("prevent this page from creating additional dialogs") — then Save as Hold silently did nothing.
+function ask({ title, text = '', input = null, ok = 'OK', cancel = 'Cancel', danger = false }) {
+  return new Promise(resolve => {
+    const d = $('askDlg');
+    d.innerHTML = `<form class="pos-ask"><h3>${esc(title)}</h3>${text ? `<p>${esc(text)}</p>` : ''}
+      ${input ? `<label class="pos-field"><span>${esc(input.label)}</span><input id="askIn" maxlength="${input.max || 120}" placeholder="${esc(input.placeholder || '')}" value="${esc(input.value || '')}" autocomplete="off"></label>` : ''}
+      <div class="pos-dialog-foot"><button type="button" class="pos-btn" id="askNo">${esc(cancel)}</button><button type="submit" class="pos-btn ${danger ? 'pos-btn-red' : 'pos-btn-solid'}" id="askYes">${esc(ok)}</button></div></form>`;
+    let done = false;
+    const fin = v => { if (done) return; done = true; if (d.open) d.close(); resolve(v); };
+    d.querySelector('form').onsubmit = e => { e.preventDefault(); fin(input ? $('askIn').value : true); };
+    $('askNo').onclick = () => fin(input ? null : false);
+    d.oncancel = e => { e.preventDefault(); fin(input ? null : false); };
+    d.addEventListener('close', () => fin(input ? null : false), { once: true });
+    d.showModal();
+    (input ? $('askIn') : $('askYes')).focus();
+  });
+}
+
 // ---- v93: one discount % for every item
 $('allDiscApply').onclick = () => {
   if (!perm.discount) return note('You do not have permission to apply discounts.', true);
@@ -2121,6 +2197,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'F8') return go(() => $('hold').click());
   if (e.key === 'F9' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) return go(() => { if (!$('pay').disabled) $('pay').click(); });
   if (e.key === '?' && !typing) return go(() => $('keysDlg').showModal());
+  if (e.key === 'Escape' && !typing) return go(focusEntry);   // back to the typing row
 });
 
 renderCust();

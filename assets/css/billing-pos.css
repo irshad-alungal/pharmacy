@@ -883,3 +883,78 @@
   .pos-fit .pos-foot .pos-qa > [data-qa="keys"] span, .pos-fit .pos-foot .pos-qa > [data-qa="assistant"] span, .pos-fit .pos-foot .pos-qa > a[href="returns.html"] span { display: none; }
 }
 .pos-foot .pos-qa > * { white-space: nowrap; }
+
+/* ==========================================================================
+   v95 · Type the medicine in the bill itself (row-by-row entry)
+   ========================================================================== */
+/* top row: customer · prescription · notes · scan */
+.pos-top { display: flex !important; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pos-top > .pos-cust { flex: 1 1 300px; max-width: 420px; min-width: 240px; }
+.pos-top > .pos-rx { flex: none; display: flex; align-items: center; gap: 8px; height: 44px; padding: 3px 4px 3px 10px; border-radius: 10px; }
+.pos-top > .pos-rx .pos-box-ic .pp-ic { width: 20px; height: 20px; }
+.pos-top > .pos-rx .pos-rx-toggle { font-size: .9rem !important; flex: none; }
+.pos-top > .pos-rx > label.pos-btn { height: 34px; padding: 0 10px; }
+.pos-top > .pos-notes { flex: none; max-width: none; }
+.pos-top > .pos-notes .pos-notes-btn { height: 44px; padding: 0 12px !important; font-size: .9rem !important; gap: 8px; }
+.pos-top > .pos-notes .pos-notes-btn .pp-ic { width: 19px; height: 19px; }
+.pos-scan-btns { display: flex; gap: 8px; margin-left: auto; }
+.pos-scan-btns #scanMode, .pos-scan-btns #camScan { height: 44px; }
+.pos-flow-hint { font-size: .78rem; color: var(--pp-muted); white-space: nowrap; }
+.pos-flow-hint kbd { margin: 0 1px; }
+
+/* the typing row */
+.pos-table tbody#entryBody td { padding: 6px 6px; border-bottom: 0; background: #f7fbf7; }
+.pos-table tbody#entryBody .c-no { color: #12a01b; font-weight: 800; }
+.pos-entry { height: 40px !important; border: 1.5px dashed #8fd396 !important; background: #fff !important; gap: 10px !important; }
+.pos-entry:focus-within { border-style: solid !important; }
+.pos-entry > .pp-ic { width: 19px !important; height: 19px !important; color: #12a01b !important; }
+.pos-entry > input { font-size: .95rem !important; font-weight: 600; }
+.pos-entry > input::placeholder { font-weight: 400; }
+.pos-table tbody#emptyBody .pos-empty { padding: 26px 10px; }
+.pos-table tbody#emptyBody[hidden] { display: none; }
+
+/* result list floats over the bill (placed by billing.js) */
+.medicine-results.pos-res-float { position: fixed; right: auto; top: auto; z-index: 96; }
+.medicine-results.pos-res-float.open:not(:empty) { display: grid; align-content: start; }
+
+/* question box */
+.pos-ask-dlg { width: min(460px, 94vw); }
+.pos-ask h3 { margin: 0 0 8px; font: 800 1.1rem var(--pp-head); color: var(--pp-ink); }
+.pos-ask p { margin: 0 0 12px; color: #475467; font-size: .9rem; }
+.pos-ask .pos-field { display: grid; gap: 6px; margin-bottom: 4px; }
+.pos-ask .pos-field span { font-size: .82rem; font-weight: 600; color: var(--pp-ink); }
+.pos-ask .pos-field input { height: 42px; }
+
+@media (min-width: 1200px) and (min-height: 600px) {
+  .pos-fit .pos-top { gap: 8px; }
+  .pos-fit .pos-top > .pos-cust { padding: 4px 6px 4px 10px; }
+  .pos-fit .pos-top > .pos-rx, .pos-fit .pos-top > .pos-notes .pos-notes-btn, .pos-fit .pos-scan-btns #scanMode, .pos-fit .pos-scan-btns #camScan { height: 44px; }
+  .pos-fit .pos-table tbody#entryBody td { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -1px 0 var(--pp-line); }
+}
+@media (min-width: 1200px) and (max-width: 1599px) {
+  .pos-fit .pos-top > .pos-rx .pos-rx-toggle span, .pos-fit .pos-top > .pos-notes .pos-notes-btn em { display: none; }
+  .pos-fit .pos-top > .pos-rx > label.pos-btn span { display: none; }
+  .pos-fit .pos-top > .pos-rx > label.pos-btn { width: 34px; padding: 0; }
+}
+@media (min-width: 1200px) and (max-width: 1439px) {
+  .pos-flow-hint { display: none; }
+  .pos-fit .pos-scan-btns #scanMode span { display: none; }
+  .pos-fit .pos-scan-btns #scanMode { width: 46px; padding: 0; }
+}
+@media (max-width: 1199px) {
+  .pos-flow-hint { display: none; }
+}
+@media (max-width: 900px) {
+  .pos-top > .pos-cust { flex: 1 1 100%; max-width: none; }
+  .pos-top > .pos-rx { flex: 1 1 auto; }
+  .pos-top > .pos-notes { flex: 1 1 auto; }
+  .pos-top > .pos-notes .pos-notes-btn { width: 100%; }
+  .pos-scan-btns #scanMode span { display: none; }
+  .pos-scan-btns #scanMode { width: 46px; padding: 0 !important; }
+  .pos-table tbody#entryBody, .pos-table tbody#emptyBody { display: block; }
+  .pos-table tbody#entryBody tr { display: flex; align-items: center; gap: 8px; padding: 10px 0; }
+  .pos-table tbody#entryBody td { display: block; border: 0; background: none; padding: 0; }
+  .pos-table tbody#entryBody .c-no { display: block !important; width: 24px; text-align: center; }
+  .pos-table tbody#entryBody .pos-entry-cell { flex: 1; min-width: 0; }
+  .pos-entry { height: 46px !important; }
+}

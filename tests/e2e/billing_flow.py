@@ -111,7 +111,7 @@ with sync_playwright() as p:
     pg.click('.pos-method[data-method="wallet"]')
     ok('Wallet explains it is recorded as UPI', 'UPI' in pg.inner_text('#payDetail'))
     held0 = len(Q('held_bills', 'id'))
-    pg.click('#hold'); pg.wait_for_timeout(1500)
+    pg.click('#hold'); pg.wait_for_selector('#askDlg[open] #askIn'); pg.click('#askYes'); pg.wait_for_timeout(1500)
     ok('Save as Hold: bill held and badge counts it', len(Q('held_bills', 'id')) == held0 + 1 and pg.inner_text('#heldCount') == str(held0 + 1), pg.inner_text('#msg'))
     pg.click('#held'); pg.wait_for_selector('[data-res]'); pg.click('[data-res] >> nth=0'); pg.wait_for_timeout(2500)
     ok('Hold Bills: resume brings the medicine back', pg.locator('tr.group-row').count() == 1, pg.inner_text('#msg'))

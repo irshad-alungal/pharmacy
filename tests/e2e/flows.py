@@ -49,8 +49,8 @@ with sync_playwright() as p:
         # hold + resume
         pg.fill('#q','Pan'); pg.wait_for_selector('.medicine-result'); pg.click('.medicine-result'); pg.wait_for_selector('tr.group-row'); pg.wait_for_timeout(800)
         pg.fill('#patientName','Hold Patient')
-        pg.click('#hold'); pg.wait_for_timeout(1500)
-        ok('billing: bill held (billing_staff, was blocked live)', 'Bill held' in pg.inner_text('#msg'), pg.inner_text('#msg') + json.dumps(srvlog()))
+        pg.click('#hold'); pg.wait_for_selector('#askDlg[open] #askIn'); pg.click('#askYes'); pg.wait_for_timeout(1500)
+        ok('billing: bill held (billing_staff, was blocked live)', 'held' in pg.inner_text('#msg'), pg.inner_text('#msg') + json.dumps(srvlog()))
         pg.click('#held'); pg.wait_for_selector('[data-res]'); pg.click('[data-res]'); pg.wait_for_timeout(2500)
         ok('billing: held bill resumed with medicine and patient', pg.query_selector('tr.batch-row') is not None and pg.input_value('#patientName')=='Hold Patient', pg.inner_text('#msg'))
         pg.click('#clear'); pg.wait_for_timeout(800)

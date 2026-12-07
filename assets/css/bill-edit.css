@@ -86,3 +86,4 @@
 .be-reasons button { border: 1px solid #d0d5dd; border-radius: 999px; background: #fff; padding: 4px 10px; font: 600 .74rem Inter, system-ui, sans-serif; color: #475467; cursor: pointer; }
 .be-reasons button:hover { border-color: #12a01b; color: #0b7a14; }
 @media (max-width: 520px) { .be-paym { grid-template-columns: repeat(3, minmax(0, 1fr)); } .be-paysplit { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.be-line .be-bad, .be-line input.be-bad { border-color: #d92d20 !important; background: #fff5f4 !important; box-shadow: 0 0 0 3px rgba(217, 45, 32, .12) !important; }
