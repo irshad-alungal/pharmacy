@@ -115,7 +115,7 @@ with sync_playwright() as p:
     pg.click('#custAdd'); pg.fill('#ncName', 'First Customer'); pg.fill('#ncPhone', '9847000111'); pg.click('#ncSave'); pg.wait_for_timeout(1200)
     pg.fill('#q', 'Paracetamol'); pg.wait_for_selector('.medicine-result'); pg.click('.medicine-result'); pg.wait_for_timeout(1300)
     pg.fill('[data-gqty] >> nth=-1', '4'); pg.wait_for_timeout(1300)
-    ok('Medicine discount 10% applied in billing', '10%' in pg.inner_text('.pos-disc-sel option:checked'))
+    ok('Medicine discount 10% applied in billing', pg.input_value('[data-gdisc]') == '10', pg.input_value('[data-gdisc]'))
     pg.click('#pay'); pg.wait_for_selector('dialog[open] #pv'); pg.wait_for_timeout(800)
     inv = SQL("select id, invoice_no, total::float t from sales_invoices")
     ok(f'First bill number is {TODAY}-0001, total 4 × 3 × 90% = ₹10.80', len(inv) == 1 and inv[0]['invoice_no'] == f'{TODAY}-0001' and abs(inv[0]['t'] - 10.8) < 0.01, inv)

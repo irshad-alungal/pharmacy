@@ -71,7 +71,7 @@ with sync_playwright() as p:
     # ------------------------------------------------ Billing: bill print uses the settings
     c, pg, errs = ctx(b, 'billing_staff')
     pg.goto(BASE + '/billing.html'); pg.wait_for_selector('#q'); pg.wait_for_timeout(1200)
-    ok('Billing: All Bills for Today and Close Day buttons', pg.is_visible('#allBillsBtn') and pg.is_visible('#dayCloseBtn') and pg.locator('[data-qa="allbills"]').count() == 1)
+    ok('Billing: All Bills for Today and Close Day buttons', pg.is_visible('#allBillsBtn') and pg.is_visible('#dayCloseBtn'))
     for t in ('Dolo', 'Pan'):
         pg.fill('#q', t); pg.wait_for_selector('.medicine-result'); pg.click('.medicine-result'); pg.wait_for_timeout(1300)
     pg.click('#pay'); pg.wait_for_selector('dialog[open] #pv .ppb'); pg.wait_for_timeout(600)

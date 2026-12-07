@@ -25,6 +25,7 @@ if (!allowedRoles.includes(prof.role)) {
   throw new Error('Not authorised for billing');
 }
 const isAdmin = ['super_admin', 'admin'].includes(prof.role);
+document.body.classList.add('pos-fit-page');   // v93: billing fills the screen without page scrolling (desktop)
 
 // Daily opening cash is collected during the first successful login of the
 // IST day, not whenever the Billing page is opened.
@@ -36,6 +37,8 @@ const $ = id => document.getElementById(id);
 // ---------------------------------------------------------------------------
 const svg = (body, sw = 1.9) => `<svg class="pp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 const I = {
+  kbd: svg('<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'),
+  info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
   cart: svg('<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.7l2.6 12.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.5-1.2L21.5 7H6.1"/>', 2),
   history: svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>'),
   doc: svg('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/>'),
@@ -86,28 +89,27 @@ document.getElementById('ppSearchSlot').innerHTML = searchBox('ppSearch');
 const canSales = can(prof.role, 'sales'), canReturns = can(prof.role, 'returns'), canCustomers = can(prof.role, 'customers');
 
 $('view').innerHTML = `
-<div class="pos">
+<div class="pos pos-fit">
   <section class="pos-head">
     <div class="pos-title">
       <span class="pos-title-ic">${I.cart}</span>
       <div><h1>Billing <span>(Point of Sale)</span></h1><p>Create new bills, add medicines, and complete sales instantly.</p></div>
     </div>
+    <div class="pos-status">
+      <span class="pos-chip pos-chip-date">${I.calendar}<span><span id="billDate"></span><span class="pos-chip-extra"> · Bill no. on save</span></span><b class="pos-clock" id="posClock"></b></span>
+      <span class="pos-chip pos-shop">${I.store}<span>Shop</span><button id="shopStateToggle" class="shop-state-toggle is-closed" type="button" aria-pressed="false">Closed</button></span>
+      <span id="deliveryIndicator" class="pos-chip delivery-indicator delivery-state-offline" aria-live="polite">
+        <span class="delivery-dot"></span><span><strong>Delivery: <span id="deliveryPresenceLabel">Offline</span></strong> <small id="deliveryPresenceDetail">Checking delivery-person availability…</small></span>
+      </span>
+    </div>
     <div class="pos-head-actions">
-      <button type="button" class="pos-btn" id="held">${I.history}<span>Hold Bills</span><b class="pos-count" id="heldCount" hidden>0</b></button>
+      <button type="button" class="pos-btn" id="held" title="Held bills (F7)">${I.history}<span>Hold Bills</span><b class="pos-count" id="heldCount" hidden>0</b></button>
       <button type="button" class="pos-btn" id="allBillsBtn" title="Print every bill of today on one 80 mm roll">${I.printer}<span>All Bills for Today</span></button>
       <button type="button" class="pos-btn" id="dayCloseBtn" title="Enter today's closing cash balance">${I.doc}<span>Close Day</span></button>
-      ${canSales ? `<a class="pos-btn" href="sales.html">${I.doc}<span>Bill History</span></a>` : ''}
-      <button type="button" class="pos-btn" id="settingsBtn">${I.gear}<span>Billing Settings</span></button>
+      ${canSales ? `<a class="pos-btn" href="sales.html" title="Bill History">${I.doc}<span>Bill History</span></a>` : ''}
+      <button type="button" class="pos-btn" id="settingsBtn" title="Billing Settings">${I.gear}<span>Billing Settings</span></button>
     </div>
   </section>
-
-  <div class="pos-status">
-    <span class="pos-chip">${I.calendar}<span><span id="billDate"></span> · Bill no. generated on save</span></span>
-    <span class="pos-chip pos-shop">${I.store}<span>Shop</span><button id="shopStateToggle" class="shop-state-toggle is-closed" type="button" aria-pressed="false">Closed</button></span>
-    <span id="deliveryIndicator" class="pos-chip delivery-indicator delivery-state-offline" aria-live="polite">
-      <span class="delivery-dot"></span><span><strong>Delivery: <span id="deliveryPresenceLabel">Offline</span></strong> <small id="deliveryPresenceDetail">Checking delivery-person availability…</small></span>
-    </span>
-  </div>
 
   <div class="pos-grid">
     <div class="pos-left">
@@ -116,20 +118,49 @@ $('view').innerHTML = `
           <div class="pos-box pos-cust">
             <span class="pos-box-ic">${I.user}</span>
             <div class="pos-cust-body">
-              <label for="custInput">Customer</label>
+              <label for="custInput">Customer <kbd>F4</kbd></label>
               <div class="pos-combo" id="cust">
                 <input id="custInput" autocomplete="off" placeholder="Walk-in Customer" aria-label="Customer — type a name or phone number">
                 <button type="button" class="pos-combo-btn" id="custToggle" aria-label="Show customers">${I.chevron}</button>
                 <div class="pos-combo-list" id="custList" hidden></div>
               </div>
-              <small class="pos-cust-info" id="custInfo"></small>
             </div>
-            <button type="button" class="pos-btn pos-btn-sm" id="custAdd">${I.userPlus}<span>Add</span></button>
+            <button type="button" class="pos-btn pos-btn-sm" id="custAdd" title="Add a new customer">${I.userPlus}<span>Add</span></button>
           </div>
-          <div class="pos-box pos-rx">
-            <span class="pos-box-ic">${I.clip}</span>
-            <button type="button" class="pos-rx-toggle" id="rxToggle" aria-expanded="false" aria-controls="rxPanel"><b>Prescription</b> <span>(Optional)</span>${I.chevron}</button>
-            <label class="pos-btn pos-btn-green pos-btn-sm" id="rxUploadBtn">${I.upload}<span>Upload</span><input type="file" id="rxFile" accept="application/pdf,image/jpeg,image/png,image/webp" hidden></label>
+          <div class="pos-search-row">
+            <div class="pos-search" id="searchWrap">
+              ${I.search}
+              <input id="q" placeholder="Search medicine by name, brand, or barcode..." autocomplete="off" aria-label="Search medicine by name, brand, or barcode" autofocus>
+              <kbd class="pos-search-kbd">F2</kbd>
+              <div id="res" class="medicine-results" role="listbox"></div>
+            </div>
+            <button type="button" class="pos-icon-btn" id="camScan" title="Scan with camera" aria-label="Scan barcode with camera">${I.scan}</button>
+            <button type="button" class="pos-btn pos-btn-green" id="scanMode" title="Scan Barcode">${I.barcode}<span>Scan Barcode</span></button>
+          </div>
+        </div>
+        <small class="pos-cust-info" id="custInfo"></small>
+
+        <div class="pos-items-head">
+          <h2>Items <span id="itemCount">(0)</span></h2>
+          <div class="pos-tools">
+            <div class="pos-box pos-rx">
+              <span class="pos-box-ic">${I.clip}</span>
+              <button type="button" class="pos-rx-toggle" id="rxToggle" aria-expanded="false" aria-controls="rxPanel"><b>Prescription</b> <span>(Optional)</span>${I.chevron}</button>
+              <label class="pos-btn pos-btn-green pos-btn-sm" id="rxUploadBtn" title="Upload prescription">${I.upload}<span>Upload</span><input type="file" id="rxFile" accept="application/pdf,image/jpeg,image/png,image/webp" hidden></label>
+            </div>
+            <div class="pos-notes" id="notesBox">
+              <button type="button" class="pos-notes-btn" id="notesToggle" aria-expanded="false">${I.note}<span>Add Notes <em>(Optional)</em></span></button>
+            </div>
+            <div class="pos-all-disc" title="Set the same discount % on every item in the bill">
+              <label for="allDisc">All items</label>
+              <span class="pos-in-unit"><input id="allDisc" type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="0"><i>%</i></span>
+              <button type="button" class="pos-btn pos-btn-sm" id="allDiscApply">Apply</button>
+            </div>
+          </div>
+          <div class="pos-tools-end">
+            <button type="button" class="pos-btn pos-btn-green pos-btn-sm" id="addMed" title="Add medicine (F2)">${I.plus}<span>Add Medicine</span></button>
+            <button type="button" class="pos-btn pos-btn-red pos-btn-sm" id="clear" title="Clear cart">${I.trash}<span>Clear Cart</span></button>
+            <button type="button" class="pos-btn pos-btn-sm" id="hold" title="Save as hold (F8)">${I.bookmark}<span>Save as Hold</span></button>
           </div>
         </div>
         <div class="pos-rx-panel" id="rxPanel" hidden>
@@ -139,71 +170,53 @@ $('view').innerHTML = `
           <div class="pos-field"><label for="patientAddress">Patient address</label><input id="patientAddress" placeholder="Address"></div>
           <div class="pos-rx-file" id="rxFileInfo"></div>
         </div>
+        <textarea id="diagnosis" class="pos-notes-text" rows="2" maxlength="500" placeholder="Diagnosis or notes printed on the bill" hidden></textarea>
 
-        <div class="pos-search-row">
-          <div class="pos-search" id="searchWrap">
-            ${I.search}
-            <input id="q" placeholder="Search medicine by name, brand, or barcode..." autocomplete="off" aria-label="Search medicine by name, brand, or barcode" autofocus>
-            <div id="res" class="medicine-results" role="listbox"></div>
-          </div>
-          <button type="button" class="pos-icon-btn" id="camScan" title="Scan with camera" aria-label="Scan barcode with camera">${I.scan}</button>
-          <button type="button" class="pos-btn pos-btn-green" id="scanMode">${I.barcode}<span>Scan Barcode</span></button>
-        </div>
-
-        <div class="pos-items-head"><h2>Items <span id="itemCount">(0)</span></h2>
-          <button type="button" class="pos-btn pos-btn-green pos-btn-sm" id="addMed">${I.plus}<span>Add Medicine</span></button></div>
-        <div class="pos-table-wrap"><table class="pos-table bill-table fefo-table"><thead><tr>
-          <th class="c-no">#</th><th>Medicine</th><th class="c-shelf">Shelf</th><th>Batch</th><th>Expiry</th><th class="c-r">MRP (₹)</th><th class="c-c">Qty</th><th class="c-c c-gst">GST</th><th class="c-c">Disc.</th><th class="c-r">Amount (₹)</th><th class="c-x"></th>
+        <div class="pos-table-wrap"><table class="pos-table bill-table fefo-table">
+          <colgroup><col class="w-no"><col class="w-med"><col class="w-batch"><col class="w-exp"><col class="w-mrp"><col class="w-qty"><col class="w-gst"><col class="w-disc"><col class="w-amt"><col class="w-x"></colgroup>
+          <thead><tr>
+          <th class="c-no">#</th><th>Medicine</th><th>Batch</th><th>Expiry</th><th class="c-r">MRP (₹)</th><th class="c-c">Qty</th><th class="c-c c-gst">GST</th><th class="c-c">Disc. %</th><th class="c-r">Amount (₹)</th><th class="c-x"></th>
         </tr></thead><tbody id="cart"></tbody></table></div>
 
-        <div class="pos-under">
-          <div class="pos-notes" id="notesBox">
-            <button type="button" class="pos-notes-btn" id="notesToggle" aria-expanded="false">${I.note}<span>Add Notes <em>(Optional)</em></span></button>
-            <textarea id="diagnosis" rows="2" maxlength="500" placeholder="Diagnosis or notes printed on the bill" hidden></textarea>
+        <div class="pos-foot">
+          <div class="pos-qa">
+            <button type="button" data-qa="browse" title="Browse all medicines">${I.box}<span>Browse Medicines</span></button>
+            <button type="button" data-qa="last" title="Print the last bill again">${I.printer}<span>Print Last Bill</span></button>
+            <button type="button" data-qa="request" title="Medicine the customer wants but is not in stock">${I.doc}<span>Medicine Request</span></button>
+            ${canReturns ? `<a href="returns.html" title="Sales returns">${I.undo}<span>Returns</span></a>` : ''}
+            <button type="button" data-qa="assistant" title="Billing assistant: check the bill">${I.spark}<span>Assistant</span></button>
+            <button type="button" data-qa="keys" title="Keyboard shortcuts">${I.kbd}<span>Shortcuts</span></button>
           </div>
-          <button type="button" class="pos-btn pos-btn-red" id="clear">${I.trash}<span>Clear Cart</span></button>
-          <button type="button" class="pos-btn" id="hold">${I.bookmark}<span>Save as Hold</span></button>
-        </div>
-        <p class="pos-perm table-footnote" id="permNote">Batches are allocated First-Expiry-First-Out and reserved for this bill. Expired, quarantined, recalled, blocked and zero-stock batches are never allocated. Stock is revalidated and deducted only when the bill is finalized.</p>
-      </section>
-
-      <section class="pos-card pos-quick">
-        <h2>${I.bolt}Quick Actions</h2>
-        <div class="pos-qa">
-          <button type="button" data-qa="browse">${I.box}<span>Browse Medicines</span></button>
-          ${canSales ? `<a href="sales.html">${I.doc}<span>Bill History</span></a>` : ''}
-          ${canReturns ? `<a href="returns.html">${I.undo}<span>Returns</span></a>` : ''}
-          <button type="button" data-qa="offer">${I.tag}<span>Apply Offer</span></button>
-          <button type="button" data-qa="last">${I.printer}<span>Print Last Bill</span></button>
-          <button type="button" data-qa="allbills">${I.printer}<span>All Bills for Today</span></button>
-          <button type="button" data-qa="dayclose">${I.doc}<span>Close Day</span></button>
-          <button type="button" data-qa="request">${I.doc}<span>Medicine Request</span></button>
-          <button type="button" data-qa="clear" class="danger">${I.trash}<span>Clear Cart</span></button>
+          <button type="button" class="pos-info-btn" id="permBtn" aria-expanded="false" title="How batches are chosen and what you may edit">${I.info}</button>
+          <p class="pos-perm table-footnote" id="permNote" hidden>Batches are allocated First-Expiry-First-Out and reserved for this bill. Expired, quarantined, recalled, blocked and zero-stock batches are never allocated. Stock is revalidated and deducted only when the bill is finalized.</p>
         </div>
       </section>
-
-      <section class="pos-card pos-assistant assistant-card" id="assistant"></section>
     </div>
 
     <aside class="pos-right">
       <section class="pos-card pos-summary">
         <h2>${I.summary}Invoice Summary</h2>
         <div class="pos-sum">
-          <div><span>Items</span><b id="totalItems">0</b></div>
-          <div><span>Total Quantity</span><b id="totalQty">0</b></div>
+          <div class="pos-sum-pair"><span>Items <b id="totalItems">0</b></span><span>Total Quantity <b id="totalQty">0</b></span></div>
           <div><span>Subtotal <small>(MRP value)</small></span><b id="sumBase">₹0.00</b></div>
-          <div class="pos-disc-line"><span>Discount <button type="button" class="pos-pencil" id="discEdit" aria-label="Edit bill discount" aria-expanded="false">${I.pencil}</button></span><b class="green" id="sumDisc">- ₹0.00</b></div>
-          <div class="pos-disc-edit" id="discBox" hidden>
-            <label for="disc">Extra bill discount (₹)</label>
-            <div class="pos-disc-row"><input id="disc" type="number" min="0" step="0.01" value="0" inputmode="decimal">
-              <span class="pos-disc-quick">${[2, 5, 10].map(p => `<button type="button" data-pct="${p}">${p}%</button>`).join('')}<button type="button" data-pct="0">Clear</button></span></div>
+          <div class="pos-sub"><span>Item discounts</span><b class="green" id="sumLineDisc">- ₹0.00</b></div>
+          <div class="pos-billdisc" id="discBox">
+            <div class="pos-billdisc-head"><label for="discPct" title="Discount on the total bill — for preferred customers">Bill discount</label>
+              <span class="pos-disc-quick">${[5, 10].map(p => `<button type="button" data-pct="${p}">${p}%</button>`).join('')}<button type="button" data-round="1" title="Round the total down to the rupee">Round</button></span>
+              <button type="button" class="pos-pencil" id="discEdit" aria-label="Edit bill discount" title="Bill discount (F7)" hidden>${I.pencil}</button></div>
+            <div class="pos-disc-row">
+              <span class="pos-in-unit"><input id="discPct" type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="0" aria-label="Bill discount percent"><i>%</i></span>
+              <span class="pos-disc-or">or</span>
+              <span class="pos-in-unit pos-in-rs"><i>₹</i><input id="disc" type="number" min="0" step="0.01" value="0" inputmode="decimal" aria-label="Bill discount in rupees"></span>
+              <button type="button" class="pos-disc-clear" data-pct="0" title="Remove bill discount" aria-label="Remove bill discount">${I.close}</button>
+            </div>
             <small id="discHint"></small>
           </div>
-          <div class="pos-sub"><span>Taxable value</span><b id="sumTaxable">₹0.00</b></div>
-          <div><span id="gstLabel">GST</span><b id="sumGst">₹0.00</b></div>
+          <div class="pos-sub" hidden><span>Total discount</span><b class="green" id="sumDisc">- ₹0.00</b></div>
+          <div class="pos-sum-pair pos-sub"><span>Taxable <b id="sumTaxable">₹0.00</b></span><span><span id="gstLabel">GST</span> <b id="sumGst">₹0.00</b></span></div>
           <div class="pos-sub" hidden><span>Bill amount</span><b id="sumSub">₹0.00</b></div>
         </div>
-        <div class="pos-grand"><span>Grand Total</span><strong id="tot">₹0.00</strong></div>
+        <div class="pos-grand"><span>Grand Total<small id="sumSave"></small></span><strong id="tot">₹0.00</strong></div>
       </section>
 
       <section class="pos-card pos-pay">
@@ -212,16 +225,43 @@ $('view').innerHTML = `
           ${[['cash', I.cash, 'Cash'], ['card', I.card, 'Card'], ['upi', I.upi, 'UPI'], ['wallet', I.wallet, 'Wallet'], ['credit', I.credit, 'Credit'], ['split', I.dots, 'Split']]
             .map(([m, ic, l]) => `<button type="button" role="radio" class="pos-method" data-method="${m}" aria-checked="false">${ic}<span>${l}</span><i class="pos-tick">${I.check}</i></button>`).join('')}
         </div>
-        <div id="pays" class="payment-rows"></div>
-        <div class="pos-pay-detail" id="payDetail"></div>
+        <div class="pos-pay-inputs">
+          <div id="pays" class="payment-rows"></div>
+          <div class="pos-pay-detail" id="payDetail"></div>
+        </div>
         <button class="pos-link-btn" id="addp" type="button" hidden>${I.plus}Add another payment method</button>
         <p id="rem" class="remaining-note"></p>
-        <button id="pay" class="pos-generate" type="button">${I.printer}<span id="payLabel">Generate Bill (₹0.00)</span></button>
-        <div id="msg" class="pos-msg billing-message" aria-live="polite"></div>
+        ${isAdmin ? `<div class="pos-prev" id="prevBox">
+          <label class="pos-prev-toggle"><input type="checkbox" id="prevOn"><span>Previous-day bill <small>(printer / system was down)</small></span></label>
+          <div class="pos-prev-fields" id="prevFields" hidden>
+            <div class="pos-prev-row">
+              <div class="pos-field"><label for="prevDate">Bill date</label><input type="date" id="prevDate"></div>
+              <div class="pos-field"><label for="prevTime">Time</label><input type="time" id="prevTime" value="20:00"></div>
+            </div>
+            <div class="pos-field"><label for="prevReason">Reason</label><input id="prevReason" maxlength="200" placeholder="e.g. Printer not working — paper bill entered later"></div>
+            <small class="pos-muted">Bill gets that day's bill number and is counted in that day's sales. Up to 30 days back; not for a closed day.</small>
+          </div>
+        </div>` : ''}
+        <button id="pay" class="pos-generate" type="button" title="Generate bill (F9 or Ctrl + Enter)">${I.printer}<span id="payLabel">Generate Bill (₹0.00)</span><kbd>F9</kbd></button>
       </section>
     </aside>
   </div>
+  <div id="msg" class="pos-msg billing-message" aria-live="polite" role="status"></div>
 </div>
+<dialog id="aiDlg" class="pos-dialog pos-ai-dlg"><section class="pos-assistant assistant-card" id="assistant"></section><div class="pos-dialog-foot"><button class="pos-btn" type="button" onclick="this.closest('dialog').close()">Close</button></div></dialog>
+<dialog id="keysDlg" class="pos-dialog pos-keys-dlg"><h3>Keyboard shortcuts</h3>
+  <table class="pos-keys">
+    <tr><td><kbd>F2</kbd></td><td>Search medicine (type, then <kbd>Enter</kbd> to add; <kbd>↑</kbd> <kbd>↓</kbd> to choose)</td></tr>
+    <tr><td><kbd>F4</kbd></td><td>Select customer</td></tr>
+    <tr><td><kbd>F7</kbd></td><td>Bill discount (% on the total)</td></tr>
+    <tr><td><kbd>F8</kbd></td><td>Save as hold</td></tr>
+    <tr><td><kbd>F9</kbd> / <kbd>Ctrl</kbd> + <kbd>Enter</kbd></td><td>Generate bill</td></tr>
+    <tr><td><kbd>Enter</kbd> in Qty</td><td>Apply the quantity now</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Close lists and dialogs</td></tr>
+    <tr><td><kbd>?</kbd></td><td>Show this list</td></tr>
+  </table>
+  <p class="pos-muted">In each row: type a <b>Disc. %</b>, or type the final <b>Amount</b> and the discount % is worked out for you.</p>
+  <div class="pos-dialog-foot"><button class="pos-btn" type="button" onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <dialog id="hd" class="pos-dialog billing-dialog"><div id="hl"></div><div class="pos-dialog-foot"><button class="pos-btn" type="button" onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <dialog id="bd" class="pos-dialog billing-dialog"><div id="bl"></div><div class="pos-dialog-foot"><button class="pos-btn" id="bc" type="button">Close</button></div></dialog>
 <dialog id="custDlg" class="pos-dialog"><form id="custForm" method="dialog">
@@ -315,6 +355,33 @@ setInterval(refreshDeliveryPresence, 15000);
 
 $('billDate').textContent = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date());
 
+// ---- previous-day bill (Admin, v92): bill dated to an earlier day when the printer / system was down
+const istDay = (off = 0) => new Date(Date.now() + 5.5 * 3600e3 - off * 86400e3).toISOString().slice(0, 10);
+const fmtDay = d => d ? d.split('-').reverse().join('-') : '';
+function prevMode() {
+  if (!isAdmin || !$('prevOn')?.checked) return null;
+  return { date: $('prevDate').value, time: $('prevTime').value || '12:00', reason: $('prevReason').value.trim() };
+}
+function syncPrev() {
+  if (!isAdmin) return;
+  const on = $('prevOn').checked;
+  $('prevFields').hidden = !on;
+  $('prevBox').classList.toggle('is-on', on);
+  const p = prevMode();
+  $('billDate').textContent = p?.date
+    ? `Previous-day bill: ${fmtDay(p.date)}`
+    : new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date());
+  $('billDate').closest('.pos-chip').classList.toggle('pos-chip-warn', !!p);
+  if (typeof renderCart === 'function') try { renderCart(); } catch { /* not ready yet */ }
+}
+if (isAdmin) {
+  $('prevDate').max = istDay(0);
+  $('prevDate').min = istDay(30);
+  $('prevDate').value = istDay(1);
+  $('prevOn').onchange = syncPrev;
+  $('prevDate').onchange = syncPrev;
+}
+
 // ============================================================================
 // Billing configuration & permissions (server-side rules are authoritative)
 // ============================================================================
@@ -339,6 +406,8 @@ document.querySelectorAll('.pos-method').forEach(b => { b.hidden = !PAY_ON.has(b
 const SPLIT_MS = ['cash', 'upi', 'card'].filter(m => PAY_ON.has(m)).length ? ['cash', 'upi', 'card'].filter(m => PAY_ON.has(m)) : ['cash', 'upi', 'card'];
 const perm = cfg.permissions;
 $('disc').disabled = !perm.discount;
+$('discPct').disabled = !perm.discount;
+$('allDisc').disabled = $('allDiscApply').disabled = !perm.discount;
 if (!perm.discount) {
   $('disc').title = 'You do not have permission to apply discounts';
   $('discEdit').title = 'You do not have permission to apply discounts';
@@ -608,6 +677,11 @@ function computeBill() {
   const s = summarize(lines, +$('disc').value || 0);
   return { ...s, qty, batchLines, invalid };
 }
+function computeBillRaw(disc) {
+  const lines = [];
+  for (const g of groups) for (const r of g.alloc?.rows || []) { const v = rowValues(g, r); if (v.calc) lines.push(v.calc); }
+  return summarize(lines, disc);
+}
 
 const total = () => computeBill().grandTotal;
 
@@ -640,6 +714,7 @@ function renderCart() {
   const sel = a && $('cart').contains(a)
     ? (a.dataset.gqty ? `[data-gqty="${CSS.escape(a.dataset.gqty)}"]`
       : a.dataset.gdisc ? `[data-gdisc="${CSS.escape(a.dataset.gdisc)}"]`
+      : a.dataset.gamt ? `[data-gamt="${CSS.escape(a.dataset.gamt)}"]`
       : a.dataset.row ? `[data-row="${CSS.escape(a.dataset.row)}"][data-field="${a.dataset.field}"]` : null)
     : null;
   const caret = sel && a.type !== 'number' && 'selectionStart' in a ? a.selectionStart : null;
@@ -681,11 +756,10 @@ function renderCartRows() {
     const groupDisc = g.discountPct == null ? defaultPct : g.discountPct;
     const first = rows[0];
     const fv = first ? rowValues(g, first) : null;
-    const amt = rows.length ? Number(rows[0].discount_amount || 0) : 0;
-    const dLabel = v => (v === defaultPct && amt > 0) ? `₹${+amt.toFixed(2)}` : `${+Number(v).toFixed(2)}%`;
-    const discSel = `<select class="pos-disc-sel" aria-label="Discount for ${esc(g.name)}" data-gdisc="${esc(g.key)}" ${perm.discount ? '' : 'disabled title="Discount set on the medicine"'}>
-        ${discOptions(Number.isFinite(groupDisc) ? groupDisc : NaN, defaultPct).map(v => `<option value="${v}" ${v === groupDisc ? 'selected' : ''}>${dLabel(v)}</option>`).join('')}
-        ${perm.discount ? '<option value="custom">Custom…</option>' : ''}</select>`;
+    const maxPct = Math.max(Number(cfg.max_discount_pct) || 0, defaultPct || 0);
+    const gDisc = t.vals.reduce((a, v) => a + (v.calc ? v.calc.discount : 0), 0);
+    const discSel = `<div class="pos-disc-cell"><span class="pos-in-unit pos-in-sm"><input type="number" min="0" max="${maxPct}" step="0.01" inputmode="decimal" class="pos-disc-in" aria-label="Discount % for ${esc(g.name)}" data-gdisc="${esc(g.key)}" value="${Number.isFinite(groupDisc) ? +Number(groupDisc).toFixed(2) : ''}" ${perm.discount ? `title="Discount % (max ${maxPct}%)"` : 'disabled title="Discount set on the medicine"'}><i>%</i></span>
+        <small class="pos-disc-rs" data-gdiscamt="${esc(g.key)}">${gDisc > 0 ? `−₹${money(gDisc)}` : ''}</small></div>`;
     const sub = [g.manufacturer, g.form].filter(Boolean).map(esc).join(' • ');
     const batchCell = !rows.length ? '<span class="pos-muted">—</span>'
       : multi ? `<button type="button" class="pos-batches" data-toggle="${esc(g.key)}" aria-expanded="true">${rows.length} batches</button>`
@@ -694,19 +768,20 @@ function renderCartRows() {
       <td class="c-no">${++sl}</td>
       <td class="c-med"><div class="pos-med">${g.photo ? `<img class="pos-thumb" src="${esc(g.photo)}" alt="" loading="lazy">` : pillThumb(g.name)}
         <div class="pos-med-text"><strong>${esc(g.name)}${g.strength ? ` ${esc(g.strength)}` : ''}</strong>
-          <small>${sub || (g.shelf_location ? `Shelf ${esc(g.shelf_location)}` : '&nbsp;')}${g.need_doctor_sheet ? ' <b class="rx-tag">Rx</b>' : ''}</small>
+          <small>${(first?.shelf || g.shelf_location) ? `<b class="pos-shelf">Shelf ${esc(first?.shelf || g.shelf_location)}</b> ` : ''}${sub}${g.need_doctor_sheet ? ' <b class="rx-tag">Rx</b>' : ''}</small>
           <span class="pos-mobile-meta">${first ? `${esc(first.batch_no)}${multi ? ` +${rows.length - 1}` : ''} • ${dateShort(first.expiry)}${(first.shelf || g.shelf_location) ? ` • Shelf ${esc(first.shelf || g.shelf_location)}` : ''} • GST ${+fv.gstPct}%` : ''}</span>
           <div class="fefo-status-line">${statusText(g)}</div>
           <span class="pos-row-links">${canOverride ? `<button type="button" class="link-btn" data-override="${esc(g.key)}" title="Manually choose batches">Choose batches</button>` : ''}<button type="button" class="link-btn" data-explain="${esc(g.key)}" title="Explain allocation">Why?</button></span>
         </div></div></td>
-      <td class="c-shelf">${esc((first && first.shelf) || g.shelf_location || '—')}</td>
       <td class="c-batch">${batchCell}</td>
-      <td class="c-exp">${first ? dateShort(first.expiry) : '—'}${first?.near_expiry && !multi ? ' <span class="badge warn" title="Near expiry">!</span>' : ''}</td>
+      <td class="c-exp${first?.near_expiry && !multi ? ' near' : ''}"${first?.near_expiry && !multi ? ` title="Near expiry: ${first.days_to_expiry ?? ''} day(s) left"` : ''}>${first ? dateShort(first.expiry) : '—'}</td>
       <td class="c-r c-mrp">${fv ? (multi && rows.some(r => rowValues(g, r).mrp !== fv.mrp) ? '<span class="pos-muted">varies</span>' : money(fv.mrp)) : '—'}</td>
       <td class="c-c c-qty"><div class="pos-stepper"><button type="button" data-qminus="${esc(g.key)}" aria-label="Decrease quantity of ${esc(g.name)}">${I.minus}</button><input aria-label="Requested quantity for ${esc(g.name)}" type="number" min="1" step="1" inputmode="numeric" value="${g.requestedQty}" data-gqty="${esc(g.key)}" class="qty-input"><button type="button" data-qplus="${esc(g.key)}" aria-label="Increase quantity of ${esc(g.name)}">${I.plus}</button></div></td>
       <td class="c-c c-gst">${fv ? (multi && rows.some(r => rowValues(g, r).gstPct !== fv.gstPct) ? '<span class="pos-muted">varies</span>' : `${+fv.gstPct}%`) : '—'}</td>
       <td class="c-c c-disc">${discSel}</td>
-      <td class="c-r c-amt"><strong class="g-total" data-gtotal="${esc(g.key)}">${t.errors ? '—' : money(t.total)}</strong></td>
+      <td class="c-r c-amt">${perm.discount && rows.length
+        ? `<input type="number" min="0" step="0.01" inputmode="decimal" class="pos-amt-in g-total" data-gamt="${esc(g.key)}" data-gtotal="${esc(g.key)}" value="${t.errors ? '' : t.total.toFixed(2)}" aria-label="Amount for ${esc(g.name)} — type the final amount to set the discount" title="Type the final amount; the discount % is worked out">`
+        : `<strong class="g-total" data-gtotal="${esc(g.key)}">${t.errors ? '—' : money(t.total)}</strong>`}</td>
       <td class="c-x"><button class="remove-item pos-del" aria-label="Remove ${esc(g.name)}" title="Remove" data-gremove="${esc(g.key)}">${I.trash}</button></td>
     </tr>`;
     const body = rows.map(r => {
@@ -725,7 +800,7 @@ function renderCartRows() {
       const gstCell = `${v.gstPct}%`;
       return `<tr class="batch-row${open ? '' : ' collapsed'}${v.errors.length ? ' has-error' : ''}" data-rowid="${esc(id)}" data-parent="${esc(g.key)}">
         <td></td>
-        <td class="batch-cell" colspan="3">↳ ${esc(r.batch_no)} ${man}${near}<small class="table-subtext">GST ${gstCell} ${v.includes ? 'incl.' : 'extra'} · Disc ₹<span data-c="disc">${v.calc ? money(v.calc.discount) : '—'}</span> · GST ₹<span data-c="gst">${v.calc ? money(v.calc.gst) : '—'}</span> · Taxable ₹<span data-c="net">${v.calc ? money(v.calc.net) : '—'}</span> · Stock ${fmtQty(r.available)}</small><div class="row-error" data-err="${esc(id)}">${esc(v.errors.join(' '))}</div></td>
+        <td class="batch-cell" colspan="2">↳ ${esc(r.batch_no)} ${man}${near}<small class="table-subtext">GST ${gstCell} ${v.includes ? 'incl.' : 'extra'} · Disc ₹<span data-c="disc">${v.calc ? money(v.calc.discount) : '—'}</span> · GST ₹<span data-c="gst">${v.calc ? money(v.calc.gst) : '—'}</span> · Taxable ₹<span data-c="net">${v.calc ? money(v.calc.net) : '—'}</span> · Stock ${fmtQty(r.available)}</small><div class="row-error" data-err="${esc(id)}">${esc(v.errors.join(' '))}</div></td>
         <td class="c-exp">${dateShort(r.expiry)}</td>
         <td class="c-r">${mrpCell}</td>
         <td class="c-c"><b>${fmtQty(v.qty)}</b></td>
@@ -737,7 +812,7 @@ function renderCartRows() {
     }).join('');
     return head + body;
   }).join('');
-  $('cart').innerHTML = html || `<tr class="pos-empty-row"><td colspan="11"><div class="pos-empty">${I.cart}<b>Your bill is empty</b><span>Search above or scan a barcode to add medicines.</span></div></td></tr>`;
+  $('cart').innerHTML = html || `<tr class="pos-empty-row"><td colspan="10"><div class="pos-empty">${I.cart}<b>Your bill is empty</b><span>Search above or scan a barcode to add medicines. Press <kbd>F2</kbd> to search, <kbd>?</kbd> for shortcuts.</span></div></td></tr>`;
   $('itemCount').textContent = `(${groups.length})`;
   updateTot();
 }
@@ -761,8 +836,12 @@ function paintNumbers() {
     const gt = $('cart').querySelector(`[data-gtotal="${CSS.escape(g.key)}"]`);
     if (gt) {
       const t = groupTotals(g);
-      gt.textContent = t.errors ? '—' : money(t.total);
+      if (gt.tagName === 'INPUT') { if (document.activeElement !== gt) gt.value = t.errors ? '' : t.total.toFixed(2); }
+      else gt.textContent = t.errors ? '—' : money(t.total);
       gt.closest('tr').classList.toggle('has-error', t.errors);
+      const dr = $('cart').querySelector(`[data-gdiscamt="${CSS.escape(g.key)}"]`);
+      const gd = t.vals.reduce((a, v) => a + (v.calc ? v.calc.discount : 0), 0);
+      if (dr) dr.textContent = gd > 0 ? `−₹${money(gd)}` : '';
     }
   }
   updateTot();
@@ -925,22 +1004,16 @@ $('cart').addEventListener('input', e => {
   if (t.dataset.gdisc) {
     const g = findGroup(t.dataset.gdisc);
     if (!g) return;
-    let raw = t.value;
-    if (raw === 'custom') {
-      const before = t.dataset.before ?? String(g.discountPct ?? '');
-      const ans = prompt(`Discount % for ${g.name} (0 – ${cfg.max_discount_pct})`, before === 'custom' ? '' : before);
-      if (ans == null || ans.trim() === '' || !Number.isFinite(Number(ans))) { renderCart(); return; }
-      raw = String(Number(ans));
-    }
-    const v = num(raw);
-    g.discountPct = Number.isFinite(v) ? v : NaN;
-    // Medicine-level discount overrides per-batch discount edits.
-    for (const [, e2] of g.edits) delete e2.discountPct;
-    $('cart').querySelectorAll(`[data-row^="${CSS.escape(g.key)}|"][data-field="discountPct"]`).forEach(inp => { inp.value = raw; });
-    if (t.value === 'custom') { auditEdit('discountPct', g, '(all batches)', t.dataset.before, raw); renderCart(); }
-    else paintNumbers();
+    const raw = t.value.trim();
+    // empty = the medicine's own discount (from Medicines)
+    g.discountPct = raw === '' ? null : (Number.isFinite(num(raw)) ? num(raw) : NaN);
+    for (const [, e2] of g.edits) delete e2.discountPct;   // medicine-level discount overrides per-batch edits
+    $('cart').querySelectorAll(`[data-row^="${CSS.escape(g.key)}|"][data-field="discountPct"]`).forEach(inp => { inp.value = raw === '' ? '' : raw; });
+    t.classList.toggle('invalid', raw !== '' && !(num(raw) >= 0 && num(raw) <= 100));
+    paintNumbers();
     return;
   }
+  if (t.dataset.gamt) return;   // applied on change / Enter (see below)
   if (t.dataset.row && t.dataset.field) {
     const [key, batchId] = t.dataset.row.split('|');
     const g = findGroup(key);
@@ -954,6 +1027,7 @@ $('cart').addEventListener('input', e => {
 });
 
 $('cart').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.target.dataset.gamt || e.target.dataset.gdisc)) { e.preventDefault(); e.target.blur(); return; }
   if (e.key === 'Enter' && e.target.dataset.gqty) {
     const g = findGroup(e.target.dataset.gqty);
     if (g) { clearTimeout(qtyTimers.get(g.key)); allocate(g); }
@@ -961,15 +1035,19 @@ $('cart').addEventListener('keydown', e => {
 });
 
 // Remember values at focus so 'change' can audit before → after.
-$('cart').addEventListener('focusin', e => { if (e.target.dataset.field || e.target.dataset.gdisc) e.target.dataset.before = e.target.value; });
+$('cart').addEventListener('focusin', e => {
+  if (e.target.dataset.field || e.target.dataset.gdisc || e.target.dataset.gamt) e.target.dataset.before = e.target.value;
+  if (e.target.dataset.gdisc || e.target.dataset.gamt || e.target.dataset.gqty) setTimeout(() => { try { e.target.select(); } catch { /* */ } }, 0);
+});
 $('cart').addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.gdisc) {
     const g = findGroup(t.dataset.gdisc);
-    if (g && t.value !== 'custom' && t.dataset.before !== t.value) auditEdit('discountPct', g, '(all batches)', t.dataset.before, t.value);
+    if (g && t.dataset.before !== t.value) auditEdit('discountPct', g, '(all batches)', t.dataset.before, t.value);
     t.dataset.before = t.value;
     return;
   }
+  if (t.dataset.gamt) { applyAmount(findGroup(t.dataset.gamt), t); return; }
   if (t.dataset.row && t.dataset.field) {
     const [key, batchId] = t.dataset.row.split('|');
     const g = findGroup(key);
@@ -1009,6 +1087,74 @@ $('cart').addEventListener('click', e => {
   }
   if (t.dataset.override) openOverride(findGroup(t.dataset.override));
 });
+
+// ---- type the final amount of a row → its discount % is worked out (2 decimals, like the database)
+function groupTotalAt(g, pct) {
+  let tot = 0;
+  for (const r of g.alloc?.rows || []) {
+    const v = rowValues(g, r);
+    const c = calcLine({ mrp: v.mrp, qty: v.qty, discountPct: pct, gstPct: v.gstPct, priceIncludesTax: v.includes });
+    tot += c.paise.total;
+  }
+  return tot / 100;
+}
+function pctForAmount(g, amount) {
+  const full = groupTotalAt(g, 0);
+  if (!(full > 0)) return null;
+  const want = Math.round(amount * 100) / 100;
+  const guess = Math.round((1 - want / full) * 10000) / 100;
+  let best = null;
+  for (let d = -3; d <= 3; d++) {
+    const p = Math.round((guess + d / 100) * 100) / 100;
+    if (p < 0 || p > 100) continue;
+    const diff = Math.abs(groupTotalAt(g, p) - want);
+    const near = Math.abs(p - guess);
+    if (!best || diff < best.diff - 1e-9 || (Math.abs(diff - best.diff) < 1e-9 && near < best.near)) best = { p, diff, near };
+  }
+  return best && { pct: best.p, full, total: groupTotalAt(g, best.p) };
+}
+function applyAmount(g, input) {
+  if (!g?.alloc?.rows?.length) return;
+  const before = input.dataset.before;
+  const raw = input.value.trim();
+  const cur = groupTotals(g);
+  if (raw === '' || (!cur.errors && Math.abs(num(raw) - cur.total) < 0.005)) { input.value = cur.errors ? '' : cur.total.toFixed(2); return; }
+  const a = num(raw);
+  const full = groupTotalAt(g, 0);
+  if (Number.isFinite(a) && a > full + 0.004) {
+    input.classList.add('invalid');
+    note(`${g.name}: the amount cannot be more than the MRP value ${inr(full)}. To charge less, type a smaller amount.`, true);
+    input.value = cur.errors ? '' : cur.total.toFixed(2);
+    setTimeout(() => input.classList.remove('invalid'), 1600);
+    return;
+  }
+  const r = Number.isFinite(a) && a >= 0 ? pctForAmount(g, a) : null;
+  if (!r) { input.classList.add('invalid'); note('Enter a valid amount.', true); return; }
+  if (a > r.full + 0.004) {
+    input.classList.add('invalid');
+    note(`${g.name}: the amount cannot be more than the MRP value ${inr(r.full)}. To charge less, type a smaller amount.`, true);
+    input.value = cur.total.toFixed(2);
+    setTimeout(() => input.classList.remove('invalid'), 1600);
+    return;
+  }
+  const defaultPct = Number(g.alloc.rows[0].default_discount_pct || 0);
+  const maxPct = Math.max(Number(cfg.max_discount_pct) || 0, defaultPct);
+  if (r.pct > maxPct + 1e-9) {
+    note(`${g.name}: ${inr(a)} needs a ${r.pct}% discount, more than the allowed ${maxPct}%. Lowest allowed amount: ${inr(groupTotalAt(g, maxPct))}.`, true);
+    input.value = cur.total.toFixed(2);
+    return;
+  }
+  input.classList.remove('invalid');
+  const prev = g.discountPct;
+  g.discountPct = r.pct;
+  for (const [, e2] of g.edits) delete e2.discountPct;
+  renderCart();
+  auditEdit('discountPct', g, '(all batches, from amount)', prev, r.pct);
+  note(Math.abs(r.total - a) < 0.005
+    ? `${g.name}: amount ${inr(a)} → discount ${r.pct}%.`
+    : `${g.name}: discount ${r.pct}% gives ${inr(r.total)} (closest to ${inr(a)} — discounts are in steps of 0.01%).`);
+  void before;
+}
 
 // ---- manual batch override (permission + reason; audited by the server)
 function openOverride(g) {
@@ -1244,8 +1390,15 @@ function renderPays() {
 function renderPayDetail() {
   const el = $('payDetail');
   if (payMode === 'cash') {
-    el.innerHTML = `<label class="pos-paid"><span>Cash received from customer</span><input id="cashGiven" type="number" min="0" step="0.01" inputmode="decimal" placeholder="For change calculation" value="${esc(cashReceived)}"></label><div class="pos-change" id="changeOut"></div>`;
+    el.innerHTML = `<label class="pos-paid"><span>Cash received</span><input id="cashGiven" type="number" min="0" step="0.01" inputmode="decimal" placeholder="For change" value="${esc(cashReceived)}"></label><div class="pos-cash-quick" id="cashQuick"></div><div class="pos-change" id="changeOut"></div>`;
     $('cashGiven').oninput = e => { cashReceived = e.target.value; paintChange(); };
+    $('cashQuick').onclick = e => {
+      const b = e.target.closest('[data-cash]');
+      if (!b) return;
+      cashReceived = b.dataset.cash;
+      $('cashGiven').value = cashReceived;
+      paintChange();
+    };
   } else if (payMode === 'credit') {
     el.innerHTML = `<p class="pos-pay-note">${cust ? `The full bill is added to <b>${esc(cust.name)}</b>'s account. Credit available: <b>${inr(avail)}</b>.` : 'Select a customer to bill on credit.'}</p>`;
   } else if (payMode === 'wallet') {
@@ -1258,6 +1411,12 @@ function paintChange() {
   const out = $('changeOut');
   if (!out) return;
   const due = paidSum();
+  const cq = $('cashQuick');
+  if (cq) {
+    const opts = due > 0 ? [...new Set([Math.ceil(due), Math.ceil(due / 50) * 50, Math.ceil(due / 100) * 100, Math.ceil(due / 500) * 500, 2000].filter(v => v >= due))].sort((a, b) => a - b).slice(0, 4) : [];
+    const html = opts.map(v => `<button type="button" data-cash="${v}">₹${v.toLocaleString('en-IN')}</button>`).join('');
+    if (cq.dataset.h !== html) { cq.innerHTML = html; cq.dataset.h = html; }
+  }
   const given = Number(cashReceived);
   if (!cashReceived || !Number.isFinite(given)) { out.textContent = ''; out.className = 'pos-change'; return; }
   const diff = Math.round((given - due) * 100) / 100;
@@ -1272,13 +1431,25 @@ function paidSum() {
     : Math.round(pays.reduce((s, p) => s + (+p.amount || 0), 0) * 100) / 100;
 }
 
+// Bill discount: typed as % (kept as % when items change) or as ₹ (kept as ₹).
+let billDiscMode = 'amt', billDiscPct = 0;
+const pctAmount = (sub, pct) => Math.floor(Math.round(sub * 100) * pct / 100) / 100;
 function updateTot() {
+  if (billDiscMode === 'pct') {
+    const s0 = computeBillRaw(0).subtotal;
+    const v = billDiscPct > 0 ? pctAmount(s0, billDiscPct).toFixed(2) : '0';
+    if ($('disc').value !== v) $('disc').value = v;
+  }
   const b = computeBill();
   $('totalItems').textContent = fmtQty(groups.length);
   $('totalItems').title = `${b.batchLines} batch line(s)`;
   $('totalQty').textContent = fmtQty(b.qty);
   $('sumBase').textContent = inr(b.base);
-  $('sumDisc').textContent = `- ${inr(Math.round((b.lineDiscount + b.billDiscount) * 100) / 100)}`;
+  const totDisc = Math.round((b.lineDiscount + b.billDiscount) * 100) / 100;
+  $('sumDisc').textContent = `- ${inr(totDisc)}`;
+  $('sumLineDisc').textContent = `- ${inr(b.lineDiscount)}`;
+  $('sumSave').textContent = totDisc > 0 && b.base > 0 ? `Customer saves ${inr(totDisc)} (${(totDisc / b.base * 100).toFixed(1)}%)` : '';
+  if (document.activeElement !== $('discPct')) $('discPct').value = billDiscMode === 'pct' ? (billDiscPct ? String(+billDiscPct.toFixed(2)) : '') : (b.billDiscount > 0 && b.subtotal > 0 ? String(+(b.billDiscount / b.subtotal * 100).toFixed(2)) : '');
   $('sumDisc').title = `Line discounts ${inr(b.lineDiscount)} + bill discount ${inr(b.billDiscount)}`;
   $('sumTaxable').textContent = inr(b.taxable);
   $('sumGst').textContent = inr(b.gst);
@@ -1287,9 +1458,11 @@ function updateTot() {
   for (const g of groups) for (const r of g.alloc?.rows || []) { const v = rowValues(g, r); rates.add(v.gstPct); incl.add(v.includes); }
   $('gstLabel').textContent = `GST${rates.size === 1 ? ` (${[...rates][0]}%)` : ''}${incl.size === 1 && incl.has(true) ? ' incl.' : ''}`;
   $('disc').classList.toggle('invalid', b.billDiscountExceeds);
-  $('discHint').textContent = b.billDiscountExceeds ? 'Bill discount is more than the bill amount.' : `Bill amount before this discount: ${inr(b.subtotal)}`;
+  $('discHint').textContent = b.billDiscountExceeds ? 'Bill discount is more than the bill amount.' : b.billDiscount > 0 ? `${inr(b.subtotal)} − ${inr(b.billDiscount)} = ${inr(b.grandTotal)}` : '';
+  $('discBox').classList.toggle('on', b.billDiscount > 0);
   $('tot').textContent = b.invalid ? 'Fix errors' : inr(b.grandTotal);
-  $('payLabel').textContent = b.invalid ? 'Fix errors to generate bill' : `Generate Bill (${inr(b.grandTotal)})`;
+  const pm = prevMode();
+  $('payLabel').textContent = b.invalid ? 'Fix errors to generate bill' : `Generate Bill${pm?.date ? ` for ${fmtDay(pm.date).slice(0, 5)}` : ''} (${inr(b.grandTotal)})`;
   const r = Math.round((b.grandTotal - paidSum()) * 100) / 100;
   $('rem').textContent = !groups.length || r === 0 ? '' : r > 0 ? (cust ? `On ${cust.name}'s credit: ${inr(r)}${r > avail ? ` — exceeds available credit ${inr(avail)}` : ''}` : `Remaining: ${inr(r)} — select a customer for credit`) : `Over by ${inr(-r)}`;
   $('rem').classList.toggle('bad', r < 0 || (r > 0 && (!cust || r > avail)));
@@ -1328,31 +1501,48 @@ $('addp').onclick = () => {
   renderPays();
 };
 
-// ---- bill discount (pencil / Apply Offer)
+// ---- bill discount on the total (% or ₹; for preferred customers)
+const logBillDisc = (before, extra = {}) => {
+  if (before !== $('disc').value) sb.rpc('billing_log_event', { p_cart: cartToken, p_action: 'billing_discount_change', p_before: { bill_discount: before }, p_after: { bill_discount: $('disc').value, ...extra } }).then(() => {});
+};
 function openDiscount() {
   if (!perm.discount) return note('You do not have permission to apply discounts.', true);
-  const open = $('discBox').hidden;
-  $('discBox').hidden = !open;
-  $('discEdit').setAttribute('aria-expanded', String(open));
-  if (open) { $('disc').focus(); $('disc').select(); }
+  $('discPct').focus(); $('discPct').select();
 }
 $('discEdit').onclick = openDiscount;
-$('disc').oninput = updateTot;
 let discBefore = '0';
-$('disc').addEventListener('focus', () => { discBefore = $('disc').value; });
-$('disc').addEventListener('change', () => {
-  if ($('disc').value !== discBefore) sb.rpc('billing_log_event', { p_cart: cartToken, p_action: 'billing_discount_change', p_before: { bill_discount: discBefore }, p_after: { bill_discount: $('disc').value } }).then(() => {});
-  discBefore = $('disc').value;
-});
-$('discBox').querySelector('.pos-disc-quick').onclick = e => {
-  const b = e.target.closest('[data-pct]');
-  if (!b || !perm.discount) return;
-  const pct = Number(b.dataset.pct);
-  const sub = computeBill().subtotal;
-  const before = $('disc').value;
-  $('disc').value = pct ? (Math.floor(sub * pct) / 100).toFixed(2) : '0';
+['disc', 'discPct'].forEach(id => $(id).addEventListener('focus', () => { discBefore = $('disc').value; }));
+$('disc').oninput = () => { billDiscMode = 'amt'; updateTot(); };
+$('discPct').oninput = () => {
+  const v = num($('discPct').value);
+  billDiscMode = 'pct';
+  billDiscPct = Number.isFinite(v) && v > 0 ? Math.min(v, 100) : 0;
+  $('discPct').classList.toggle('invalid', Number.isFinite(v) && (v < 0 || v > 100));
   updateTot();
-  if (before !== $('disc').value) sb.rpc('billing_log_event', { p_cart: cartToken, p_action: 'billing_discount_change', p_before: { bill_discount: before }, p_after: { bill_discount: $('disc').value, preset_pct: pct } }).then(() => {});
+};
+['disc', 'discPct'].forEach(id => $(id).addEventListener('change', () => { logBillDisc(discBefore, billDiscMode === 'pct' ? { pct: billDiscPct } : {}); discBefore = $('disc').value; }));
+['disc', 'discPct'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('pay').focus(); } }));
+$('discBox').onclick = e => {
+  const b = e.target.closest('[data-pct],[data-round]');
+  if (!b) return;
+  if (!perm.discount) return note('You do not have permission to apply discounts.', true);
+  const before = $('disc').value;
+  if (b.dataset.round) {
+    const t = computeBill();
+    const frac = Math.round((t.grandTotal - Math.floor(t.grandTotal)) * 100) / 100;
+    if (!frac) return note('The total is already a whole rupee.');
+    billDiscMode = 'amt';
+    $('disc').value = (Math.round(((+$('disc').value || 0) + frac) * 100) / 100).toFixed(2);
+    updateTot();
+    logBillDisc(before, { round_off: frac });
+    return note(`Rounded off ${inr(frac)}. Total ${inr(computeBill().grandTotal)}.`);
+  }
+  const pct = Number(b.dataset.pct);
+  billDiscMode = pct ? 'pct' : 'amt';
+  billDiscPct = pct;
+  if (!pct) $('disc').value = '0';
+  updateTot();
+  logBillDisc(before, { preset_pct: pct });
 };
 
 // ---- reservations lifecycle
@@ -1388,6 +1578,7 @@ async function reset({ keepToken = false } = {}) {
   cashReceived = '';
   pays = [{ method: DEF_PAY, amount: '' }];
   $('disc').value = 0;
+  billDiscMode = 'amt'; billDiscPct = 0; $('discPct').value = ''; $('allDisc').value = '';
   ['doctorName', 'patientName', 'patientPhone', 'patientAddress', 'diagnosis'].forEach(id => { if ($(id)) $(id).value = ''; });
   rxFile = null;
   $('rxFile').value = '';
@@ -1493,10 +1684,18 @@ $('pay').onclick = async () => {
     };
   }));
 
+  const prev = prevMode();
+  if (prev) {
+    if (!prev.date) return note('Choose the bill date for the previous-day bill.', true);
+    if (prev.reason.length < 3) { $('prevReason').focus(); return note('Enter the reason for the previous-day bill.', true); }
+    if (prev.date > istDay(0) || prev.date < istDay(30)) return note('Bill date must be within the last 30 days.', true);
+  }
+
   $('pay').disabled = true;
   note(due > 0 ? `Saving bill with ${inr(due)} customer balance…` : 'Saving…');
 
-  const { data, error } = await sb.rpc('finalize_sale_v3', {
+  const { data, error } = await sb.rpc(prev ? 'sale_finalize_previous_day' : 'finalize_sale_v3', {
+    ...(prev ? { p_bill_at: `${prev.date}T${prev.time}:00+05:30`, p_reason: prev.reason } : {}),
     p_customer: cust?.id ?? null,
     p_discount: +$('disc').value || 0,
     p_items: items,
@@ -1523,7 +1722,7 @@ $('pay').onclick = async () => {
   const changeNote = payMode === 'cash' && Number(cashReceived) > grand ? ` Return change ${inr(Math.round((Number(cashReceived) - cashPaid) * 100) / 100)}.` : '';
   lastInvoiceId = data;
   await reset({ keepToken: true });
-  note(`${due > 0 ? `Bill saved. Customer balance added: ${inr(due)}.` : 'Bill saved.'}${changeNote}${rxNote ? ` ${rxNote}` : ''}${waNote}`, /not saved/.test(rxNote));
+  note(`${prev ? `Previous-day bill saved for ${fmtDay(prev.date)}. ` : ''}${due > 0 ? `Bill saved. Customer balance added: ${inr(due)}.` : 'Bill saved.'}${changeNote}${rxNote ? ` ${rxNote}` : ''}${waNote}`, /not saved/.test(rxNote));
   await openInvoice(data, waNote);
 };
 
@@ -1622,6 +1821,7 @@ $('held').onclick = async () => {
     }
 
     $('disc').value = h.discount ?? 0;
+    billDiscMode = 'amt'; billDiscPct = 0;
     const patient = h.cart.find(l => l && l.type === 'patient');
     setPatientDetails(patient);
     if (patient && ['doctor_name', 'patient_name', 'patient_phone', 'patient_address'].some(k => patient[k])) openRx(true);
@@ -1718,7 +1918,9 @@ document.querySelector('.pos-qa').onclick = e => {
   if (!b) return;
   const act = b.dataset.qa;
   if (act === 'browse') openBrowse();
-  else if (act === 'offer') { if ($('discBox').hidden) openDiscount(); else $('disc').focus(); $('discBox').scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  else if (act === 'offer') openDiscount();
+  else if (act === 'assistant') $('aiDlg').showModal();
+  else if (act === 'keys') $('keysDlg').showModal();
   else if (act === 'last') printLastBill();
   else if (act === 'allbills') openAllBills(sb, prof);
   else if (act === 'dayclose') openDayClose(sb, prof);
@@ -1852,6 +2054,59 @@ mountAssistant({
   getContext: assistantContext,
   applyAction: applyAssistantAction,
   onApplied: msg => note(msg)
+});
+
+// ---- v93: one discount % for every item
+$('allDiscApply').onclick = () => {
+  if (!perm.discount) return note('You do not have permission to apply discounts.', true);
+  const raw = $('allDisc').value.trim();
+  const v = num(raw);
+  if (!groups.length) return note('Add medicines first.', true);
+  if (!(v >= 0 && v <= 100)) { $('allDisc').classList.add('invalid'); return note('Enter a discount between 0 and 100%.', true); }
+  $('allDisc').classList.remove('invalid');
+  const over = [];
+  for (const g of groups) {
+    const def = Number(g.alloc?.rows?.[0]?.default_discount_pct || 0);
+    if (v > Math.max(Number(cfg.max_discount_pct) || 0, def)) { over.push(g.name); continue; }
+    const prev = g.discountPct;
+    g.discountPct = v;
+    for (const [, e2] of g.edits) delete e2.discountPct;
+    if (prev !== v) auditEdit('discountPct', g, '(all items)', prev, v);
+  }
+  renderCart();
+  note(over.length ? `${v}% applied. Not applied to ${over.join(', ')}: more than the allowed ${cfg.max_discount_pct}%.` : `${v}% discount applied to all ${groups.length} item(s).`, !!over.length);
+};
+$('allDisc').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('allDiscApply').click(); } });
+
+// ---- info note (FEFO + permissions)
+$('permBtn').onclick = () => {
+  const open = $('permNote').hidden;
+  $('permNote').hidden = !open;
+  $('permBtn').setAttribute('aria-expanded', String(open));
+};
+document.addEventListener('click', e => { if (!$('permNote').hidden && !e.target.closest('#permBtn,#permNote')) { $('permNote').hidden = true; $('permBtn').setAttribute('aria-expanded', 'false'); } });
+
+// ---- message toast: click to close
+$('msg').addEventListener('click', () => $('msg').classList.remove('show'));
+
+// ---- clock
+const clockFmt = new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
+const tick = () => { $('posClock').textContent = clockFmt.format(new Date()); };
+tick(); setInterval(tick, 15000);
+
+// ---- keyboard shortcuts
+const anyDialogOpen = () => !!document.querySelector('dialog[open]');
+document.addEventListener('keydown', e => {
+  if (e.defaultPrevented) return;
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable;
+  if (anyDialogOpen()) return;
+  const go = fn => { e.preventDefault(); fn(); };
+  if (e.key === 'F2') return go(() => { $('q').focus(); $('q').select(); });
+  if (e.key === 'F4') return go(() => { $('custInput').focus(); $('custInput').select(); });
+  if (e.key === 'F7') return go(openDiscount);
+  if (e.key === 'F8') return go(() => $('hold').click());
+  if (e.key === 'F9' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) return go(() => { if (!$('pay').disabled) $('pay').click(); });
+  if (e.key === '?' && !typing) return go(() => $('keysDlg').showModal());
 });
 
 renderCust();

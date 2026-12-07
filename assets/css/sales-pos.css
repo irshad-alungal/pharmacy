@@ -237,3 +237,4 @@
   .sl-table .md-chip { padding: 3px 7px; font-size: .72rem; }
   .sl-table .md-chip .pp-ic { display: none; }
 }
+.sl-later { margin: 4px 0 0; display: inline-block; padding: 2px 8px; border-radius: 6px; background: #fff3cd; color: #8a5a00; font-size: .82rem; font-weight: 600; }

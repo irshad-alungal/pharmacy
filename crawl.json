@@ -1,0 +1,704 @@
+[
+ {
+  "role": "super_admin",
+  "page": "dashboard",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 2734,
+  "url": "dashboard.html"
+ },
+ {
+  "role": "super_admin",
+  "page": "billing",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1373,
+  "url": "billing.html"
+ },
+ {
+  "role": "super_admin",
+  "page": "delivery",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 842,
+  "url": "delivery.html"
+ },
+ {
+  "role": "super_admin",
+  "page": "medicines",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 996,
+  "url": "medicines.html"
+ },
+ {
+  "role": "super_admin",
+  "page": "inventory",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1342,
+  "url": "inventory.html"
+ },
+ {
+  "role": "super_admin",
+  "page": "purchases",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1324,
+  "url": "purchases.html"
+ },
+ {
+  "role": "super_admin",
+  "page": "distributors",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1133,
+  "url": "distributors.html"
+ },
+ {
+  "role": "super_admin",
+  "page": "customers",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1108,
+  "url": "customers.html"
+ },
+ {
+  "role": "super_admin",
+  "page": "sales",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1110,
+  "url": "sales.html"
+ },
+ {
+  "role": "super_admin",
+  "page": "returns",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1048,
+  "url": "returns.html"
+ },
+ {
+  "role": "super_admin",
+  "page": "expenses",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 971,
+  "url": "expenses.html"
+ },
+ {
+  "role": "super_admin",
+  "page": "finance",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1889,
+  "url": "finance.html"
+ },
+ {
+  "role": "super_admin",
+  "page": "reports",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1678,
+  "url": "reports.html"
+ },
+ {
+  "role": "super_admin",
+  "page": "whatsapp",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1494,
+  "url": "whatsapp.html"
+ },
+ {
+  "role": "super_admin",
+  "page": "staff",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1499,
+  "url": "staff.html"
+ },
+ {
+  "role": "super_admin",
+  "page": "documents",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1079,
+  "url": "documents.html"
+ },
+ {
+  "role": "super_admin",
+  "page": "settings",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1523,
+  "url": "settings.html#general"
+ },
+ {
+  "role": "super_admin",
+  "page": "audit-logs",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1697,
+  "url": "audit-logs.html"
+ },
+ {
+  "role": "billing_staff",
+  "page": "dashboard",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "dashboard.html"
+ },
+ {
+  "role": "billing_staff",
+  "page": "billing",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1371,
+  "url": "billing.html"
+ },
+ {
+  "role": "billing_staff",
+  "page": "delivery",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 842,
+  "url": "delivery.html"
+ },
+ {
+  "role": "billing_staff",
+  "page": "medicines",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 996,
+  "url": "medicines.html"
+ },
+ {
+  "role": "billing_staff",
+  "page": "inventory",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1311,
+  "url": "inventory.html"
+ },
+ {
+  "role": "billing_staff",
+  "page": "purchases",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "purchases.html"
+ },
+ {
+  "role": "billing_staff",
+  "page": "distributors",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1061,
+  "url": "distributors.html"
+ },
+ {
+  "role": "billing_staff",
+  "page": "customers",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1108,
+  "url": "customers.html"
+ },
+ {
+  "role": "billing_staff",
+  "page": "sales",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 472,
+  "url": "sales.html"
+ },
+ {
+  "role": "billing_staff",
+  "page": "returns",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 584,
+  "url": "returns.html"
+ },
+ {
+  "role": "billing_staff",
+  "page": "expenses",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "expenses.html"
+ },
+ {
+  "role": "billing_staff",
+  "page": "finance",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "finance.html"
+ },
+ {
+  "role": "billing_staff",
+  "page": "reports",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "reports.html"
+ },
+ {
+  "role": "billing_staff",
+  "page": "whatsapp",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1494,
+  "url": "whatsapp.html"
+ },
+ {
+  "role": "billing_staff",
+  "page": "staff",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "staff.html"
+ },
+ {
+  "role": "billing_staff",
+  "page": "documents",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "documents.html"
+ },
+ {
+  "role": "billing_staff",
+  "page": "settings",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "settings.html"
+ },
+ {
+  "role": "billing_staff",
+  "page": "audit-logs",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "audit-logs.html"
+ },
+ {
+  "role": "inventory_staff",
+  "page": "dashboard",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "dashboard.html"
+ },
+ {
+  "role": "inventory_staff",
+  "page": "billing",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1371,
+  "url": "billing.html"
+ },
+ {
+  "role": "inventory_staff",
+  "page": "delivery",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 842,
+  "url": "delivery.html"
+ },
+ {
+  "role": "inventory_staff",
+  "page": "medicines",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 996,
+  "url": "medicines.html"
+ },
+ {
+  "role": "inventory_staff",
+  "page": "inventory",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1311,
+  "url": "inventory.html"
+ },
+ {
+  "role": "inventory_staff",
+  "page": "purchases",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "purchases.html"
+ },
+ {
+  "role": "inventory_staff",
+  "page": "distributors",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1061,
+  "url": "distributors.html"
+ },
+ {
+  "role": "inventory_staff",
+  "page": "customers",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1108,
+  "url": "customers.html"
+ },
+ {
+  "role": "inventory_staff",
+  "page": "sales",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 472,
+  "url": "sales.html"
+ },
+ {
+  "role": "inventory_staff",
+  "page": "returns",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 584,
+  "url": "returns.html"
+ },
+ {
+  "role": "inventory_staff",
+  "page": "expenses",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "expenses.html"
+ },
+ {
+  "role": "inventory_staff",
+  "page": "finance",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "finance.html"
+ },
+ {
+  "role": "inventory_staff",
+  "page": "reports",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "reports.html"
+ },
+ {
+  "role": "inventory_staff",
+  "page": "whatsapp",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1494,
+  "url": "whatsapp.html"
+ },
+ {
+  "role": "inventory_staff",
+  "page": "staff",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "staff.html"
+ },
+ {
+  "role": "inventory_staff",
+  "page": "documents",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "documents.html"
+ },
+ {
+  "role": "inventory_staff",
+  "page": "settings",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "settings.html"
+ },
+ {
+  "role": "inventory_staff",
+  "page": "audit-logs",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "audit-logs.html"
+ },
+ {
+  "role": "pharmacist",
+  "page": "dashboard",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "dashboard.html"
+ },
+ {
+  "role": "pharmacist",
+  "page": "billing",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1371,
+  "url": "billing.html"
+ },
+ {
+  "role": "pharmacist",
+  "page": "delivery",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 842,
+  "url": "delivery.html"
+ },
+ {
+  "role": "pharmacist",
+  "page": "medicines",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 996,
+  "url": "medicines.html"
+ },
+ {
+  "role": "pharmacist",
+  "page": "inventory",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1311,
+  "url": "inventory.html"
+ },
+ {
+  "role": "pharmacist",
+  "page": "purchases",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "purchases.html"
+ },
+ {
+  "role": "pharmacist",
+  "page": "distributors",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1061,
+  "url": "distributors.html"
+ },
+ {
+  "role": "pharmacist",
+  "page": "customers",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1108,
+  "url": "customers.html"
+ },
+ {
+  "role": "pharmacist",
+  "page": "sales",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 472,
+  "url": "sales.html"
+ },
+ {
+  "role": "pharmacist",
+  "page": "returns",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 584,
+  "url": "returns.html"
+ },
+ {
+  "role": "pharmacist",
+  "page": "expenses",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "expenses.html"
+ },
+ {
+  "role": "pharmacist",
+  "page": "finance",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "finance.html"
+ },
+ {
+  "role": "pharmacist",
+  "page": "reports",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "reports.html"
+ },
+ {
+  "role": "pharmacist",
+  "page": "whatsapp",
+  "denied": false,
+  "errs": [],
+  "api": [],
+  "len": 1494,
+  "url": "whatsapp.html"
+ },
+ {
+  "role": "pharmacist",
+  "page": "staff",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "staff.html"
+ },
+ {
+  "role": "pharmacist",
+  "page": "documents",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "documents.html"
+ },
+ {
+  "role": "pharmacist",
+  "page": "settings",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "settings.html"
+ },
+ {
+  "role": "pharmacist",
+  "page": "audit-logs",
+  "denied": true,
+  "errs": [
+   "PAGEERROR forbidden"
+  ],
+  "api": [],
+  "len": 36,
+  "url": "audit-logs.html"
+ }
+]

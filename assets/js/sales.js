@@ -525,13 +525,14 @@ async function openBill(id) {
   try { d = await loadDetail(id); } catch (e) { $('billBody').innerHTML = `<p class="pos-form-msg">${esc(friendly(e))}</p>`; return; }
   const { data: rr } = await sb.from('sales_returns').select('return_no,total,refund_method,reason,created_at').eq('invoice_id', id).order('created_at');
   rets = rr || [];
+  const { data: bd } = await sb.from('sales_invoices').select('backdated,entered_at,backdate_reason').eq('id', id).maybeSingle();
   const inv = d.invoice, c = d.customer, [sl, sc] = statusOf({ ...r, ...inv, returned: r.returned ?? rets.reduce((a, x) => a + num(x.total), 0) });
   const phone = c?.phone || inv.patient_phone;
   const paid = d.payments.reduce((a, p) => a + num(p.amount), 0);
   $('billBody').innerHTML = `
     <div class="sl-bill-head"><span class="pos-title-ic sl-bill-ic">${I.bill}</span>
       <div><h3>${esc(inv.invoice_no)} <span class="md-chip sl-st ${sc}">${sc === 'in' ? I.check : '<i></i>'}${sl}</span></h3>
-      <p class="dl-muted">${esc(when(inv.created_at))}${r.billed_by ? ` · billed by ${esc(r.billed_by)}` : ''}</p></div></div>
+      <p class="dl-muted">${esc(when(inv.created_at))}${r.billed_by ? ` · billed by ${esc(r.billed_by)}` : ''}</p>${bd?.backdated ? `<p class="sl-later">Previous-day bill · entered ${esc(when(bd.entered_at))}${bd.backdate_reason ? ` · ${esc(bd.backdate_reason)}` : ''}</p>` : ''}</div></div>
     <div class="sl-kv">
       <div><small>Customer</small><b>${c ? `${esc(c.name)}<br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>` : 'Walk-in'}</b></div>
       ${inv.patient_name ? `<div><small>Patient</small><b>${esc(inv.patient_name)}${inv.patient_phone ? `<br>${esc(inv.patient_phone)}` : ''}</b></div>` : ''}

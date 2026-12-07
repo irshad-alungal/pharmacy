@@ -1,1 +1,1 @@
-{ "version": "91.0", "build": "2026-12-06", "notes": ["Initial Stock: Qty is the total stock in units (not multiplied by Pack)", "Initial Stock can be edited after submitting (Admin): change, add and remove rows"] }
+{ "version": "93.0", "build": "2026-12-07", "notes": ["Billing fits the screen: no sideways or page scrolling", "Row discount % or final amount per item, discount % for all items", "Bill discount on the total in % or ₹, round off", "Keyboard shortcuts, quick cash buttons, customer savings"] }

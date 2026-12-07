@@ -14,6 +14,9 @@ def ok(n, c, x=''):
     P += bool(c); F += not c
     print(('PASS ' if c else 'FAIL ') + n + ('' if c else '  → ' + str(x)[:400]))
 num = lambda s: float(re.sub(r'[^0-9.\-]', '', s) or 0)
+def gtot(pg):
+    el = pg.query_selector('[data-gtotal]')
+    return num(el.input_value() if el.evaluate('e => e.tagName') == 'INPUT' else el.inner_text())
 def latest_invoice():
     return sorted(Q('sales_invoices', 'id,invoice_no,total,discount,customer_id,created_at,patient_name,doctor_name,diagnosis'), key=lambda r: r['created_at'])[-1]
 def pays_for(inv): return sorted((p['method'], round(float(p['amount']), 2)) for p in Q('payments', 'invoice_id,method,amount', filters=[['eq', 'invoice_id', inv]]))
@@ -41,7 +44,8 @@ with sync_playwright() as p:
 
     ok('Layout: branded sidebar with Billing active, no footer block', 'active' in pg.get_attribute('.pp-nav-link[href="billing.html"]', 'class') and 'Trusted' not in pg.inner_text('#ppSidebar'))
     ok('Layout: header buttons (Hold Bills, Bill History, Billing Settings)', all(pg.is_visible(s) for s in ['#held', '.pos-head a[href="sales.html"]', '#settingsBtn']))
-    ok('Layout: 6 payment tiles and 9 quick actions (incl. All Bills for Today, Close Day, Medicine Request)', pg.locator('.pos-method').count() == 6 and pg.locator('.pos-qa > *').count() == 9)
+    ok('Layout: 6 payment tiles, quick bar (Browse, Print Last Bill, Medicine Request, Shortcuts), All Bills / Close Day in header', pg.locator('.pos-method').count() == 6 and all(pg.locator(f'[data-qa="{q}"]').count() == 1 for q in ('browse', 'last', 'request', 'keys', 'assistant')) and pg.is_visible('#allBillsBtn') and pg.is_visible('#dayCloseBtn'))
+    ok('Layout: page fits the screen (no page scrolling, no sideways scrolling)', pg.evaluate('document.documentElement.scrollHeight') <= 1000 and pg.evaluate('document.documentElement.scrollWidth') <= 1536)
 
     # --- 1. stepper, discount dropdown, totals vs engine, UPI payment, notes
     add(pg, 'Cet')
@@ -50,9 +54,9 @@ with sync_playwright() as p:
     pg.click('[data-qminus]'); pg.wait_for_timeout(1300)
     ok('Stepper −: quantity back to 1', pg.input_value('[data-gqty]') == '1')
     pg.click('[data-qplus]'); pg.wait_for_timeout(1300)
-    pg.select_option('[data-gdisc]', '10'); pg.wait_for_timeout(400)
+    pg.fill('[data-gdisc]', '10'); pg.wait_for_timeout(400)
     calc = api('rpc', {'name': 'billing_calc_line', 'args': {'p_mrp': 18, 'p_qty': 2, 'p_discount_pct': 10, 'p_gst_pct': 12, 'p_price_includes_tax': True}})['data'][0]
-    ok(f"Discount 10% → amount ₹{calc['total_amount']} (database billing_calc_line)", abs(num(pg.inner_text('[data-gtotal]')) - float(calc['total_amount'])) < 0.005, pg.inner_text('[data-gtotal]'))
+    ok(f"Discount 10% → amount ₹{calc['total_amount']} (database billing_calc_line)", abs(gtot(pg) - float(calc['total_amount'])) < 0.005, gtot(pg))
     ok('Summary grand total equals line total', abs(num(pg.inner_text('#tot')) - float(calc['total_amount'])) < 0.005, pg.inner_text('#tot'))
     ok('Summary discount shows the line discount', abs(abs(num(pg.inner_text('#sumDisc'))) - float(calc['discount_amount'])) < 0.005, pg.inner_text('#sumDisc'))
     ok('Generate button shows the total', pg.inner_text('#payLabel').endswith(f"(₹{float(calc['total_amount']):,.2f})"), pg.inner_text('#payLabel'))
@@ -71,7 +75,7 @@ with sync_playwright() as p:
     pg.keyboard.press('Enter'); pg.wait_for_timeout(800)
     ok('Customer search selects Ravi Kumar', 'Ravi Kumar' in pg.input_value('#custInput') and 'Credit available' in pg.inner_text('#custInfo'), pg.input_value('#custInput'))
     add(pg, 'Pan')
-    pg.click('#discEdit'); pg.fill('#disc', '5'); pg.wait_for_timeout(300)
+    pg.fill('#disc', '5'); pg.wait_for_timeout(300)
     t2 = num(pg.inner_text('#tot'))
     pg.click('#rxToggle'); pg.fill('#doctorName', 'Dr. Menon'); pg.fill('#patientName', 'Ravi')
     pg.set_input_files('#rxFile', files=[{'name': 'rx.png', 'mimeType': 'image/png', 'buffer': b'\x89PNG\r\n\x1a\n' + b'0' * 64}])
@@ -111,12 +115,12 @@ with sync_playwright() as p:
     ok('Save as Hold: bill held and badge counts it', len(Q('held_bills', 'id')) == held0 + 1 and pg.inner_text('#heldCount') == str(held0 + 1), pg.inner_text('#msg'))
     pg.click('#held'); pg.wait_for_selector('[data-res]'); pg.click('[data-res] >> nth=0'); pg.wait_for_timeout(2500)
     ok('Hold Bills: resume brings the medicine back', pg.locator('tr.group-row').count() == 1, pg.inner_text('#msg'))
-    pg.click('[data-qa="clear"]'); pg.wait_for_timeout(800)
-    ok('Quick action Clear Cart empties the bill', pg.locator('tr.group-row').count() == 0)
+    pg.click('#clear'); pg.wait_for_timeout(800)
+    ok('Clear Cart empties the bill', pg.locator('tr.group-row').count() == 0)
     pg.click('[data-qa="browse"]'); pg.wait_for_selector('.pos-browse-item:not([disabled])'); pg.click('.pos-browse-item:not([disabled]) >> nth=0'); pg.wait_for_timeout(1500); pg.click('#browseClose')
     ok('Quick action Browse Medicines adds a medicine', pg.locator('tr.group-row').count() == 1)
-    pg.click('[data-qa="offer"]'); pg.wait_for_timeout(300)
-    ok('Quick action Apply Offer opens the bill discount', not pg.is_hidden('#discBox'))
+    pg.click('#q'); pg.keyboard.press('F7'); pg.wait_for_timeout(300)
+    ok('F7 jumps to the bill discount', pg.evaluate('document.activeElement.id') == 'discPct' and pg.is_visible('#discBox'))
     pg.click('.pos-disc-quick [data-pct="5"]'); pg.wait_for_timeout(200)
     b4 = num(pg.inner_text('#sumBase')) - (num(pg.inner_text('#sumDisc')))
     ok('5% preset applies a bill discount', float(pg.input_value('#disc')) > 0, pg.input_value('#disc'))
@@ -149,7 +153,7 @@ with sync_playwright() as p:
     ok('Mobile: no horizontal scrolling', pg.evaluate('document.documentElement.scrollWidth') <= 390, pg.evaluate('document.documentElement.scrollWidth'))
     ok('Mobile: logo links to Billing for billing staff', pg.get_attribute('.pp-mobile-logo', 'href') == 'billing.html')
     add(pg, 'Cet')
-    ok('Mobile: item card shows batch • expiry and amount', '•' in pg.inner_text('.pos-mobile-meta') and num(pg.inner_text('[data-gtotal]')) > 0)
+    ok('Mobile: item card shows batch • expiry and amount', '•' in pg.inner_text('.pos-mobile-meta') and gtot(pg) > 0)
     ok('Mobile: billing staff cannot edit discount (no permission)', pg.is_disabled('[data-gdisc]') == (not api('rpc', {'name': 'billing_my_config', 'args': {}}, 'billing_staff')['data']['permissions']['discount']))
     pg.click('#pay'); pg.wait_for_timeout(2500)
     ok('Mobile: cash bill generated', 'Bill saved' in pg.inner_text('#msg'), pg.inner_text('#msg'))
