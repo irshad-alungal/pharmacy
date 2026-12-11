@@ -52,7 +52,7 @@ function shell(title, sub) {
   d.addEventListener('click', e => { if (e.target.closest('[data-close]')) d.close(); });
   d.showModal();
   const q = s => d.querySelector(s);
-  return { d, q, form: q('form'), body: q('.be-body'), foot: q('.be-foot'), msg: t => { q('.be-msg').textContent = t || ''; } };
+  return { d, q, form: q('form'), body: q('.be-body'), foot: q('.be-foot'), msg: (t, kind) => { const el = q('.be-msg'); el.textContent = t || ''; el.classList.toggle('ok', kind === 'ok'); } };
 }
 function blockedView(ui, text) {
   ui.body.innerHTML = `<div class="be-blocked">${I.warn}<p>${esc(text)}</p></div>`;
@@ -247,6 +247,20 @@ function purchaseLineProblems(x) {
   if (x.tax_rate === '' || x.tax_rate == null || !(num(x.tax_rate) >= 0)) p.push(['tax_rate', 'GST %']);
   return p;
 }
+const XL_DOWN = SV('<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>');
+const XL_UP = SV('<path d="M12 21V9"/><path d="m7 14 5-5 5 5"/><path d="M5 3h14"/>');
+// ---- Purchase bill lines ⇄ Excel (v97). The sheet only fills the edit form; Save changes does the rest (same checks as typing).
+const XL_HEAD = ['Line ID', 'Row', 'Medicine', 'Batch', 'Expiry (MM/YY)', 'Pack', 'Qty (packs)', 'Free (packs)', 'Rate / pack', 'Discount (₹ or %)', 'GST %', 'MRP / pack', 'HSN', 'Net (₹)', 'Sold units', 'Lowest Qty (packs)', 'Remove'];
+const XL_KEYS = { id: ['line id', 'id'], row: ['row', 'sl', 'sl no', '#'], med: ['medicine', 'item', 'item name', 'product'], batch: ['batch', 'batch no', 'batch no.'],
+  exp: ['expiry (mm/yy)', 'expiry', 'exp'], pack: ['pack', 'pack size'], qty: ['qty (packs)', 'qty', 'quantity'], free: ['free (packs)', 'free', 'free qty'],
+  price: ['rate / pack', 'rate', 'price', 'prate'], disc: ['discount (₹ or %)', 'discount', 'disc'], gst: ['gst %', 'gst', 'tax'], mrp: ['mrp / pack', 'mrp'],
+  hsn: ['hsn', 'hsn code'], remove: ['remove', 'delete'] };
+const xlNum = v => { if (v === '' || v == null) return NaN; const n = Number(String(v).replace(/[,₹\s]/g, '')); return Number.isFinite(n) ? n : NaN; };
+const xlExp = v => {
+  if (v instanceof Date && !Number.isNaN(+v)) return `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}`;
+  if (typeof v === 'number' && v > 20000 && v < 80000) { const d = new Date(Math.round((v - 25569) * 86400e3)); return xlExp(new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); }
+  return parseExpiry(v);
+};
 export async function openPurchaseEdit(sb, id, { onSaved, uploadFiles } = {}) {
   const ui = shell('Edit purchase bill', 'Admin only · every detail can change · stock, cost, payments and the distributor balance are corrected automatically');
   const { data: L, error } = await sb.rpc('purchase_edit_load', { p_invoice: id });
@@ -276,6 +290,11 @@ export async function openPurchaseEdit(sb, id, { onSaved, uploadFiles } = {}) {
       <div class="be-f"><label for="bePrinted">Net amount on bill (₹) <em>· to cross-check</em></label><input id="bePrinted" type="number" min="0" step="0.01" value="${inv.printed_total ?? ''}" placeholder="As printed"></div>
     </div>
     <h4 class="be-sub">Medicines <em>· quantities in packs · rate before GST · discount in ₹ or % (e.g. 5%)</em></h4>
+    <div class="be-xl">
+      <button type="button" class="be-btn sm" id="beXlExport" title="All medicine lines of this bill in an Excel sheet">${XL_DOWN}<span>Export lines to Excel</span></button>
+      <label class="be-btn sm be-xl-up" for="beXlFile" title="Upload the changed sheet: the changes are put into this form for you to check">${XL_UP}<span>Bulk update from Excel</span></label><input id="beXlFile" type="file" accept=".xlsx,.xls" hidden>
+      <span class="be-hint">Export → change the sheet → upload → check the highlighted lines → <b>Save changes</b>.</span>
+    </div>
     <div id="beLines" class="be-lines"></div>
     <div class="be-add"><label for="beAddMed">${I.plus}<span>Add medicine</span></label><input id="beAddMed" placeholder="Type a medicine name"></div>
     <div class="be-grid be-pay">
@@ -390,6 +409,164 @@ export async function openPurchaseEdit(sb, id, { onSaved, uploadFiles } = {}) {
     q(`#beLines .be-line[data-i="${S.lines.length - 1}"] [data-k="batch_no"]`)?.focus();
   }, { min: 2, limit: 12 });
   drawLines(); drawPays();
+
+  // ---------------------------------------------------------------- Excel export / bulk update of the lines (v97)
+  const discText = x => { const v = String(x.discount ?? '').trim(); return v === '' || v === '0' ? '' : v; };
+  q('#beXlExport').onclick = () => {
+    if (!window.XLSX) return ui.msg('The Excel tool did not load. Check the internet connection and refresh the page.');
+    const X = window.XLSX, wb = X.utils.book_new();
+    const aoa = [XL_HEAD, ...S.lines.map((x, i) => {
+      const pk = num(x.pack) || 1, sold = num(x.sold_base);
+      return [x.purchase_item_id || '', i + 1, `${x.name}${x.strength ? ` ${x.strength}` : ''}`, x.batch_no || '', expiryShow(parseExpiry(x.expiry_text ?? x.expiry) || x.expiry),
+        pk, num(x.qty), num(x.free_qty) || 0, x.price === '' ? '' : num(x.price), discText(x), x.tax_rate === '' ? '' : num(x.tax_rate), x.mrp === '' || x.mrp == null ? '' : num(x.mrp),
+        x.hsn || '', net(x), sold || 0, sold > 0 ? Math.ceil(sold / pk) : '', ''];
+    })];
+    const ws = X.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [38, 5, 32, 14, 14, 7, 11, 11, 11, 16, 7, 11, 10, 11, 10, 16, 9].map(wch => ({ wch }));
+    ws['!autofilter'] = { ref: `A1:Q${aoa.length}` };
+    X.utils.book_append_sheet(wb, ws, 'Bill lines');
+    const g = X.utils.aoa_to_sheet([['How to bulk-update this purchase bill'],
+      ['1. Change the values: Batch, Expiry (MM/YY, e.g. 06/28), Pack, Qty (packs), Free (packs), Rate / pack (before GST), Discount (₹ amount or a % like 5%), GST %, MRP / pack, HSN.'],
+      ['2. Keep the Line ID — it tells which line is which. Lines you do not change stay as they are.'],
+      ['3. To add a medicine, add a line with an empty Line ID and the medicine name exactly as in Medicines.'],
+      ['4. To remove a line, type Yes in Remove. Lines whose stock is already sold cannot be removed, and their Pack cannot change.'],
+      ['5. Qty cannot be less than “Lowest Qty (packs)” — that stock is already sold.'],
+      ['6. Purchases → open the bill → Edit → “Bulk update from Excel” → choose this file → check the changes → Save changes (with a reason).'],
+      ['Net, Sold units and Lowest Qty are for reading only. Bill discount, freight, payments and invoice details are changed in the form.']]);
+    g['!cols'] = [{ wch: 120 }];
+    X.utils.book_append_sheet(wb, g, 'How to update');
+    X.writeFile(wb, `Purchase_${String(q('#beNo').value || inv.supplier_invoice_no || 'bill').replace(/[^\w.-]+/g, '_')}_lines.xlsx`);
+    ui.msg('');
+  };
+  const xlRead = async file => {
+    const wb = window.XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+    const sh = wb.Sheets[wb.SheetNames[0]];
+    const raw = sh ? window.XLSX.utils.sheet_to_json(sh, { header: 1, defval: '', raw: true }) : [];
+    if (raw.length < 2) throw new Error('The sheet has no lines below the heading row.');
+    const head = raw[0].map(v => String(v ?? '').trim().toLowerCase());
+    const ix = Object.fromEntries(Object.entries(XL_KEYS).map(([k, names]) => [k, head.findIndex(h => names.includes(h))]));
+    const miss = ['med', 'batch', 'exp', 'qty', 'price'].filter(k => ix[k] < 0);
+    if (miss.length) throw new Error(`Columns missing in the sheet: ${miss.map(k => XL_KEYS[k][0]).join(', ')}. Use “Export lines to Excel” and change that sheet.`);
+    const out = [];
+    for (let i = 1; i < raw.length; i++) {
+      const c = raw[i]; if (!c.some(v => String(v ?? '').trim() !== '')) continue;
+      const get = k => ix[k] >= 0 ? c[ix[k]] : undefined;
+      out.push({ line: i + 1, id: String(get('id') ?? '').trim() || null, med: String(get('med') ?? '').trim(), batch: String(get('batch') ?? '').trim(),
+        expRaw: get('exp'), exp: xlExp(get('exp')), pack: get('pack'), qty: get('qty'), free: get('free'), price: get('price'), disc: get('disc'), gst: get('gst'), mrp: get('mrp'), hsn: get('hsn'),
+        remove: /^(y|yes|true|1|remove|delete)$/i.test(String(get('remove') ?? '').trim()) });
+    }
+    return out;
+  };
+  const lc = v => String(v ?? '').trim().toLowerCase();
+  const fullName = x => `${x.name}${x.strength ? ` ${x.strength}` : ''}`;
+  const xlPlan = async rows => {
+    const byId = new Map(S.lines.filter(x => x.purchase_item_id).map((x, i) => [x.purchase_item_id, x]));
+    const byKey = new Map(S.lines.map(x => [`${lc(fullName(x))}|${lc(x.batch_no)}`, x]));
+    const seen = new Set(), plan = [];
+    const unknown = [...new Set(rows.filter(r => !r.remove && !(r.id && byId.get(r.id)) && !byKey.get(`${lc(r.med)}|${lc(r.batch)}`)).map(r => r.med).filter(Boolean))];
+    const meds = new Map();
+    for (const name of unknown) {   // new lines: the medicine must already exist (exact name, or name + strength)
+      const { data } = await sb.rpc('edit_medicine_search', { p_q: name, p_in_stock: false });
+      const hit = (data || []).find(m => lc(`${m.name}${m.strength ? ` ${m.strength}` : ''}`) === lc(name) || lc(m.name) === lc(name));
+      if (hit) meds.set(lc(name), hit);
+    }
+    for (const r of rows) {
+      const probs = [];
+      let x = r.id ? byId.get(r.id) : byKey.get(`${lc(r.med)}|${lc(r.batch)}`);
+      if (r.id && !x) probs.push('Line ID not found in this bill (clear it to add a new line)');
+      if (x) { if (seen.has(x)) { plan.push({ r, kind: 'error', probs: ['This line appears twice in the sheet'] }); continue; } seen.add(x); }
+      const sold = x ? num(x.sold_base) : 0, used = !!(x && x.used && x.purchase_item_id);
+      if (r.remove) {
+        if (!x) probs.push('Remove = Yes, but the line is not in this bill');
+        else if (used) probs.push(`${qtyFmt(sold)} unit(s) already sold — this line cannot be removed`);
+        plan.push({ r, x, kind: probs.length ? 'error' : 'remove', probs }); continue;
+      }
+      const v = { batch_no: r.batch, expiry: r.exp, pack: r.pack === undefined || String(r.pack).trim() === '' ? (x ? num(x.pack) : 1) : xlNum(r.pack),
+        qty: xlNum(r.qty), free_qty: r.free === undefined || String(r.free).trim() === '' ? 0 : xlNum(r.free), price: xlNum(r.price),
+        discount: String(r.disc ?? '').trim(), tax_rate: r.gst === undefined ? (x ? num(x.tax_rate) : NaN) : xlNum(r.gst),
+        mrp: r.mrp === undefined || String(r.mrp).trim() === '' ? '' : xlNum(r.mrp), hsn: r.hsn === undefined ? (x?.hsn || '') : String(r.hsn ?? '').trim() };
+      if (!x && !meds.get(lc(r.med))) probs.push(r.med ? `“${r.med}” is not in Medicines — add it there first, or type its exact name` : 'Medicine is empty');
+      if (x && r.med && lc(r.med) !== lc(fullName(x)) && lc(r.med) !== lc(x.name)) probs.push('To change the medicine of a line use “Change medicine” in the form');
+      if (!v.batch_no) probs.push('Batch is empty');
+      if (!v.expiry) probs.push(`Expiry “${String(r.expRaw ?? '')}” is not valid (type MM/YY, e.g. 06/28)`);
+      if (!(v.pack >= 1)) probs.push('Pack must be 1 or more');
+      if (!(v.qty > 0)) probs.push('Qty must be more than 0');
+      if (!(v.free_qty >= 0)) probs.push('Free must be 0 or more');
+      if (!(v.price >= 0)) probs.push('Rate must be 0 or more');
+      if (!(v.tax_rate >= 0 && v.tax_rate <= 40)) probs.push('GST % must be 0 to 40');
+      if (v.mrp !== '' && !(v.mrp >= 0)) probs.push('MRP must be a number');
+      if (v.discount !== '' && !/^\d+(\.\d+)?%?$/.test(v.discount.replace(/[₹,\s]/g, ''))) probs.push('Discount must be a ₹ amount or a % like 5%');
+      v.discount = v.discount.replace(/[₹,\s]/g, '');
+      if (used && x && v.pack !== num(x.pack)) probs.push('Stock from this line is already sold — the pack cannot change');
+      if (x && sold > 0 && v.qty * (v.pack || 1) + (v.free_qty || 0) * (v.pack || 1) < sold) probs.push(`${qtyFmt(sold)} unit(s) already sold — Qty cannot be less than ${qtyFmt(Math.ceil(sold / (v.pack || 1)))} pack(s)`);
+      if (probs.length) { plan.push({ r, x, kind: 'error', probs }); continue; }
+      if (!x) { plan.push({ r, kind: 'add', v, m: meds.get(lc(r.med)) }); continue; }
+      const ch = [];
+      const cmp = (label, a, b, isNum = true) => { if (isNum ? Math.abs(num(a) - num(b)) > 0.0005 || (a === '' && b !== '') || (b === '' && a !== '') : lc(a) !== lc(b)) ch.push([label, a, b]); };
+      cmp('Batch', x.batch_no, v.batch_no, false);
+      const curExp = parseExpiry(x.expiry_text ?? x.expiry) || String(x.expiry || '').slice(0, 10);
+      if (curExp !== v.expiry) ch.push(['Expiry', expiryShow(curExp), expiryShow(v.expiry)]);
+      cmp('Pack', x.pack, v.pack); cmp('Qty', x.qty, v.qty); cmp('Free', num(x.free_qty), v.free_qty); cmp('Rate', x.price, v.price);
+      if (lc(discText(x)) !== lc(v.discount) && !(discOf(x) === discOf({ ...x, ...v }))) ch.push(['Discount', discText(x) || '0', v.discount || '0']);
+      cmp('GST %', x.tax_rate, v.tax_rate); cmp('MRP', x.mrp ?? '', v.mrp); cmp('HSN', x.hsn || '', v.hsn, false);
+      if (ch.length) plan.push({ r, x, kind: 'change', v, ch });
+    }
+    return plan;
+  };
+  const xlPreview = plan => new Promise(resolve => {
+    const d = document.createElement('dialog');
+    d.className = 'be-dlg be-xl-dlg';
+    const errs = plan.filter(p => p.kind === 'error'), okp = plan.filter(p => p.kind !== 'error');
+    const n = k => plan.filter(p => p.kind === k).length;
+    const row = p => `<tr class="k-${p.kind}"><td>${p.r.line}</td><td class="c-what">${{ change: 'Change', add: 'New line', remove: 'Remove', error: 'Problem' }[p.kind]}</td>
+      <td><b>${esc(p.x ? fullName(p.x) : p.r.med)}</b><small>Batch ${esc(p.x?.batch_no || p.r.batch || '—')}</small></td>
+      <td>${p.kind === 'error' ? `<span class="be-err">${esc(p.probs.join(' · '))}</span>`
+        : p.kind === 'add' ? `Qty ${esc(p.v.qty)} × ${esc(p.v.pack)} · Exp ${esc(expiryShow(p.v.expiry))} · Rate ${esc(p.v.price)} · GST ${esc(p.v.tax_rate)}%`
+        : p.kind === 'remove' ? 'The line and its unsold stock are removed'
+        : p.ch.map(([l, a, b]) => `<span class="be-chg-i"><b>${esc(l)}</b> ${esc(String(a ?? '') || '—')} → <ins>${esc(String(b ?? '') || '—')}</ins></span>`).join(' ')}</td></tr>`;
+    d.innerHTML = `<form method="dialog" class="be-xl-form"><h3>Bulk update from Excel</h3>
+      <p>${n('change')} line(s) to change · ${n('add')} new · ${n('remove')} to remove${errs.length ? ` · <b class="be-err">${errs.length} with problems</b>` : ''}. Lines that are the same are left as they are.</p>
+      ${errs.length ? '<p class="be-note">Fix the lines marked “Problem” in the sheet and upload it again. Nothing is changed while there are problems.</p>' : ''}
+      <div class="be-xl-wrap"><table class="be-xl-table"><colgroup><col style="width:64px"><col style="width:84px"><col style="width:32%"><col></colgroup>
+        <thead><tr><th>Excel row</th><th>What</th><th>Medicine</th><th>Change</th></tr></thead>
+        <tbody>${[...errs, ...okp].map(row).join('') || '<tr><td colspan="4" class="be-empty">No changes found — the sheet is the same as the bill.</td></tr>'}</tbody></table></div>
+      <div class="be-foot"><button type="button" class="be-btn" data-x>Cancel</button><button type="submit" class="be-btn solid" ${errs.length || !okp.length ? 'disabled' : ''}>Put ${okp.length} change(s) into the form</button></div></form>`;
+    document.body.append(d);
+    const done = v => { d.close(); d.remove(); resolve(v); };
+    d.querySelector('[data-x]').onclick = () => done(false);
+    d.oncancel = e => { e.preventDefault(); done(false); };
+    d.querySelector('form').onsubmit = e => { e.preventDefault(); done(true); };
+    d.showModal();
+  });
+  q('#beXlFile').onchange = async e => {
+    const file = e.target.files?.[0]; e.target.value = '';
+    if (!file) return;
+    if (!window.XLSX) return ui.msg('The Excel tool did not load. Check the internet connection and refresh the page.');
+    ui.msg('');
+    let plan;
+    try { plan = await xlPlan(await xlRead(file)); } catch (err) { return ui.msg(err.message || String(err)); }
+    if (!(await xlPreview(plan))) return;
+    const touched = new Set();
+    const rm = new Set(plan.filter(p => p.kind === 'remove').map(p => p.x));
+    for (const p of plan) {
+      if (p.kind === 'change') {
+        Object.assign(p.x, { batch_no: p.v.batch_no, expiry: p.v.expiry, expiry_text: expiryShow(p.v.expiry), pack: p.v.pack, qty: p.v.qty, free_qty: p.v.free_qty,
+          price: p.v.price, discount: p.v.discount, tax_rate: p.v.tax_rate, mrp: p.v.mrp, hsn: p.v.hsn });
+        touched.add(p.x);
+      } else if (p.kind === 'add') {
+        const nl = { key: 'n' + Date.now() + Math.random(), medicine_id: p.m.id, name: p.m.name, strength: p.m.strength, batch_no: p.v.batch_no, expiry: p.v.expiry, expiry_text: expiryShow(p.v.expiry),
+          pack: p.v.pack, qty: p.v.qty, free_qty: p.v.free_qty, price: p.v.price, discount: p.v.discount, tax_rate: p.v.tax_rate, mrp: p.v.mrp, hsn: p.v.hsn };
+        S.lines.push(nl); touched.add(nl);
+      }
+    }
+    S.lines = S.lines.filter(x => !rm.has(x));
+    drawLines();
+    S.lines.forEach((x, i) => { if (touched.has(x)) q(`#beLines .be-line[data-i="${i}"]`)?.classList.add('be-xl-chg'); });
+    const c = plan.filter(p => p.kind === 'change').length, a = plan.filter(p => p.kind === 'add').length;
+    q('#beReason').value ||= 'Bulk update from Excel';
+    ui.msg(`From Excel: ${c} line(s) changed, ${a} added, ${rm.size} removed (highlighted). Check them and press Save changes.`, 'ok');
+    q('#beLines .be-xl-chg')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  };
   ui.form.onsubmit = async e => {
     e.preventDefault(); ui.msg('');
     const reason = q('#beReason').value.trim();

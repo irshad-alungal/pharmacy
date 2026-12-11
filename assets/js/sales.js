@@ -11,6 +11,9 @@ import { friendly } from './ui.js';
 import { showInvoice } from './invoice.js';
 import { openSaleEdit, EDIT_ICON, openPaymentChange, PAY_ICON } from './bill-edit.js';
 import { openAllBills } from './day-close.js';
+import { mountSalesTimeChart } from './sales-time-chart.js';
+import { openMedicineMovement } from './medicine-movement.js';
+import { mountPeriodBar, periodDates, ALL_FROM, firstDataDay, fetchInPieces } from './period-bar.js';
 import { setNotifications } from './brand-shell.js';
 import { searchBox, mountGlobalSearch } from './global-search.js';
 
@@ -79,7 +82,7 @@ const I = {
 };
 const KPI = (cls, ic, label, id) => `<button type="button" class="dz-kpi ${cls} md-kpi" data-kpi="${id}"><span class="dz-kpi-icon">${ic}</span><span class="dz-kpi-body"><span class="dz-kpi-label">${label}</span><strong id="${id}"><span class="dz-skel"></span></strong><small id="${id}Note"></small></span></button>`;
 const PAY = { cash: ['Cash', '#12a01b'], upi: ['UPI', '#1e8fe8'], card: ['Card', '#f5b800'], credit: ['Credit', '#7a4ff0'] };
-const RANGES = { today: 'Today', yesterday: 'Yesterday', '7d': 'Last 7 Days', '30d': 'Last 30 Days', month: 'This Month', lastmonth: 'Last Month', custom: 'Custom' };
+const RANGES = { today: 'Today', yesterday: 'Yesterday', week: 'This Week', '7d': 'Last 7 Days', '30d': 'Last 30 Days', month: 'This Month', lastmonth: 'Last Month', year: 'This Year', all: 'All Time', custom: 'Custom' };
 document.getElementById('ppSearchSlot').innerHTML = searchBox('ppSearch');
 
 let rows = [];          // bills in the selected range
@@ -117,6 +120,12 @@ view.innerHTML = `
 
   <div id="msg" class="md-msg" role="status"></div>
 
+  <div id="periodBar"></div>
+  <section class="pos-card sl-time" id="salesTimeCard">
+    <div class="dl-card-head"><h2>${I.bars}Sales by Time of Day <small>(amount · date · time)</small></h2></div>
+    <p class="dl-muted sl-time-sub">Find the busiest times: each line is one day, the dashed line is the average of the days.</p>
+    <div id="salesTime"></div>
+  </section>
   <div class="sl-grid">
     <section class="pos-card dl-orders ds-list sl-list">
       <div class="dl-card-head ds-list-head">
@@ -156,7 +165,8 @@ view.innerHTML = `
     </section>
 
     <section class="pos-card pur-top sl-top">
-      <div class="dl-card-head"><h2>${I.pill}Top Selling Medicines <small id="topLabel">(by Quantity)</small></h2><button type="button" class="dl-link" id="topAll">View All ${I.chev}</button></div>
+      <div class="dl-card-head"><h2>${I.pill}Top Selling Medicines <small id="topLabel">(by Quantity)</small></h2><button type="button" class="dl-link" id="topAll" title="Every medicine sold between two dates — quantity, amount, stock, fast movers">View All ${I.chev}</button></div>
+      <button type="button" class="pos-btn pos-btn-sm sl-move-btn" id="moveBtn">${I.pill}<span>Medicine sales by date range · fast movers</span></button>
       <div class="dl-table-wrap"><table class="dl-table md-plain pur-top-table sl-top-table"><thead><tr><th class="c-no">#</th><th>Medicine</th><th class="c-r">Qty Sold</th><th class="c-r sl-val">Sales Value</th></tr></thead><tbody id="topRows"><tr><td colspan="4" class="dl-empty">Loading…</td></tr></tbody></table></div>
     </section>
 
@@ -293,14 +303,18 @@ function rangeDates(r) {
   if (r === '30d') return [addDays(t, -29), t];
   if (r === 'month') return [ms, t];
   if (r === 'lastmonth') { const e = addDays(ms, -1); return [e.slice(0, 8) + '01', e]; }
+  if (r === 'week' || r === 'year') return periodDates(r);
+  if (r === 'all') return [ALL_FROM, t];
   return [filt.from || t, filt.to || t];
 }
 async function loadList() {
-  const [from, to] = rangeDates(filt.range);
+  let [from, to] = rangeDates(filt.range);
+  if (filt.range === 'all') from = await firstDataDay(sb, branchId);
   filt.from = from; filt.to = to;
   $('rangeLabel').textContent = `(${filt.range === 'custom' ? (from === to ? dmy(from) : `${dmy(from)} – ${dmy(to)}`) : RANGES[filt.range]})`;
+  periodBar?.set(filt.range, from, to);
   $('rows').innerHTML = '<tr><td colspan="9" class="dl-empty">Loading sales…</td></tr>';
-  try { rows = await rpc('sales_list', { p_from: from, p_to: to }); }
+  try { rows = await fetchInPieces((f, t) => rpc('sales_list', { p_from: f, p_to: t }), from, to); }   // long periods in pieces of 400 days
   catch (e) { rows = []; $('rows').innerHTML = `<tr><td colspan="9" class="dl-empty">${esc(friendly(e))}</td></tr>`; return; }
   const staff = [...new Set(rows.map(r => r.billed_by).filter(Boolean))].sort();
   $('fStaff').innerHTML = '<option value="">Anyone</option>' + staff.map(s => `<option ${s === filt.staff ? 'selected' : ''}>${esc(s)}</option>`).join('');
@@ -716,7 +730,11 @@ $('fReset').onclick = async () => { Object.assign(filt, { pay: '', staff: '', mi
 const goList = async (status = '', range = filt.range) => { $('fStatus').value = status; await setRange(range); draw(); $('rows').closest('.sl-list').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 document.querySelector('.md-kpis').onclick = e => { if (e.target.closest('[data-kpi]')) goList('', 'today'); };
 if (isAdminView) {
-$('topAll').onclick = () => topDialog($('trendRange').value === '7' ? '7' : $('trendRange').value === 'month' ? 'month' : '30');
+// v99.1: every medicine sold between two dates (quantity, amount, profit, stock, days left) — replaces the top-100 list
+const openMove = () => openMedicineMovement({ sb, preset: $('trendRange').value === '7' ? '7' : $('trendRange').value === 'month' ? 'month' : '30', shop: document.title.split('—')[0].trim(),
+  onShowBills: async (name, from, to) => { $('sq').value = name; $('fStatus').value = ''; await setRange('custom', from, to); draw(); $('rows').closest('.sl-list').scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+$('topAll').onclick = openMove;
+$('moveBtn').onclick = openMove;
 $('topRows').onclick = async e => { const tr = e.target.closest('tr[data-med]'); if (!tr) return; $('sq').value = tr.dataset.med; const r = $('trendRange').value; await goList('', r === '7' ? '7d' : r === 'month' ? 'month' : '30d'); };
 $('sumTiles').onclick = e => { if (e.target.closest('[data-goto]')) goList('', 'month'); };
 $('sumMore').onclick = e => { const b = e.target.closest('[data-goto]'); if (b) goList(b.dataset.goto, 'month'); };
@@ -729,6 +747,11 @@ matchMedia('(max-width: 560px)').addEventListener('change', ev => { compact = ev
 // ---------------------------------------------------------------------------
 // Start — ?q=<invoice no. / phone / medicine> (dashboard, customers), ?range=, ?invoice=<id>
 // ---------------------------------------------------------------------------
+// v99: sales amount × date × time of day (last 10 days to start with)
+mountSalesTimeChart($('salesTime'), { sb, branchId, days: 10, storageKey: 'pp_stc_sales' });
+if (location.hash === '#salesTime') setTimeout(() => $('salesTimeCard').scrollIntoView({ block: 'start' }), 600);
+// v98: Today · This Week · This Month · This Year · All Time · Custom date
+var periodBar = mountPeriodBar($('periodBar'), { value: filt.range, onChange: (k, f, t) => setRange(k, f, t) });
 const params = new URLSearchParams(location.search);
 if (params.get('q')) {
   $('sq').value = params.get('q');

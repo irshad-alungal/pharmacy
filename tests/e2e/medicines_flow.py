@@ -115,7 +115,7 @@ with sync_playwright() as p:
     ok('Row menu: Photos opens the photo manager', pg.query_selector('#medicinePhotosDialog[open]') is not None)
     pg.click('#mpClose')
     pg.click('#rows [data-menu]'); pg.click('.md-row-menu [data-act="view"]'); pg.wait_for_timeout(1000)
-    ok('Row menu: View details opens the full profile with batches', 'Current batch stock' in pg.inner_text('#viewContent'))
+    ok('Row menu: View details opens the full profile with batches', 'batches in store' in pg.inner_text('#viewContent').lower())
     pg.click('#viewClose')
 
     # Deactivation request → super admin approves → shows as inactive → activate

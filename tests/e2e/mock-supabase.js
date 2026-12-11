@@ -53,7 +53,8 @@ export function createClient() {
     storage: { from: bucket => ({
       upload: (path, file) => api('storage', { op: 'upload', bucket, path, size: file?.size || 1, type: file?.type }),
       remove: paths => api('storage', { op: 'remove', bucket, paths }),
-      createSignedUrl: (path) => Promise.resolve({ data: { signedUrl: 'data:text/plain,signed:' + encodeURIComponent(path) }, error: null }),
+      // pictures get a real image from the site (so the image viewer can be tested); other files stay a data: text
+      createSignedUrl: (path) => Promise.resolve({ data: { signedUrl: /\.(jpe?g|png|webp)$/i.test(path) ? `${location.origin}/assets/images/brand/logo-horizontal.png?p=${encodeURIComponent(path)}` : 'data:text/plain,signed:' + encodeURIComponent(path) }, error: null }),
       getPublicUrl: path => ({ data: { publicUrl: 'data:text/plain,public:' + encodeURIComponent(path) } }),
       list: async () => ({ data: [], error: null })
     }) },

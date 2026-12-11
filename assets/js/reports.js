@@ -13,7 +13,8 @@ import { printHTML } from './invoice.js';
 import { setNotifications } from './brand-shell.js';
 import { searchBox, mountGlobalSearch } from './global-search.js';
 import { REPORTS } from './report-defs.js';
-import { fmt, fmtDate, totalsOf, downloadPdf, downloadXlsx } from './export.js';
+import { fmt, fmtDate, totalsOf, downloadPdf, downloadXlsx, addSheet, pdfSection, loadExcelJS, saveFile } from './export.js';
+import { mountPeriodBar, firstDataDay, fetchInPieces } from './period-bar.js';
 
 const prof = await mountShell('reports', 'Reports', { layout: 'brand' });
 const $ = id => document.getElementById(id);
@@ -82,21 +83,21 @@ const I = {
 // Report types (tiles) → existing reports
 // ---------------------------------------------------------------------------
 const TYPES = [
-  { k: 'sales', label: 'Sales Report', ic: I.bars, col: 'g', ids: ['sales', 'period', 'medicines', 'topmeds', 'category'] },
+  { k: 'sales', label: 'Sales Report', ic: I.bars, col: 'g', ids: ['sales', 'period', 'medicines', 'topmeds', 'category', 'payments', 'staff', 'hourly'] },
   { k: 'purchase', label: 'Purchase Report', ic: I.cart, col: 'b', ids: ['purchases'] },
-  { k: 'inventory', label: 'Inventory Report', ic: I.box, col: 'p', ids: ['valuation', 'stock', 'expiry'] },
-  { k: 'customer', label: 'Customer Report', ic: I.user, col: 'a', ids: ['customers', 'topcustomers'] },
-  { k: 'distributor', label: 'Distributor Report', ic: I.truck, col: 'b', ids: ['distributors'] },
+  { k: 'inventory', label: 'Inventory Report', ic: I.box, col: 'p', ids: ['valuation', 'stock', 'expiry', 'lowstock'] },
+  { k: 'customer', label: 'Customer Report', ic: I.user, col: 'a', ids: ['customers', 'topcustomers', 'dues'] },
+  { k: 'distributor', label: 'Distributor Report', ic: I.truck, col: 'b', ids: ['distributors', 'payables'] },
   { k: 'expense', label: 'Expense Report', ic: I.wallet, col: 'r', ids: ['expenses'] },
-  { k: 'finance', label: 'Finance Report', ic: I.rupee, col: 'g', ids: ['pnl', 'tax', 'ledger'] },
+  { k: 'finance', label: 'Finance Report', ic: I.rupee, col: 'g', ids: ['pnl', 'tax', 'ledger', 'cashbook'] },
   { k: 'returns', label: 'Returns Report', ic: I.undo, col: 'a', ids: ['returns'] },
   { k: 'custom', label: 'Custom Report', ic: I.sliders, col: 'n', ids: REPORTS.map(r => r.id) }
 ];
 const typeOf = id => (TYPES.find(t => t.k !== 'custom' && t.ids.includes(id)) || TYPES[8]).k;
 const TYPE_CHIP = { sales: ['Sales', 'in'], purchase: ['Purchase', 'blue'], inventory: ['Inventory', 'pu'], customer: ['Customer', 'low'], distributor: ['Distributor', 'blue'], expense: ['Expense', 'out'], finance: ['Finance', 'in'], returns: ['Returns', 'low'], custom: ['Custom', 'off'] };
-const GROUPS = [['Overview', ['period']], ['Sales', ['sales', 'medicines', 'topmeds', 'category', 'customers', 'topcustomers', 'returns']], ['Purchases', ['purchases', 'distributors']], ['Inventory', ['valuation', 'stock', 'expiry']], ['Finance & tax', ['expenses', 'tax', 'pnl', 'ledger']]];
+const GROUPS = [['Overview', ['period']], ['Sales', ['sales', 'payments', 'staff', 'hourly', 'medicines', 'topmeds', 'category', 'customers', 'topcustomers', 'dues', 'returns']], ['Purchases', ['purchases', 'distributors', 'payables']], ['Inventory', ['valuation', 'stock', 'expiry', 'lowstock']], ['Finance & tax', ['expenses', 'cashbook', 'tax', 'pnl', 'ledger']]];
 const defOf = id => REPORTS.find(r => r.id === id);
-const PRESETS = [['today', 'Today'], ['yesterday', 'Yesterday'], ['d7', 'Last 7 Days'], ['week', 'This Week'], ['month', 'This Month'], ['last', 'Last Month'], ['d30', 'Last 30 Days'], ['quarter', 'This Quarter'], ['fy', 'This Financial Year'], ['year', 'This Year']];
+const PRESETS = [['today', 'Today'], ['yesterday', 'Yesterday'], ['d7', 'Last 7 Days'], ['week', 'This Week'], ['month', 'This Month'], ['last', 'Last Month'], ['d30', 'Last 30 Days'], ['quarter', 'This Quarter'], ['fy', 'This Financial Year'], ['year', 'This Year'], ['all', 'All Time']];
 function presetRange(k) {
   const t = todayIso();
   const [y, m] = t.split('-').map(Number);
@@ -153,8 +154,11 @@ $('view').innerHTML = `
           <div class="dl-pop-foot"><button type="button" class="pos-btn pos-btn-sm" id="rangeCancel">Cancel</button><button type="button" class="pos-btn pos-btn-sm pos-btn-solid" id="rangeApply">Apply</button></div>
         </div></div>
       <button type="button" class="pos-btn pos-btn-solid" id="gen">${I.play}<span>Generate Report</span></button>
+      <button type="button" class="pos-btn rp-full-btn" id="fullBtn" title="Every report for the period in one Excel workbook or one PDF">${I.download}<span>Download full report</span></button>
       <div class="dl-pop-anchor"><button type="button" class="pos-btn" id="exportBtn" aria-expanded="false">${I.download}<span>Export</span></button>
         <div class="dl-pop md-menu ds-menu rp-export" id="exportMenu" hidden>
+          <button type="button" data-exp="fullxls">${I.sheet}<span><b>Full report — all data (Excel)</b></span></button>
+          <button type="button" data-exp="fullpdf">${I.pdf}<span><b>Full report — all data (PDF)</b></span></button>
           <button type="button" data-exp="ovpdf">${I.pdf}<span>Report overview (PDF)</span></button>
           <button type="button" data-exp="ovxls">${I.sheet}<span>Report overview (Excel)</span></button>
           <button type="button" data-exp="daily">${I.bars}<span>Daily sales, purchases &amp; expenses (Excel)</span></button>
@@ -164,6 +168,7 @@ $('view').innerHTML = `
     </div>
   </section>
 
+  <div id="periodBar"></div>
   <section class="rp-types" id="types" role="tablist" aria-label="Report types">
     ${TYPES.map((t, i) => `<button type="button" role="tab" class="rp-type ${t.col}${i >= 4 ? ' rp-more-only' : ''}" data-type="${t.k}"><span class="rp-type-ic">${t.ic}</span><span>${t.label}</span></button>`).join('')}
     <button type="button" class="rp-type n rp-more-btn" id="typesMore"><span class="rp-type-ic">${I.grid}</span><span>More</span></button>
@@ -269,6 +274,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closePops();
 
 // header date range
 function paintRange() {
+  periodBar?.set(rangeKey, rangeFrom, rangeTo);
   $('rangeLabel').textContent = compact && rangeFrom !== rangeTo ? `${dm(rangeFrom)} – ${dm(rangeTo)}` : rangeText(rangeFrom, rangeTo);
   const k = PRESETS.find(p => p[0] === rangeKey);
   $('ovLabel').textContent = `(${k ? k[1] : rangeText(rangeFrom, rangeTo)})`;
@@ -282,6 +288,7 @@ function openRange() {
 $('presets').addEventListener('click', e => {
   const b = e.target.closest('[data-p]'); if (!b) return;
   [rangeFrom, rangeTo] = presetRange(b.dataset.p); rangeKey = b.dataset.p;
+  if (b.dataset.p === 'all') { closePops(); return setAllTime(); }
   closePops(); paintRange(); loadAll();
 });
 $('rangeCancel').addEventListener('click', () => closePops());
@@ -599,10 +606,12 @@ async function fetchReport(a) {
   if (d.params.includes('range') && a.from && a.to && a.from > a.to) throw new Error('The From date cannot be after the To date.');
   if (d.params.includes('days') && (!Number.isInteger(+a.days) || +a.days < 0 || +a.days > 3650)) throw new Error('Enter an expiry window between 0 and 3650 days.');
   const args = {};
-  if (d.params.includes('range')) { args.p_from = d.dates ? (a.from || '2000-01-01') : (a.from || null); args.p_to = d.dates ? (a.to || todayIso()) : (a.to || null); }
+  if (d.params.includes('range')) { args.p_from = d.dates ? (a.from || (d.pieces ? await firstDataDay(sb, prof.branch_id) : '2000-01-01')) : (a.from || null); args.p_to = d.dates ? (a.to || todayIso()) : (a.to || null); }
   if (d.params.includes('bucket')) args.p_bucket = a.bucket || 'day';
   if (d.params.includes('days')) args.p_days = +a.days;
-  let rows = await rpc(d.rpc, args);
+  let rows = d.pieces && args.p_from && args.p_to && daysBetween(args.p_from, args.p_to) > d.pieces
+    ? await fetchInPieces((f, t) => rpc(d.rpc, { ...args, p_from: f, p_to: t }), args.p_from, args.p_to, d.pieces)   // v98: long periods in pieces
+    : await rpc(d.rpc, args);
   rows = Array.isArray(rows) ? rows : [];
   if (d.post) rows = d.post(rows);
   const period = periodText(d, a) + (d.params.includes('bucket') ? ` · Grouped by ${args.p_bucket}` : '');
@@ -701,8 +710,8 @@ $('quick').addEventListener('click', e => { const b = e.target.closest('[data-qu
 // ---------------------------------------------------------------------------
 // Header export: overview / daily / categories
 // ---------------------------------------------------------------------------
-function overviewReport() {
-  const c = ov?.current || {}, p = ov?.previous || {}, s = ov?.stock || {};
+function overviewReport(O = ov, rf = rangeFrom, rt = rangeTo) {
+  const c = O?.current || {}, p = O?.previous || {}, s = O?.stock || {};
   const has = v => v !== null && v !== undefined;
   const rows = [];
   const add = (label, cur, prev, kind = 'money', style = '') => {
@@ -726,8 +735,8 @@ function overviewReport() {
   add('Batches expiring in 90 days (now)', s.near_expiry_batches, undefined, 'count'); add('Stock value at cost (now)', s.stock_value, undefined);
   const def = { id: 'overview', title: 'Report overview', note: 'Change: vs the previous period of the same length (profit margin in percentage points). Net profit is an estimate using real batch costs.', params: ['range'],
     cols: [{ k: 'label', l: 'Particulars', t: 'text', w: 4 }, { k: 'cur', l: 'This period', t: 'text', w: 1.7 }, { k: 'prev', l: 'Previous period', t: 'text', w: 1.7 }, { k: 'change', l: 'Change', t: 'text', w: 1.1 }] };
-  const len = daysBetween(rangeFrom, rangeTo) + 1;
-  return { def, rows, meta: { shop, subtitle: `${rangeText(rangeFrom, rangeTo)} · compared with ${rangeText(addDays(rangeFrom, -len), addDays(rangeFrom, -1))}`, generated: nowLabel(), stamp: todayIso() } };
+  const len = daysBetween(rf, rt) + 1;
+  return { def, rows, meta: { shop, subtitle: `${rangeText(rf, rt)} · compared with ${rangeText(addDays(rf, -len), addDays(rf, -1))}`, generated: nowLabel(), stamp: todayIso() } };
 }
 $('exportMenu').addEventListener('click', async e => {
   const b = e.target.closest('[data-exp]'); if (!b) return;
@@ -739,7 +748,8 @@ $('exportMenu').addEventListener('click', async e => {
       const rep = overviewReport();
       if (k === 'print') return printOverview(rep);
       await doExport(rep, k === 'ovpdf' ? 'pdf' : 'xls');
-    } else if (k === 'daily') await quickExport({ id: 'period', from: rangeFrom, to: rangeTo, bucket: 'day' }, 'xls');
+    } else if (k === 'fullxls' || k === 'fullpdf') return openFullReport(k === 'fullpdf' ? 'pdf' : 'xlsx');
+    else if (k === 'daily') await quickExport({ id: 'period', from: rangeFrom, to: rangeTo, bucket: 'day' }, 'xls');
     else if (k === 'cats') await quickExport({ id: 'category', from: rangeFrom, to: rangeTo }, 'xls');
     if (k !== 'daily' && k !== 'cats') toast('Download prepared.');
   } catch (err) { toast(friendly(err), true); }
@@ -753,6 +763,102 @@ function printOverview(rep) {
     ${catRows ? `<h2>Sales by category</h2><table><thead><tr><th>Category</th><th class="n">Share</th><th class="n">Sales</th></tr></thead><tbody>${catRows}</tbody></table>` : ''}
     <h2>Key insights</h2><ul>${ins}</ul>`, 'Reports overview', 'a4');
 }
+
+// ---------------------------------------------------------------------------
+// v98 · Full report: every report for the period in one Excel workbook (one sheet each, with a summary sheet)
+// or one PDF (cover page with the overview and contents, then every report). Reports a role may not see are skipped.
+// ---------------------------------------------------------------------------
+const FULL_SKIP = new Set(['topcustomers', 'topmeds']);   // already inside Customer-wise / Medicine-wise
+async function overviewFor(f, t) {
+  if (has29 && daysBetween(f, t) <= 1830) { try { return await rpc('reports_overview', { p_from: f, p_to: t }); } catch (e) { if (!missing(e)) throw e; } }
+  return overviewFallback(f, t);
+}
+function openFullReport(fmtWanted = 'xlsx') {
+  let pf = rangeFrom, pt = rangeTo, pk = ['today', 'week', 'month', 'year', 'all'].includes(rangeKey) ? rangeKey : 'custom';
+  const secs = GROUPS.flatMap(([g, ids]) => ids.filter(id => !FULL_SKIP.has(id)).map(id => ({ g, id })));
+  dlg(`<h3 class="rt-dlg-title">${I.download} Download full report</h3>
+    <p class="dl-muted rp-full-sub">All your data for the chosen period in one file — sales, purchases, stock, customers, distributors, expenses, cash, tax and profit.</p>
+    <div id="fullBar"></div>
+    <div class="rp-full-fmt" role="radiogroup" aria-label="File type">
+      <label><input type="radio" name="ffmt" value="xlsx" ${fmtWanted === 'xlsx' ? 'checked' : ''}><span>${I.sheet}<b>Excel workbook</b><small>One sheet per report + summary · best to filter and total</small></span></label>
+      <label><input type="radio" name="ffmt" value="pdf" ${fmtWanted === 'pdf' ? 'checked' : ''}><span>${I.pdf}<b>PDF document</b><small>Cover page, overview and every report · best to print or share</small></span></label>
+    </div>
+    <div class="rp-full-head"><b>Reports to include</b><span><button type="button" class="dl-link" data-all="1">Select all</button> · <button type="button" class="dl-link" data-all="0">Clear</button></span></div>
+    <div class="rp-full-secs">
+      <label class="rp-full-ov"><input type="checkbox" data-sec="overview" checked><span>Report overview (summary &amp; comparison)</span></label>
+      ${GROUPS.map(([g, ids]) => `<fieldset><legend>${esc(g)}</legend>${ids.filter(id => !FULL_SKIP.has(id)).map(id => `<label><input type="checkbox" data-sec="${id}" checked><span>${esc(defOf(id).title)}</span></label>`).join('')}</fieldset>`).join('')}
+    </div>
+    <div class="rp-full-prog" id="fullProg" hidden><i id="fullBarFill"></i></div>
+    <p class="reports-message rp-msg" id="fullMsg" role="status" aria-live="polite"></p>
+    <div class="rp-gen-acts"><button type="button" class="pos-btn" data-cancel>Close</button><button type="button" class="pos-btn pos-btn-solid" id="fullGo">${I.download}<span>Download</span></button></div>`);
+  const P = $('puPanel');
+  const bar = mountPeriodBar($('fullBar'), { value: pk, from: pf, to: pt, onChange: async (k, f, t) => { pk = k; if (k === 'all') { pf = await firstDataDay(sb, prof.branch_id); pt = todayIso(); } else { pf = f; pt = t; } } });
+  if (pk === 'custom') bar.set('custom', pf, pt);
+  P.onclick = e => {
+    const a = e.target.closest('[data-all]'); if (a) P.querySelectorAll('[data-sec]').forEach(c => { c.checked = a.dataset.all === '1'; });
+    if (e.target.closest('[data-cancel]')) $('puDlg').close();
+  };
+  $('fullGo').onclick = async () => {
+    const chosen = [...P.querySelectorAll('[data-sec]:checked')].map(c => c.dataset.sec);
+    const kind = P.querySelector('[name="ffmt"]:checked').value;
+    if (!chosen.length) { $('fullMsg').textContent = 'Choose at least one report.'; $('fullMsg').className = 'reports-message rp-msg error'; return; }
+    if (pk === 'all') { pf = await firstDataDay(sb, prof.branch_id); pt = todayIso(); }
+    $('fullGo').disabled = true; $('fullProg').hidden = false;
+    const say = (t, cls = '') => { $('fullMsg').textContent = t; $('fullMsg').className = `reports-message rp-msg ${cls}`; };
+    const step = (i, n) => { $('fullBarFill').style.width = `${Math.round(i / n * 100)}%`; };
+    const done = [], failed = [];
+    let overview = null;
+    try {
+      const total = chosen.length + 1;
+      let i = 0;
+      if (chosen.includes('overview')) { say('Preparing the overview…'); try { overview = overviewReport(await overviewFor(pf, pt), pf, pt); } catch (e) { failed.push(['Report overview', friendly(e)]); } step(++i, total); }
+      for (const id of chosen.filter(x => x !== 'overview')) {
+        const d = defOf(id);
+        say(`Preparing ${d.title}… (${i + 1} of ${chosen.length})`);
+        try { done.push(await fetchReport({ id, from: pf, to: pt, bucket: daysBetween(pf, pt) > 92 ? 'month' : 'day', days: 90 })); }
+        catch (e) { failed.push([d.title, friendly(e)]); }
+        step(++i, total);
+      }
+      say(kind === 'pdf' ? 'Making the PDF…' : 'Making the Excel workbook…');
+      const period = rangeText(pf, pt), stamp = pf === pt ? pf : `${pf}_to_${pt}`;
+      const contents = { id: 'contents', title: 'Contents', params: [], cols: [{ k: 'n', l: '#', t: 'int', w: 0.5 }, { k: 'title', l: 'Report', t: 'text', w: 4 }, { k: 'period', l: 'Period', t: 'text', w: 3 }, { k: 'rows', l: 'Rows', t: 'int', w: 0.8 }, { k: 'note', l: 'Note', t: 'text', w: 3 }] };
+      const crow = [...(overview ? [{ title: 'Report overview', period: overview.meta.subtitle, rows: overview.rows.length, note: '' }] : []), ...done.map(r => ({ title: r.def.title, period: r.meta.subtitle, rows: r.rows.length, note: r.rows.length ? '' : 'No data in this period' })), ...failed.map(([t, why]) => ({ title: t, period: '', rows: null, note: `Not included: ${why}` }))].map((r, k) => ({ n: k + 1, ...r }));
+      const meta = { shop, subtitle: `Full report · ${period}`, generated: nowLabel(), stamp };
+      if (kind === 'xlsx') {
+        const E = await loadExcelJS(), wb = new E.Workbook(); wb.creator = shop; wb.created = new Date();
+        const ws = addSheet(wb, { ...contents, title: 'Summary', note: `Full report of ${shop} for ${period}. Each report is on its own sheet (tabs below).` }, crow, meta, 'Summary');
+        ws.getColumn(2).width = 46;
+        if (overview) addSheet(wb, overview.def, overview.rows, overview.meta, 'Overview');
+        for (const r of done) addSheet(wb, r.def, r.rows, r.meta, r.def.title);
+        const buf = await wb.xlsx.writeBuffer();
+        saveFile(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `Full-report-${stamp}.xlsx`);
+      } else {
+        const { jsPDF } = await import('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/+esm');
+        const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+        pdfSection(doc, { ...contents, title: 'Full business report', note: 'Contents of this document. Each report starts on a new page.' }, crow, meta);
+        if (overview) pdfSection(doc, overview.def, overview.rows, overview.meta, { newPage: true });
+        for (const r of done) pdfSection(doc, r.def, r.rows, r.meta, { newPage: true });
+        const n = doc.getNumberOfPages();
+        for (let p = 1; p <= n; p++) { doc.setPage(p); const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(110); doc.text(`${shop} · Full report · ${period}`, 12, H - 6); doc.text(`Page ${p} of ${n}`, W - 12, H - 6, { align: 'right' }); doc.setTextColor(0); }
+        saveFile(new Blob([doc.output('arraybuffer')], { type: 'application/pdf' }), `Full-report-${stamp}.pdf`);
+      }
+      step(1, 1);
+      say(`Downloaded: ${done.length + (overview ? 1 : 0)} report(s)${failed.length ? ` · ${failed.length} not included (see the Summary / Contents)` : ''}.`, failed.length ? '' : 'success');
+    } catch (e) { say(`The full report could not be made: ${friendly(e)}`, 'error'); }
+    finally { $('fullGo').disabled = false; }
+  };
+}
+$('fullBtn').addEventListener('click', () => openFullReport('xlsx'));
+async function setAllTime() {
+  rangeFrom = await firstDataDay(sb, prof.branch_id); rangeTo = todayIso(); rangeKey = 'all';
+  paintRange(); loadAll();
+}
+// Today · This Week · This Month · This Year · All Time · Custom date
+var periodBar = mountPeriodBar($('periodBar'), { value: rangeKey, onChange: async (k, f, t) => {
+  if (k === 'all') return setAllTime();
+  rangeFrom = f; rangeTo = t; rangeKey = k === 'custom' ? 'custom' : k;
+  paintRange(); loadAll();
+} });
 
 // ---------------------------------------------------------------------------
 // Notifications, load, resize

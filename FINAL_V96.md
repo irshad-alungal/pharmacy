@@ -81,3 +81,9 @@ The ⋯ menu now floats above the page next to its button. It opens upward when 
   - mrp_history_flow: 34/34 pass
   - initial_stock_bulk_flow: 22/22 pass, uploading real Excel files
 - **Full browser test suite:** all 41 suites pass. Three older tests had date and rounding problems around midnight; they were fixed and re-run.
+
+## 96.1 · Fix: the site kept showing the old version after uploading
+- **Cause:** the server had the new files, but browsers (and the installed app window) kept using their saved copies of the old JavaScript / CSS.
+- **`.htaccess` (new):** browsers now check with the server on every visit for pages, scripts and styles. When nothing changed it is a quick "not changed" answer. Images are still kept for a week.
+- **Every page:** compares its files with `version.json` on the server. If a device still runs older files, it fetches the new ones and reloads once by itself. If you are already working, a "New version is ready — Reload" message shows instead.
+- **Install:** upload the hosting zip. It now contains `.htaccess`. In Hostinger File Manager, turn on "Show hidden files" to see it. If you already have a `.htaccess` with your own rules, add these lines to it instead of replacing it.

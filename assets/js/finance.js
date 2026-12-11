@@ -13,6 +13,7 @@ import { printHTML } from './invoice.js';
 import { openDayClose, openAllBills } from './day-close.js';
 import { setNotifications } from './brand-shell.js';
 import { searchBox, mountGlobalSearch } from './global-search.js';
+import { mountPeriodBar, periodDates, ALL_FROM, periodText, firstDataDay, fetchInPieces } from './period-bar.js';
 
 const prof = await mountShell('finance', 'Finance', { layout: 'brand' });
 const $ = id => document.getElementById(id);
@@ -84,7 +85,7 @@ const CAT_RULES = [[/rent|lease/i, '#12a01b'], [/salar|wage|staff|payroll/i, '#1
 const EXTRA = ['#0e9488', '#f08a24', '#3b5bdb', '#d6336c', '#5c940d'];
 const catCol = n => (CAT_RULES.find(([re]) => re.test(n || '')) || [0, EXTRA[[...String(n || 'x')].reduce((a, c) => a + c.charCodeAt(0), 0) % EXTRA.length]])[1];
 const KPI = (cls, ic, label, id) => `<button type="button" class="dz-kpi ${cls} md-kpi" data-kpi="${id}"><span class="dz-kpi-icon">${ic}</span><span class="dz-kpi-body"><span class="dz-kpi-label">${label}</span><strong id="${id}"><span class="dz-skel"></span></strong><small id="${id}Note"></small></span></button>`;
-const PERIODS = { today: 'Today', month: 'This Month', lastmonth: 'Last Month', '3m': 'Last 3 Months', year: 'This Year' };
+const PERIODS = { today: 'Today', week: 'This Week', month: 'This Month', lastmonth: 'Last Month', '3m': 'Last 3 Months', year: 'This Year', all: 'All Time', custom: 'Custom' };
 const TABS = [['ov', 'Overview', I.coins], ['led', 'Ledger', I.ledger], ['rec', 'Customer dues', I.users], ['pay', 'Supplier payables', I.truck], ['hist', 'Receipts & payments', I.swap], ...(canManageOpeningBalances ? [['ob', 'Opening & closing', I.sun]] : [])];
 document.getElementById('ppSearchSlot').innerHTML = searchBox('ppSearch');
 
@@ -205,7 +206,8 @@ const reverse = async (rpc, id, label) => {
 // ---------------------------------------------------------------------------
 // OVERVIEW
 // ---------------------------------------------------------------------------
-const ov = { txns: [], page: 1, period: 'month', filt: { type: '', method: '', kind: '', status: '' }, month: null, prev: null, monthly: [], bal: null, cats: [], dues: [], pays: [] };
+var periodBar = null;
+const ov = { txns: [], page: 1, period: 'month', from: '', to: '', filt: { type: '', method: '', kind: '', status: '' }, month: null, prev: null, monthly: [], bal: null, cats: [], dues: [], pays: [] };
 function periodWin(p) {
   const t = today();
   if (p === 'today') return [t, t];
@@ -213,10 +215,27 @@ function periodWin(p) {
   if (p === 'lastmonth') return [monthStart(t, 1), monthEnd(t, 1)];
   if (p === '3m') return [monthStart(t, 2), t];
   if (p === 'year') return [t.slice(0, 4) + '-01-01', t];
+  if (p === 'week') return periodDates('week');
+  if (p === 'all') return [ALL_FROM, t];
+  if (p === 'custom') return [ov.from || t, ov.to || t];
   return [t, t];
 }
+// v98: the period to compare with — the same length just before (month / year: up to the same day)
+function prevWin(p) {
+  const t = today(), [f, to] = periodWin(p);
+  const shiftY = d => `${Number(d.slice(0, 4)) - 1}${d.slice(4)}`;
+  if (p === 'all') return null;
+  if (p === 'month') { const d = Number(t.slice(8)), le = monthEnd(t, 1); return [monthStart(t, 1), monthStart(t, 1).slice(0, 8) + String(Math.min(d, Number(le.slice(8)))).padStart(2, '0')]; }
+  if (p === 'lastmonth') return [monthStart(t, 2), monthEnd(t, 2)];
+  if (p === 'year') return [shiftY(f), shiftY(to)];
+  const len = Math.round((new Date(to) - new Date(f)) / 864e5) + 1;
+  return [addDays(f, -len), addDays(f, -1)];
+}
+const PREV_LABEL = { today: 'vs. yesterday', week: 'vs. last week', month: 'vs. last month', lastmonth: 'vs. the month before', '3m': 'vs. the 3 months before', year: 'vs. last year', custom: 'vs. the period before' };
+const perLabel = () => ov.period === 'custom' ? periodText('custom', ov.from, ov.to) : PERIODS[ov.period];
 function renderOverviewShell() {
   $('pane-ov').innerHTML = `
+  <div id="periodBar"></div>
   <section class="dz-kpis dl-kpis md-kpis fn-kpis">
     ${KPI('green', I.wallet, 'Total Income (This Month)', 'kInc')}
     ${KPI('rose', I.wallet, 'Total Expenses (This Month)', 'kExp')}
@@ -275,7 +294,7 @@ function renderOverviewShell() {
       <div class="fn-legend"><span><i class="g"></i>Income</span><span><i class="r"></i>Expenses</span></div>
     </section>
     <section class="pos-card rt-reason fn-cat">
-      <div class="dl-card-head"><h2>${I.tag}Expense by Category <small>(This Month)</small></h2></div>
+      <div class="dl-card-head"><h2>${I.tag}Expense by Category <small id="catLabel">(This Month)</small></h2></div>
       <div class="rt-reason-box ex-cat-box">
         <div class="dl-donut rt-donut ex-donut"><svg viewBox="0 0 220 220" id="catDonut" aria-hidden="true"></svg><div class="dl-donut-c"><strong id="catTotal">₹0</strong><span>Total Expenses</span></div></div>
         <div class="rt-legend ex-legend" id="catLegend"></div>
@@ -291,25 +310,41 @@ function renderOverviewShell() {
 }
 async function loadOverview() {
   if (!$('kInc')) renderOverviewShell();
-  const t = today(), d = Number(t.slice(8)), le = monthEnd(t, 1), prevTo = monthStart(t, 1).slice(0, 8) + String(Math.min(d, Number(le.slice(8)))).padStart(2, '0');
-  const [m, p, bal, mo, catRes, dues, pays] = await Promise.all([
-    rpc28('finance_overview', { p_from: monthStart(t), p_to: t }).catch(e => (note(friendly(e), true), null)),
-    rpc28('finance_overview', { p_from: monthStart(t, 1), p_to: prevTo }).catch(() => null),
+  const t = today();
+  const [bal, mo, dues, pays] = await Promise.all([
     rpc28('finance_balances', {}).catch(() => null),
     rpc28('finance_monthly', { p_from: monthStart(t, 11), p_to: t }).catch(() => null),
-    sb.rpc('expense_get_list', { p_from: monthStart(t), p_to: t, p_status: 'posted' }),
     sb.rpc('customer_dues'), sb.rpc('payable_balances')
   ]);
-  Object.assign(ov, { month: m, prev: p, bal, monthly: mo || [], cats: catRes.data || [], dues: dues.data || [], pays: pays.data || [] });
-  renderKpis(); renderBalances(); drawCash(); drawIE(); renderCats(); renderSummary();
+  Object.assign(ov, { bal, monthly: mo || [], dues: dues.data || [], pays: pays.data || [] });
+  renderBalances(); drawCash(); drawIE();
   loadOpeningChart();
-  await loadTxns();
+  await loadPeriod();
   notify();
+}
+// v98: KPIs, expense categories, summary and transactions all follow the chosen period
+async function loadPeriod() {
+  let [from, to] = periodWin(ov.period); const pw = prevWin(ov.period);
+  if (ov.period === 'all') { from = await firstDataDay(sb, prof.branch_id); ov.allFrom = from; }
+  periodBar?.set(ov.period, from, to);
+  if ($('txnPeriod')) { if (!$('txnPeriod').querySelector(`option[value="${ov.period}"]`)) $('txnPeriod').insertAdjacentHTML('beforeend', `<option value="${ov.period}">${esc(PERIODS[ov.period])}</option>`); $('txnPeriod').value = ov.period; }
+  const [m, p, catRes] = await Promise.all([
+    rpc28('finance_overview', { p_from: from, p_to: to }).catch(e => (note(friendly(e), true), null)),
+    pw ? rpc28('finance_overview', { p_from: pw[0], p_to: pw[1] }).catch(() => null) : Promise.resolve(null),
+    sb.rpc('expense_get_list', { p_from: from, p_to: to, p_status: 'posted' })
+  ]);
+  Object.assign(ov, { month: m, prev: p, cats: catRes.data || [] });
+  const L = perLabel();
+  [['kInc', 'Total Income'], ['kExp', 'Total Expenses'], ['kNet', 'Net Profit']].forEach(([id, l]) => { const el = $(id)?.closest('.dz-kpi')?.querySelector('.dz-kpi-label'); if (el) el.textContent = `${l} (${L})`; });
+  if ($('catLabel')) $('catLabel').textContent = `(${L})`;
+  renderKpis(); renderCats(); renderSummary();
+  await loadTxns();
 }
 const netSales = o => num(o?.sales) - num(o?.returns);
 const profit = o => netSales(o) - num(o?.cogs) - num(o?.expenses);
-const vs = (a, b, label = 'vs. last month', goodUp = true) => {
-  if (!b) return a ? `<span class="${goodUp ? 'dz-up' : 'dz-down'}">New</span> · nothing last month` : 'Nothing last month either';
+const vs = (a, b, label = PREV_LABEL[ov.period] || 'vs. last month', goodUp = true) => {
+  if (ov.period === 'all') return 'All records';
+  if (!b) return a ? `<span class="${goodUp ? 'dz-up' : 'dz-down'}">New</span> · nothing ${label.replace(/^vs\. /, '')}` : `Nothing ${label.replace(/^vs\. /, '')} either`;
   const p = (a - b) / Math.abs(b) * 100, good = goodUp ? p >= 0 : p <= 0;
   return `<span class="${good ? 'dz-up' : 'dz-down'}">${p >= 0 ? I.up : I.down}${p >= 0 ? '+' : ''}${p.toFixed(1)}%</span> ${label}`;
 };
@@ -317,12 +352,12 @@ function renderKpis() {
   const m = ov.month, p = ov.prev;
   if (!m) { for (const id of ['kInc', 'kExp', 'kNet', 'kMargin']) { $(id).textContent = '—'; $(id + 'Note').textContent = 'Needs migration 0028'; } return; }
   $('kInc').textContent = rupees0(netSales(m)); $('kIncNote').innerHTML = vs(netSales(m), netSales(p));
-  $('kExp').textContent = rupees0(m.expenses); $('kExpNote').innerHTML = vs(num(m.expenses), num(p?.expenses), 'vs. last month', false);
+  $('kExp').textContent = rupees0(m.expenses); $('kExpNote').innerHTML = vs(num(m.expenses), num(p?.expenses), undefined, false);
   $('kNet').textContent = rupees0(profit(m)); $('kNetNote').innerHTML = vs(profit(m), profit(p));
   const mg = o => netSales(o) ? profit(o) / netSales(o) * 100 : null, a = mg(m), b = mg(p);
   $('kMargin').textContent = a === null ? '—' : `${a.toFixed(1)}%`;
-  $('kMarginNote').innerHTML = a === null || b === null ? 'of net sales' : `<span class="${a >= b ? 'dz-up' : 'dz-down'}">${a >= b ? I.up : I.down}${a >= b ? '+' : ''}${(a - b).toFixed(1)} pp</span> vs. last month`;
-  $('kInc').closest('.dz-kpi').title = `Sales ${rupees0(m.sales)} − returns ${rupees0(m.returns)} (this month, compared with last month up to the same day)`;
+  $('kMarginNote').innerHTML = a === null || b === null ? 'of net sales' : `<span class="${a >= b ? 'dz-up' : 'dz-down'}">${a >= b ? I.up : I.down}${a >= b ? '+' : ''}${(a - b).toFixed(1)} pp</span> ${PREV_LABEL[ov.period] || ''}`;
+  $('kInc').closest('.dz-kpi').title = `Sales ${rupees0(m.sales)} − returns ${rupees0(m.returns)} (${perLabel()})`;
   $('kExp').closest('.dz-kpi').title = `${m.expense_count} posted expense(s): rent, salary, bills… (purchases of stock are not expenses)`;
   $('kNet').closest('.dz-kpi').title = `Income ${rupees0(netSales(m))} − cost of medicines sold ${rupees0(m.cogs)} (FIFO purchase cost) − expenses ${rupees0(m.expenses)}${num(m.cogs_unknown) ? ` · ${m.cogs_unknown} sale line(s) without a purchase cost are counted at ₹0` : ''}`;
   $('kMargin').closest('.dz-kpi').title = 'Net profit ÷ income';
@@ -410,20 +445,20 @@ function renderCats() {
   const C = 2 * Math.PI * 84, gap = parts.length > 1 ? 2 : 0; let off = 0;
   $('catDonut').innerHTML = `<circle cx="110" cy="110" r="84" fill="none" stroke="#eef1f5" stroke-width="32"/>` + parts.map(p => { const len = total ? p.v / total * C : 0, s = len > gap ? `<circle cx="110" cy="110" r="84" fill="none" stroke="${p.col}" stroke-width="32" stroke-dasharray="${len - gap} ${C - len + gap}" stroke-dashoffset="${-off}"><title>${esc(p.n)}: ${rupees0(p.v)}</title></circle>` : ''; off += len; return s; }).join('');
   $('catTotal').textContent = rupees0(total);
-  $('catLegend').innerHTML = parts.map(p => `<a href="expenses.html?q=${encodeURIComponent(p.n === 'Others' ? '' : p.n)}"><i style="background:${p.col}"></i><b>${esc(p.n)}</b><em>${(p.v / total * 100).toFixed(1)}%</em><span>${rupees0(p.v)}</span></a>`).join('') || '<p class="dl-muted">No posted expenses this month.</p>';
+  $('catLegend').innerHTML = parts.map(p => `<a href="expenses.html?q=${encodeURIComponent(p.n === 'Others' ? '' : p.n)}"><i style="background:${p.col}"></i><b>${esc(p.n)}</b><em>${(p.v / total * 100).toFixed(1)}%</em><span>${rupees0(p.v)}</span></a>`).join('') || '<p class="dl-muted">No posted expenses in this period.</p>';
 }
 function renderSummary() {
   const m = ov.month;
   if (!m) { $('sumTiles').innerHTML = '<p class="dl-muted">Needs migration 0028.</p>'; return; }
   const inc = netSales(m), pr = profit(m);
   $('sumTiles').innerHTML = `
-    <div class="g"><b>${rupees0(inc)}</b><span>Total Income<br>(This Month)</span></div>
-    <div class="fn-r"><b>${rupees0(m.expenses)}</b><span>Total Expenses<br>(This Month)</span></div>
-    <div class="a"><b>${rupees0(pr)}</b><span>Net Profit<br>(This Month)</span></div>
-    <div class="p"><b>${inc ? (pr / inc * 100).toFixed(1) + '%' : '—'}</b><span>Profit Margin<br>(This Month)</span></div>`;
+    <div class="g"><b>${rupees0(inc)}</b><span>Total Income<br>(${esc(perLabel())})</span></div>
+    <div class="fn-r"><b>${rupees0(m.expenses)}</b><span>Total Expenses<br>(${esc(perLabel())})</span></div>
+    <div class="a"><b>${rupees0(pr)}</b><span>Net Profit<br>(${esc(perLabel())})</span></div>
+    <div class="p"><b>${inc ? (pr / inc * 100).toFixed(1) + '%' : '—'}</b><span>Profit Margin<br>(${esc(perLabel())})</span></div>`;
   const b = ov.bal || {};
   $('sumMore').innerHTML = [
-    `<span class="ds-adv" title="FIFO purchase cost of the medicines sold this month">${I.coins}<span>Cost of medicines sold <b>${rupees0(m.cogs)}</b></span></span>`,
+    `<span class="ds-adv" title="FIFO purchase cost of the medicines sold in this period">${I.coins}<span>Cost of medicines sold <b>${rupees0(m.cogs)}</b></span></span>`,
     `<span class="ds-adv">${I.trend}<span>Gross profit <b>${rupees0(inc - num(m.cogs))}</b></span></span>`,
     `<span class="ds-adv">${I.truck}<span>Purchases <b>${rupees0(m.purchases)}</b></span></span>`,
     num(m.returns) ? `<span class="ds-adv">${I.undo}<span>Sales returns <b>${rupees0(m.returns)}</b></span></span>` : '',
@@ -432,9 +467,10 @@ function renderSummary() {
   ].join('');
 }
 async function loadTxns() {
-  const [from, to] = periodWin(ov.period);
-  $('txnLabel').textContent = `(${PERIODS[ov.period]})`;
-  try { ov.txns = (await rpc28('finance_transactions', { p_from: from, p_to: to })) || []; }
+  let [from, to] = periodWin(ov.period);
+  if (ov.period === 'all') from = ov.allFrom || await firstDataDay(sb, prof.branch_id);
+  $('txnLabel').textContent = `(${perLabel()})`;
+  try { ov.txns = (await fetchInPieces((f, t2) => rpc28('finance_transactions', { p_from: f, p_to: t2 }), from, to)) || []; ov.txns.sort((a, b) => String(b.at).localeCompare(String(a.at))); }
   catch (e) { ov.txns = []; $('txnRows').innerHTML = `<tr><td colspan="9" class="dl-empty">${esc(friendly(e))}</td></tr>`; return; }
   if (!v28) { $('txnRows').innerHTML = '<tr><td colspan="9" class="dl-empty">Transaction history needs migration 0028. Use the Receipts &amp; payments and Ledger tabs meanwhile.</td></tr>'; return; }
   drawTxns();
@@ -495,7 +531,8 @@ const closeMenu = () => { menuEl?.remove(); menuEl = null; };
 function wireOverview() {
   $('opRange').onchange = loadOpeningChart;
   $('openCard').onclick = e => { if (e.target.closest('[data-go-ob]')) setTab('ob'); };
-  $('txnPeriod').onchange = async () => { ov.period = $('txnPeriod').value; ov.page = 1; await loadTxns(); };
+  $('txnPeriod').onchange = async () => { ov.period = $('txnPeriod').value; ov.page = 1; await loadPeriod(); };
+  periodBar = mountPeriodBar($('periodBar'), { value: ov.period, onChange: async (k, f, t) => { ov.period = k; if (k === 'custom') { ov.from = f; ov.to = t; } ov.page = 1; await loadPeriod(); } });
   let deb; $('tq').oninput = () => { clearTimeout(deb); deb = setTimeout(() => { ov.page = 1; drawTxns(); }, 200); };
   $('txnPer').onchange = () => { ov.page = 1; drawTxns(); };
   $('txnPager').onclick = e => { const b = e.target.closest('[data-page]'); if (b && !b.disabled) { ov.page = +b.dataset.page; drawTxns(); } };

@@ -7,6 +7,7 @@ import { mountShell } from './navigation.js';
 import { esc, inr } from './utils.js';
 import { nul, friendly } from './ui.js';
 import { showInvoice } from './invoice.js';
+import { openFile } from './global-ui.js';
 import { setNotifications } from './brand-shell.js';
 import { searchBox, mountGlobalSearch } from './global-search.js';
 
@@ -674,7 +675,7 @@ $('customer-view-body').addEventListener('click', async e => {
   if (button.dataset.sheetOpen) {
     const { data, error } = await sb.storage.from('customer-doctor-sheets').createSignedUrl(button.dataset.sheetOpen, 300);
     if (error) { toast(friendly(error), true); return; }
-    window.open(data.signedUrl, '_blank', 'noopener');
+    openFile(data.signedUrl, { name: 'Doctor sheet' });   // v98: pictures open in the viewer (zoom / rotate)
   }
 });
 $('customer-view-body').addEventListener('change', async e => {

@@ -98,7 +98,7 @@ with sync_playwright() as p:
     ok('First medicine added', len(med) == 1 and med[0]['d'] == 10, med)
     # first purchase from a new distributor typed in the bill
     pg.goto(BASE + '/purchases.html'); pg.wait_for_selector('#newPurchase'); pg.wait_for_timeout(1200)
-    pg.click('#newPurchase'); pg.wait_for_selector('#purchaseDialog[open]'); pg.wait_for_timeout(800)
+    pg.click('#newMenuBtn'); pg.click('[data-new="bill-here"]'); pg.wait_for_selector('#purchaseDialog[open]'); pg.wait_for_timeout(800)
     ok('First purchase shows purchase order no. 1', pg.input_value('#poAuto') == '1 (automatic)', pg.input_value('#poAuto'))
     pg.fill('#supplierName', 'Royal Distributor'); pg.fill('#invoiceNo', 'RD-0001')
     rr = '#itemRows tr:nth-child(1) '

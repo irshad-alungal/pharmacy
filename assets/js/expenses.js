@@ -8,7 +8,9 @@ import { mountShell } from './navigation.js';
 import { esc } from './utils.js';
 import { friendly } from './ui.js';
 import { printHTML } from './invoice.js';
+import { openFile } from './global-ui.js';
 import { setNotifications } from './brand-shell.js';
+import { mountPeriodBar, periodDates, ALL_FROM } from './period-bar.js';
 import { searchBox, mountGlobalSearch } from './global-search.js';
 
 const prof = await mountShell('expenses', 'Expenses', { layout: 'brand' });
@@ -82,7 +84,7 @@ const CAT_RULES = [
 const EXTRA = ['#0e9488', '#f08a24', '#3b5bdb', '#d6336c', '#5c940d', '#1098ad'];
 const catLook = name => { const r = CAT_RULES.find(([re]) => re.test(name || '')); if (r) return { col: r[1], ic: I[r[2]] }; const h = [...String(name || 'x')].reduce((a, c) => a + c.charCodeAt(0), 0); return { col: EXTRA[h % EXTRA.length], ic: I.tag }; };
 const KPI = (cls, ic, label, id) => `<button type="button" class="dz-kpi ${cls} md-kpi" data-kpi="${id}"><span class="dz-kpi-icon">${ic}</span><span class="dz-kpi-body"><span class="dz-kpi-label">${label}</span><strong id="${id}"><span class="dz-skel"></span></strong><small id="${id}Note"></small></span></button>`;
-const PERIODS = { month: 'This Month', lastmonth: 'Last Month', '3m': 'Last 3 Months', year: 'This Year', lastyear: 'Last Year', all: 'All (2 years)' };
+const PERIODS = { today: 'Today', week: 'This Week', month: 'This Month', lastmonth: 'Last Month', '3m': 'Last 3 Months', year: 'This Year', lastyear: 'Last Year', all: 'All Time' };
 document.getElementById('ppSearchSlot').innerHTML = searchBox('ppSearch');
 
 let all = [];             // every expense since 1 Jan last year (drafts, posted, cancelled)
@@ -122,6 +124,7 @@ $('view').innerHTML = `
   <div id="msg" class="md-msg" role="status"></div>
   <div id="expense-message" class="ex-sr" role="status" aria-live="polite"></div>
 
+  <div id="periodBar"></div>
   <div class="rt-grid ex-grid">
     <section class="pos-card dl-orders ds-list sl-list rt-list">
       <div class="dl-card-head ds-list-head">
@@ -241,7 +244,9 @@ function windowFor(p) {
   if (p === '3m') return [monthStart(t, 2), t];
   if (p === 'year') return [`${y}-01-01`, t];
   if (p === 'lastyear') return [`${y - 1}-01-01`, `${y - 1}-12-31`];
-  if (p === 'all') return [loadFrom(), t];
+  if (p === 'all') return [ALL_FROM, t];
+  if (p === 'today') return [t, t];
+  if (p === 'week') return periodDates('week');
   return [filt.from || t, filt.to || t];
 }
 async function rangeRows(from, to) {
@@ -365,6 +370,7 @@ let listRows = [];
 async function loadExpenses() {
   const [from, to] = windowFor(filt.period);
   filt.from = from; filt.to = to;
+  periodBar?.set(filt.period, from, to);
   $('fPeriod').value = filt.period;
   const cOpt = $('fPeriod').querySelector('option[value="custom"]');
   cOpt.hidden = filt.period !== 'custom'; cOpt.textContent = filt.period === 'custom' ? (from === to ? dmy(from) : `${dmy(from)} – ${dmy(to)}`) : 'Custom';
@@ -534,14 +540,14 @@ async function showExpenseReceipts(expenseId, expenseNo) {
   if (error) { $('expense-receipts-list').textContent = friendly(error); return; }
   $('expense-receipts-list').innerHTML = receiptList(data || []) || 'No receipts attached to this expense.';
 }
-const receiptList = rows => rows.filter(x => x.receipt_id).map(x => `<div class="expense-receipt-item ex-rc"><span>${I.file}</span><div><strong>${esc(x.receipt_file_name || 'Receipt')}</strong><br><small>${esc(x.receipt_mime_type || '')} · ${(num(x.receipt_file_size) / 1024 / 1024).toFixed(2)} MB · ${esc(when(x.receipt_uploaded_at))}</small></div><button type="button" class="pos-btn pos-btn-sm" data-receipt-open="${esc(x.receipt_storage_path)}">Open</button></div>`).join('');
+const receiptList = rows => rows.filter(x => x.receipt_id).map(x => `<div class="expense-receipt-item ex-rc"><span>${I.file}</span><div><strong>${esc(x.receipt_file_name || 'Receipt')}</strong><br><small>${esc(x.receipt_mime_type || '')} · ${(num(x.receipt_file_size) / 1024 / 1024).toFixed(2)} MB · ${esc(when(x.receipt_uploaded_at))}</small></div><button type="button" class="pos-btn pos-btn-sm" data-receipt-open="${esc(x.receipt_storage_path)}" data-mime="${esc(x.receipt_mime_type || '')}">Open</button></div>`).join('');
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-receipt-open]'); if (!b) return;
   b.disabled = true;
   const { data, error } = await receiptBucket.createSignedUrl(b.dataset.receiptOpen, 300);
   b.disabled = false;
   if (error) return toast(`Unable to open receipt: ${friendly(error)}`, true);
-  window.open(data.signedUrl, '_blank', 'noopener');
+  openFile(data.signedUrl, { name: b.closest('.ex-rc')?.querySelector('strong')?.textContent || 'Receipt', mime: b.dataset.mime || '' });   // v98: pictures open in the viewer
 });
 
 // ---------------------------------------------------------------------------
@@ -797,6 +803,8 @@ matchMedia('(max-width: 560px)').addEventListener('change', ev => { compact = ev
 // ---------------------------------------------------------------------------
 // Start — ?new=1 (dashboard: Add Expense), ?status=draft, ?copy=1, ?q=
 // ---------------------------------------------------------------------------
+// v98: Today · This Week · This Month · This Year · All Time · Custom date
+var periodBar = mountPeriodBar($('periodBar'), { value: filt.period, onChange: async (k, f, t) => { filt.period = k; if (k === 'custom') { filt.from = f; filt.to = t; } page = 1; await loadExpenses(); } });
 const params = new URLSearchParams(location.search);
 if (params.get('status') && STATUS[params.get('status')]) { filt.status = params.get('status'); filt.period = 'all'; }
 if (params.get('q')) { $('eq').value = params.get('q'); filt.period = 'all'; }

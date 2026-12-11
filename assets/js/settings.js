@@ -16,6 +16,8 @@ import { searchBox, mountGlobalSearch } from './global-search.js';
 import { APP_VERSION, APP_BUILD, DEFAULTS, storeSettings, fmtDateWith, fmtTimeWith } from './app-settings.js';
 import { invoiceHTML, igHandle, webText } from './invoice.js';
 import { exportBackup } from './backup.js';
+import { createCatalog } from './local-catalog.js';
+import { createOutbox, mountSyncPanel } from './device-sync.js';
 
 const prof = await mountShell('settings', 'Settings', { layout: 'brand' });
 const $ = id => document.getElementById(id);
@@ -91,6 +93,7 @@ const SECTIONS = [
   ['payments', 'Payment Methods', I.wallet, 'Payment options shown on the billing screen and your UPI ID.'],
   ['whatsapp', 'WhatsApp Integration', I.wa, 'Invoice messages after billing and the message signature.'],
   ['backup', 'Backup & Data', I.db, 'Back up your data, restore settings and lists, and see what is stored.'],
+  ['sync', 'This Computer · Sync', I.sync, 'Medicine list kept on this computer for instant billing search, and bills waiting to upload (push).'],
   ['integrations', 'Integrations', I.link, 'Connected services and their status.'],
   ['system', 'System Preferences', I.list, 'Categories, manufacturers, storage locations, units and unit conversions.'],
   ['about', 'About & License', I.info, 'Version, licence details and support contact.']
@@ -894,6 +897,20 @@ async function restorePick() {
 // ---------------------------------------------------------------------------
 // Integrations
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// This Computer · Sync (v99.5) — settings are kept on each computer, not in the database
+// ---------------------------------------------------------------------------
+let devCatalog = null, devOutbox = null, devPanel = null;
+RENDER.sync = async () => {
+  $('body').innerHTML = `<p class="sg-hint" style="margin:0 0 12px">These settings belong to <b>this computer</b>. Open this page on each billing laptop to set it up there; the same buttons are in Billing (the green badge in the search box).</p><div id="syncPanel"></div>`;
+  if (!devCatalog) {
+    devCatalog = createCatalog({ userId: prof.user_id || prof.id, branchId: prof.branch_id, auto: false, onChange: () => { if (devPanel && document.getElementById('syncPanel')) devPanel.render(); } });
+    devOutbox = createOutbox({ branchId: prof.branch_id });
+    await devCatalog.start();
+  }
+  devPanel = mountSyncPanel($('syncPanel'), { catalog: devCatalog, outbox: devOutbox, canDelete: true, admin: true });
+};
+
 RENDER.integrations = async () => {
   const card = (id, ic, cls, name, desc) => `<div class="sg-int" id="${id}"><span class="sg-ric ${cls}">${ic}</span><div><b>${name}</b><small>${desc}</small></div><span class="md-chip off sg-int-st">Checking…</span></div>`;
   $('body').innerHTML = `<div class="sg-ints">

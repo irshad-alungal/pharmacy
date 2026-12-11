@@ -458,3 +458,39 @@ body.pp-brand-body { --bg: #f4f6f9; --fg: #0f1d33; --card: #fff; --line: #dfe5ec
 .pp-dev { text-align: center; font: 500 .76rem/1.5 Inter, system-ui, sans-serif; color: #667085; padding: 0 16px 18px; }
 .pp-dev a { color: var(--pp-navy, #02224d); font-weight: 700; text-decoration: none; } .pp-dev a:hover { text-decoration: underline; }
 @media (max-width: 900px) { .pp-main + .pp-dev { margin-top: -86px; padding-bottom: 96px; } }
+/* v98 · period filter: the chosen period on each money card */
+.dz-period-tag { display: inline-block; margin-right: 4px; padding: 0 7px; border-radius: 99px; background: #e8f6ec; color: #13801b; font-weight: 600; font-size: .72rem; white-space: nowrap; }
+
+/* v99 · live date and time in the top bar (beside the notifications) */
+.pp-clock { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 1px; padding: 5px 12px; min-width: 132px; border: 1px solid var(--pp-line); border-radius: 12px; background: #f7faf8; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; user-select: none; }
+.pp-clock-date { font: 600 .74rem/1.1 var(--pp-body, system-ui, sans-serif); color: #5b6b7d; letter-spacing: .01em; }
+.pp-clock-time { font: 800 1rem/1.1 var(--pp-head, system-ui, sans-serif); color: var(--pp-navy, #0d1b4b); letter-spacing: .02em; }
+@media (max-width: 900px) {
+  .pp-clock { min-width: 0; padding: 4px 8px; border-color: rgba(255, 255, 255, .25); background: rgba(255, 255, 255, .08); }
+  .pp-clock-date { color: rgba(255, 255, 255, .75); font-size: .66rem; }
+  .pp-clock-time { color: #fff; font-size: .82rem; }
+}
+@media (max-width: 420px) {
+  .pp-mobile-logo img { width: 118px; }
+  .pp-clock-date { display: none; }
+  .pp-clock-time { font-size: .78rem; }
+}
+/* v99 · sales by time of day */
+.dz-stc-card { margin: 0 0 24px; }
+.dz-stc-card .dz-card-head p { max-width: 640px; }
+@media (max-width: 400px) {
+  .pp-topbar { gap: 4px; padding: 0 8px; }
+  .pp-top-actions { gap: 4px; }
+  .pp-mobile-logo img { width: 96px; }
+  .pp-clock { padding: 3px 6px; border-radius: 9px; }
+  .pp-clock-time { font-size: .74rem; letter-spacing: 0; }
+}
+/* the search box gives way to the clock on narrower desktops */
+.pp-search-wrap { min-width: 0; }
+.pp-search-wrap .pp-search, .pp-search-wrap input { min-width: 0; }
+@media (min-width: 901px) and (max-width: 1240px) {
+  .pp-topbar { gap: 12px; padding: 0 18px; }
+  .pp-top-actions { gap: 10px; }
+  .pp-user-name, .pp-chev, .pp-divider { display: none; }
+  .pp-search-wrap kbd, .pp-search-wrap .pp-kbd { display: none; }
+}

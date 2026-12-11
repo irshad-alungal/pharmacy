@@ -62,7 +62,7 @@ with sync_playwright() as p:
         pg.on('dialog', lambda d: d.accept())
         srvlog()
         pg.goto(BASE+'/purchases.html'); pg.wait_for_selector('#newPurchase')
-        pg.click('#newPurchase'); pg.wait_for_selector('#purchaseDialog[open]')
+        pg.click('#newMenuBtn'); pg.click('[data-new="bill-here"]'); pg.wait_for_selector('#purchaseDialog[open]')
         pg.fill('#supplierName', 'Kerala Pharma Distributors')
         pg.fill('#invoiceNo','KPD-2002')
         row='#itemRows tr:first-child '

@@ -150,7 +150,9 @@ export function printDoc(html, title, fmt = 'thermal') {
   doc.write(`<!doctype html><html><head><meta charset="utf-8"><title>${e(title)}</title><style>@page{size:${fmt === 'thermal' ? '80mm auto' : 'A4'};margin:${fmt === 'thermal' ? '2mm 3mm' : '12mm'}}html,body{margin:0;background:#fff}</style></head><body>${html}</body></html>`); doc.close();
   const imgs = [...doc.images];
   const ready = Promise.race([Promise.all(imgs.map(im => im.complete ? 1 : new Promise(r => { im.onload = im.onerror = r; }))), new Promise(r => setTimeout(r, 2500))]);
-  ready.then(() => setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); }, 150));
+  const back = document.activeElement;
+  // print() returns when the print window closes: give the keyboard back to the page (v98 — shortcuts keep working)
+  ready.then(() => setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => { try { window.focus(); if (back && back !== document.body && back.isConnected) back.focus({ preventScroll: true }); else f.blur(); } catch { /* ignore */ } }, 0); }, 150));
   setTimeout(() => f.remove(), 60000);
 }
 export function printInvoice(d, fmt = defFmt()) { printDoc(invoiceHTML(d, fmt), d.invoice.invoice_no, fmt); }
@@ -230,6 +232,7 @@ export function showInvoice(d, onClose, extra = {}) {
   q('#fm').onchange = draw; q('#pr').onclick = () => printInvoice(d, fmt()); q('#pd').onclick = () => downloadPDF(d, fmt());
   if (canWa) q('#wa').onclick = () => extra.whatsapp(d, m => { q('#was').textContent = m; });
   q('#cl').onclick = () => { dlg.close(); dlg.remove(); onClose?.(); }; draw(); dlg.showModal();
+  if (extra.autoPrint) setTimeout(() => printInvoice(d, fmt()), 60);   // v98: Ctrl + P in billing = save and print
 }
 
 // ---------------------------------------------------------------- return bills
@@ -300,6 +303,133 @@ export function dayBillsHTML(bills, { date, layout = 'full', summary = false, fm
   }
   const body = bills.map((b, k) => `<div class="c sm" style="margin:${k ? 8 : 2}px 0 4px">====== BILL ${k + 1} OF ${bills.length} ======</div>${billBody(b, th, S, true)}`).join('');
   return wrap(th, head + body + sum + `<div class="c sm">End of bills · ${e(day)}</div>`);
+}
+
+// ---------------------------------------------------------------- v98: all bills of a day as one A4 PDF (text, small file)
+// layout 'full' = every bill with its items, one after another; 'list' = one line per bill. jsPDF fonts have no ₹ → "Rs.".
+// profit (v99.8, admin only, PDF only): day_bills_profit() result { bills: { <invoice id>: { cost, profit, margin, unknown_lines } } }
+export function dayBillsPdf(JsPDF, bills, { date, layout = 'full', summary = false, profit = null, logo = null, S = cachedSettings() } = {}) {
+  const doc = new JsPDF({ unit: 'mm', format: 'a4' });
+  const W = 210, H = 297, M = 12, X2 = W - M, BOT = H - 14;
+  const shop = bills[0]?.shop || {}, day = fmtDateWith(date, S.general.date_format);
+  const live = bills.filter(b => !b.invoice.status || b.invoice.status === 'final');
+  let y = M;
+  const font = (b, sz) => { doc.setFont('helvetica', b ? 'bold' : 'normal'); doc.setFontSize(sz); };
+  const T = (txt, x, o = {}) => { font(o.b, o.s || 9); doc.setTextColor(...(o.c || [0, 0, 0])); doc.text(String(txt ?? ''), x, y, { align: o.a || 'left' }); doc.setTextColor(0, 0, 0); };
+  const line = (w = 0.2, c = [0, 0, 0]) => { doc.setDrawColor(...c); doc.setLineWidth(w); doc.line(M, y, X2, y); doc.setDrawColor(0, 0, 0); };
+  const pageHead = () => {
+    font(1, 8); doc.setTextColor(90, 90, 90);
+    doc.text(`${shop.name || 'PALLIKKAL PHARMACY'} · All bills · ${day}`, M, 8); doc.setTextColor(0, 0, 0);
+    y = 14;
+  };
+  const need = h => { if (y + h > BOT) { doc.addPage(); pageHead(); return true; } return false; };
+  // header on page 1
+  if (logo) { const lw = 60, lh = lw * logo.ratio; doc.addImage(logo.data, 'PNG', (W - lw) / 2, y, lw, lh); y += lh + 5; }
+  else { y += 5; T(shop.name || 'PALLIKKAL PHARMACY', W / 2, { a: 'center', b: 1, s: 16 }); y += 6; }
+  const addr = [shop.address, shop.city, shop.pincode].filter(Boolean).join(', ');
+  if (addr) { T(addr, W / 2, { a: 'center', s: 9 }); y += 4.5; }
+  const contact = [shop.phone ? 'Ph: ' + shop.phone : '', shop.gstin && S.invoice.show_gstin !== false ? 'GSTIN: ' + shop.gstin : ''].filter(Boolean).join('   ');
+  if (contact) { T(contact, W / 2, { a: 'center', s: 9 }); y += 4.5; }
+  y += 2; T(layout === 'list' ? 'ALL BILLS — LIST' : 'ALL BILLS', W / 2, { a: 'center', b: 1, s: 13 }); y += 5.5;
+  T(`${day}  ·  ${live.length} bill${live.length === 1 ? '' : 's'}${bills.length !== live.length ? ` (+${bills.length - live.length} cancelled)` : ''}  ·  Printed ${when(new Date().toISOString())}`, W / 2, { a: 'center', s: 9 }); y += 3.5;
+  line(0.4); y += 5;
+  if (!bills.length) { T('No bills on this day.', W / 2, { a: 'center', s: 11 }); }
+  const payText = b => (b.payments || []).map(p => `${PM[p.method] || p.method} ${R(p.amount)}`).join(' + ') || ((+b.invoice.total || 0) > 0 ? 'Credit (due)' : '—');
+  const pf = b => profit?.bills?.[b.invoice.id] || null;
+  const pfText = b => { const x = pf(b); if (!x) return '—'; return `${R(x.profit)}${x.unknown_lines ? '*' : ''}`; };
+  const pfColor = b => { const x = pf(b); return !x ? [110, 110, 110] : +x.profit < 0 ? [176, 35, 24] : [18, 110, 50]; };
+  let pfStar = false;
+  const custText = b => b.customer?.name ? `${b.customer.name}${b.customer.phone ? ' (' + b.customer.phone + ')' : ''}` : (b.invoice.patient_name || 'Walk-in');
+  if (bills.length && layout === 'list') {
+    const cx = profit ? [M, M + 9, M + 40, M + 60, M + 114, X2 - 24, X2] : [M, M + 9, M + 40, M + 60, M + 128, X2];
+    const al = profit ? ['left', 'left', 'left', 'left', 'left', 'right', 'right'] : ['left', 'left', 'left', 'left', 'left', 'right'];
+    const hd = ['#', 'Bill No', 'Time', 'Customer · Items', 'Payment', 'Amount (Rs.)'].concat(profit ? ['Profit (Rs.)'] : []);
+    const head = () => { doc.setFillColor(238, 242, 240); doc.rect(M, y - 4, X2 - M, 6, 'F'); hd.forEach((h, k) => T(h, cx[k], { b: 1, a: al[k], s: 8.5 })); y += 5; };
+    head();
+    bills.forEach((b, k) => {
+      const i = b.invoice, cancelled = i.status && i.status !== 'final';
+      font(0, 8.5);
+      const cust = doc.splitTextToSize(`${custText(b)} · ${(b.items || []).length} item(s)`, profit ? 52 : 66), pay = doc.splitTextToSize(payText(b), profit ? 32 : 38);
+      const h = Math.max(cust.length, pay.length) * 4 + 1.5;
+      if (need(h)) head();
+      const c = cancelled ? [160, 160, 160] : [0, 0, 0];
+      T(k + 1, cx[0], { s: 8.5, c }); T(i.invoice_no, cx[1], { s: 8.5, b: 1, c }); T(fmtTimeWith(i.created_at, S.general.time_format), cx[2], { s: 8.5, c });
+      const y0 = y; cust.forEach((l, n) => { y = y0 + n * 4; T(l, cx[3], { s: 8.5, c }); }); pay.forEach((l, n) => { y = y0 + n * 4; T(l, cx[4], { s: 8.5, c }); });
+      y = y0; T(cancelled ? 'CANCELLED' : R(i.total), cx[5], { a: 'right', b: 1, s: 8.5, c });
+      if (profit && !cancelled) { T(pfText(b), cx[6], { a: 'right', b: 1, s: 8.5, c: pfColor(b) }); if (pf(b)?.unknown_lines) pfStar = true; }
+      y = y0 + h - 2.5; line(0.1, [200, 200, 200]); y += 4;
+    });
+  } else if (bills.length) {
+    bills.forEach((b, k) => {
+      const i = b.invoice, items = b.items || [], cancelled = i.status && i.status !== 'final';
+      need(26);
+      doc.setFillColor(...(cancelled ? [245, 235, 235] : [236, 244, 239])); doc.rect(M, y - 4.2, X2 - M, 7, 'F');
+      T(`${k + 1}.  Bill ${i.invoice_no}`, M + 1.5, { b: 1, s: 10 });
+      T(`${fmtTimeWith(i.created_at, S.general.time_format)}${cancelled ? '  ·  CANCELLED' : ''}`, M + 62, { s: 9, b: cancelled, c: cancelled ? [170, 30, 30] : [0, 0, 0] });
+      font(0, 9); T(doc.splitTextToSize(custText(b), 70)[0], X2 - 1.5, { a: 'right', s: 9 });
+      y += 6;
+      const pl = patientLines(i, S).join('   ·   ');
+      if (pl) { font(0, 8); for (const l of doc.splitTextToSize(pl, X2 - M)) { T(l, M + 1.5, { s: 8, c: [60, 60, 60] }); y += 3.8; } }
+      const cx = [M + 1.5, M + 88, M + 112, M + 128, M + 143, M + 158, M + 170, X2 - 1.5], al = ['left', 'left', 'left', 'right', 'right', 'right', 'right', 'right'];
+      const th = () => { ['Item', 'Batch', 'Exp', 'Qty', 'Rate', 'Disc%', 'GST%', 'Amount'].forEach((h, n) => T(h, cx[n], { b: 1, a: al[n], s: 8 })); y += 1.3; line(0.15); y += 3.6; };
+      th();
+      for (const x of items) {
+        font(0, 8.5);
+        const nm = doc.splitTextToSize(`${x.name} ${x.strength || ''}`.trim(), 84);
+        if (need(nm.length * 3.8 + 1)) th();
+        const y0 = y;
+        [x.batch_no, String(x.expiry || '').slice(0, 7), +x.qty, R(x.unit_price), +x.discount_pct > 0 ? +x.discount_pct : '—', +x.tax_rate, R(x.line_total)].forEach((v, n) => T(v, cx[n + 1], { a: al[n + 1], s: 8.5 }));
+        nm.forEach((l, n) => { y = y0 + n * 3.8; T(l, cx[0], { s: 8.5 }); });
+        y = y0 + nm.length * 3.8 + 0.4;
+      }
+      need(12);
+      y -= 1; line(0.15, [150, 150, 150]); y += 4;
+      const parts = [`Subtotal ${R(i.subtotal)}`, +i.line_discount > 0 ? `Item discount ${R(i.line_discount)}` : '', +i.discount > 0 ? `Bill discount ${R(i.discount)}` : '', `${gstLabel(b)} ${R(i.tax)}`].filter(Boolean).join('   ·   ');
+      T(parts, M + 1.5, { s: 8.5, c: [50, 50, 50] }); T(`NET Rs. ${R(i.total)}`, X2 - 1.5, { a: 'right', b: 1, s: 10.5 }); y += 4.6;
+      T(`Paid: ${payText(b)}`, M + 1.5, { s: 8.5, c: [50, 50, 50] });
+      if (profit && !cancelled) {
+        const x = pf(b);
+        T(x ? `Profit Rs. ${pfText(b)}${x.margin != null ? `  (${(+x.margin).toFixed(1)}%)` : ''}` : 'Profit —', X2 - 1.5, { a: 'right', b: 1, s: 9, c: pfColor(b) });
+        if (x?.unknown_lines) pfStar = true;
+      }
+      y += 3; line(0.3); y += 6;
+    });
+  }
+  if (bills.length && (summary || profit)) {
+    const pay = {}; let total = 0, items = 0, disc = 0, tax = 0;
+    for (const b of live) { total += +b.invoice.total || 0; disc += (+b.invoice.discount || 0) + (+b.invoice.line_discount || 0); tax += +b.invoice.tax || 0; items += (b.items || []).length; for (const p of b.payments || []) pay[p.method] = (pay[p.method] || 0) + (+p.amount || 0); }
+    const paid = Object.values(pay).reduce((a, v) => a + v, 0);
+    const rows = summary ? [['Bills', String(live.length)], ['Items sold', String(items)], ['Discounts given', 'Rs. ' + R(disc)], ['GST collected', 'Rs. ' + R(tax)], ...Object.entries(pay).map(([m, v]) => [PM[m] || m, 'Rs. ' + R(v)]), ...(total - paid > 0.005 ? [['Credit (due)', 'Rs. ' + R(total - paid)]] : [])] : [['Bills', String(live.length)]];
+    let tCost = 0, tProfit = 0, tSalesEx = 0, unknownBills = 0;
+    if (profit) for (const b of live) { const x = pf(b); if (!x) { unknownBills++; continue; } tCost += +x.cost || 0; tProfit += +x.profit || 0; tSalesEx += +x.sales_ex || 0; if (x.unknown_lines) unknownBills++; }
+    const tMargin = tSalesEx > 0 ? tProfit / tSalesEx * 100 : NaN;
+    if (profit) rows.push(['Sales without GST', 'Rs. ' + R(tSalesEx)], ['Cost of medicines sold (FIFO)', 'Rs. ' + R(tCost)]);
+    const extra = profit ? 2 : 0;
+    need(14 + (rows.length + extra) * 5.2 + (pfStar || unknownBills ? 5 : 0));
+    y += 2; doc.setFillColor(236, 244, 239); doc.rect(M + 60, y - 4.5, X2 - M - 60, (rows.length + extra) * 5.2 + 14 + (extra ? 1 : 0), 'F');
+    T('DAY SUMMARY', M + 64, { b: 1, s: 11 }); y += 6;
+    for (const [a, v] of rows) { T(a, M + 64, { s: 9.5 }); T(v, X2 - 4, { a: 'right', s: 9.5 }); y += 5.2; }
+    T('TOTAL SALES', M + 64, { b: 1, s: 11 }); T('Rs. ' + R(total), X2 - 4, { a: 'right', b: 1, s: 11 }); y += 6;
+    if (profit) {
+      const pc = tProfit < 0 ? [176, 35, 24] : [18, 110, 50];
+      T(`TOTAL PROFIT${unknownBills ? '*' : ''}`, M + 64, { b: 1, s: 11, c: pc }); T('Rs. ' + R(tProfit), X2 - 4, { a: 'right', b: 1, s: 11, c: pc }); y += 5.6;
+      T('MARGIN', M + 64, { b: 1, s: 11, c: pc }); T(Number.isFinite(tMargin) ? `${tMargin.toFixed(1)}%` : '—', X2 - 4, { a: 'right', b: 1, s: 11, c: pc }); y += 5;
+    }
+    if (profit && (pfStar || unknownBills)) { y += 1; T('* Some items have no recorded cost; their cost is not counted, so that profit is shown higher.', M + 12, { s: 7.5, c: [110, 110, 110] }); y += 4; }
+    if (profit) { T('Profit = sales without GST (after discounts) - FIFO cost of the medicines sold, as in Reports. Margin = profit / sales without GST.', M + 12, { s: 7.5, c: [110, 110, 110] }); y += 3.6;
+      T('Returns made later are not deducted here.', M + 12, { s: 7.5, c: [110, 110, 110] }); y += 4; }
+  }
+  const n = doc.getNumberOfPages();
+  for (let k = 1; k <= n; k++) { doc.setPage(k); font(0, 8); doc.setTextColor(110, 110, 110); doc.text(`Page ${k} of ${n}`, X2, H - 7, { align: 'right' }); doc.text(`All bills · ${day}`, M, H - 7); }
+  doc.setTextColor(0, 0, 0);
+  return doc;
+}
+export async function downloadDayBillsPdf(bills, opts = {}) {
+  const { jsPDF } = await import('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/+esm');
+  const lg = logoSrc(cachedSettings(), false);
+  const doc = dayBillsPdf(jsPDF, bills, { ...opts, logo: lg ? await imgData(lg) : null });
+  doc.save(`All-bills-${opts.date || 'day'}${opts.layout === 'list' ? '-list' : ''}-A4.pdf`);
+  return doc;
 }
 
 // ---------------------------------------------------------------- debit / credit notes (v85, migration 0042)

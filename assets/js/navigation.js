@@ -4,6 +4,7 @@ import { can } from './permissions.js';
 import { signOut } from './auth.js';
 import { hasDailyLogin, clearDailyLogin } from './daily-session.js';
 import { brandShellMarkup, wireBrandShell } from './brand-shell.js';
+import { installGlobalUi } from './global-ui.js';
 
 const PAGES = [
   ['dashboard', 'Dashboard'],
@@ -114,6 +115,10 @@ export async function mountShell(page, title, opts = {}) {
   // No inactivity auto-logout: a login lasts the whole day (India time).
   // A page left open past midnight asks for a fresh login the next day.
   watchNewDay(prof, dailyUserId);
+  installGlobalUi(prof, can);   // v98: image viewer, right-click "new window", keyboard shortcuts
+
+  // v99.6: keeps the database copy in this computer's folder up to date (if one was chosen)
+  import('./folder-copy.js').then(m => m.startFolderCopy()).catch(() => {});
 
   return prof;
 }

@@ -1034,3 +1034,83 @@
   .pos-mrp-table .c-add, .pos-hist-table .c-open { grid-column: 1 / -1; text-align: right !important; }
   .pos-hist-table .c-n { display: none; }
 }
+
+/* v98 · batch number search: the found batch is shown on the result */
+.medicine-result-batch { display: block; margin: 2px 0 1px; font-size: .78rem; color: #0f5132; }
+.medicine-result-batch b { background: #d1f2e0; border-radius: 4px; padding: 0 5px; font-weight: 700; }
+.medicine-result-batch.bad { color: #9a3412; }
+.medicine-result-batch.bad b { background: #ffedd5; }
+
+/* v98 · 👁 dialog: medicine card on top, purchase details below; the whole body scrolls (never sideways) */
+#histBody { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-right: 2px; }
+#histBody .pos-hist-wrap { flex: none; overflow: visible; }
+#histBody .pos-hist-table th { top: -1px; }
+.pos-hist-card { border: 1px solid var(--pp-line); border-radius: 12px; padding: 12px; background: #fff; margin-bottom: 12px; }
+.pos-hist-h { margin: 0 0 8px; font: 800 .82rem var(--pp-head, inherit); letter-spacing: .06em; text-transform: uppercase; color: #1f7a45; }
+
+/* v99.4: instant-search badge */
+.pos-cat { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: .7rem; font-weight: 800; letter-spacing: .02em; padding: 3px 8px; border-radius: 999px; margin-right: 6px; cursor: help; white-space: nowrap; }
+.pos-cat::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pos-cat.on { color: #12813a; background: #e8f7ee; }
+.pos-cat.off { color: #8a5a00; background: #fff4dc; }
+@media (max-width: 600px) { .pos-cat { display: none; } }
+.pos-cat[hidden] { display: none; }
+/* v99.5: the badge is the sync button */
+button.pos-cat { border: 0; font-family: inherit; }
+button.pos-cat:hover { filter: brightness(.96); }
+.pos-cat.wait { color: #8a5a00; background: #fff4dc; }
+.pos-cat.bad { color: #b42318; background: #fdecea; }
+.sync-dialog { width: min(860px, 96vw); }
+
+/* v99.7: profit & margin panel (admin only) */
+.pos-profit { padding: 14px 16px; display: grid; gap: 10px; }
+.pf-head { display: flex; align-items: center; gap: 8px; }
+.pf-head b { font-size: .95rem; color: #0b2a55; }
+.pf-head small { font-size: .7rem; font-weight: 700; color: #5b6b85; background: #f1f5fb; border-radius: 999px; padding: 2px 8px; }
+.pf-eye { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; border: 1px solid #dbe3ee; background: #fff; border-radius: 8px; padding: 3px 9px; font: inherit; font-size: .76rem; font-weight: 700; color: #0b3a73; cursor: pointer; }
+.pf-eye svg { width: 15px; height: 15px; }
+.pf-empty { margin: 0; color: #5b6b85; font-size: .85rem; line-height: 1.4; }
+.pf-cur { border: 1px solid #e3e9f2; border-radius: 12px; padding: 10px 12px; background: #fbfcfe; }
+.pf-name { display: flex; flex-direction: column; margin-bottom: 8px; min-width: 0; }
+.pf-name span { font-weight: 800; color: #10213d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-name small { color: #5b6b85; font-size: .75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.pf-grid > div, .pf-tot > div { display: flex; flex-direction: column; min-width: 0; }
+.pf-grid small, .pf-tot small { font-size: .7rem; color: #5b6b85; font-weight: 600; white-space: nowrap; }
+.pf-grid small i { font-style: normal; opacity: .8; }
+.pf-grid b { font-size: .98rem; color: #10213d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-grid em { font-style: normal; font-size: .7rem; color: #5b6b85; }
+.pf-tot { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; background: #f1f7ff; border-radius: 12px; padding: 10px 12px; }
+.pf-tot b { font-size: 1.08rem; color: #0b2a55; white-space: nowrap; }
+.pos-profit .good b { color: #12813a; }
+.pos-profit .bad b { color: #b42318; }
+.pf-note { margin: 6px 0 0; font-size: .76rem; color: #5b6b85; }
+.pf-note.warn, .pf-foot .warn { color: #8a5a00; }
+.pf-foot { margin: 0; font-size: .74rem; color: #5b6b85; }
+.pos-profit.pf-hidden .pf-grid b, .pos-profit.pf-hidden .pf-tot b, .pos-profit.pf-hidden .pf-grid em, .pos-profit.pf-hidden .pf-note { filter: blur(7px); user-select: none; }
+/* short laptop screens (e.g. 1366 × 768): keep the profit panel visible without scrolling */
+@media (min-width: 1101px) and (max-height: 900px) {
+  .pos-fit .pos-profit { padding: 8px 12px; gap: 6px; }
+  .pos-fit .pf-head small { display: none; }
+  .pos-fit .pf-head b { font-size: .88rem; }
+  .pos-fit .pf-eye { padding: 1px 7px; }
+  .pos-fit .pf-cur { padding: 6px 10px; }
+  .pos-fit .pf-name { flex-direction: row; align-items: baseline; gap: 6px; margin-bottom: 3px; }
+  .pos-fit .pf-name span { font-size: .88rem; }
+  .pos-fit .pf-grid b { font-size: .9rem; }
+  .pos-fit .pf-tot { padding: 6px 10px; }
+  .pos-fit .pf-tot b { font-size: .95rem; }
+  .pos-fit .pf-note { margin-top: 3px; }
+  .pos-fit .pf-foot { display: none; }
+}
+.pf-headtot { display: none; font-size: .8rem; color: #5b6b85; white-space: nowrap; }
+.pf-headtot b { color: #0b2a55; }
+.pf-headtot.good b { color: #12813a; } .pf-headtot.bad b { color: #b42318; }
+.pos-profit.pf-hidden .pf-headtot b { filter: blur(6px); }
+@media (min-width: 1101px) and (max-height: 900px) {
+  .pos-fit .pf-headtot { display: inline; margin-left: auto; }
+  .pos-fit .pf-head .pf-eye { margin-left: 6px; }
+  .pos-fit .pf-eye span { display: none; }
+  .pos-fit .pf-tot { display: none; }
+}
+@media (min-width: 1101px) and (max-height: 900px) { .pos-fit .pf-calc { display: none; } }

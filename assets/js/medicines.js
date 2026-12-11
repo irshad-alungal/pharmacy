@@ -7,6 +7,9 @@ import { mountShell } from './navigation.js';
 import { esc, inr } from './utils.js';
 import { nul, friendly, safeQ } from './ui.js';
 import { mountMedicinePhotos } from './medicine-photos.js';
+import { fetchMedicineCard, medicineCardHTML } from './med-card.js';
+import { openBulkPhotos } from './medicine-photos-bulk.js';
+import { openLabelSheet } from './medicine-labels.js';
 import { setNotifications } from './brand-shell.js';
 import { searchBox, mountGlobalSearch } from './global-search.js';
 
@@ -17,6 +20,7 @@ const v = document.getElementById('view');
 const isAdmin = ['super_admin', 'admin'].includes(prof.role);
 const isSuperAdmin = prof.role === 'super_admin';
 const canWrite = ['super_admin', 'admin', 'pharmacist', 'billing_staff', 'billing', 'inventory', 'inventory_staff'].includes(prof.role);   // alza_med_write (all staff, 0037)
+const canPhotos = ['super_admin', 'admin', 'pharmacist', 'billing_staff', 'billing', 'inventory', 'inventory_staff'].includes(prof.role);
 const canAdjust = ['super_admin', 'admin', 'pharmacist', 'billing_staff', 'billing', 'inventory', 'inventory_staff'].includes(prof.role);
 const canMaster = ['super_admin', 'admin', 'pharmacist', 'billing_staff', 'billing', 'inventory', 'inventory_staff'].includes(prof.role);              // categories / manufacturers
 const branchId = prof.branch_id;
@@ -108,11 +112,14 @@ v.innerHTML = `
       <div class="dl-pop-anchor">
         <button type="button" class="pos-btn" id="importBtn" aria-haspopup="true" aria-expanded="false">${I.upload}<span>Import</span></button>
         <div class="dl-pop md-menu" id="importMenu" hidden>
-          <button type="button" id="bulkImport">${I.upload}<span><b>Upload Excel file</b><small>Add many medicines at once</small></span></button>
+          <button type="button" id="bulkImport">${I.upload}<span><b>Upload Excel file</b><small>Add new medicines · fill empty details of existing ones</small></span></button>
           <button type="button" id="downloadTemplate">${I.download}<span><b>Download Excel template</b><small>Column headings and a sample row</small></span></button>
+          ${canPhotos ? `<button type="button" id="bulkPhotosBtn">${I.camera}<span><b>Upload medicine photos</b><small>All photos from a folder on this computer, at once</small></span></button>` : ''}
         </div>
         <input id="bulkFile" type="file" accept=".xlsx,.xls" hidden>
       </div>
+      ${canPhotos ? `<button type="button" class="pos-btn" id="photosBtn" title="Upload the medicine photos from a folder on this computer — all at once">${I.camera}<span><span class="md-w">Upload </span>Photos</span></button>` : ''}
+      <button type="button" class="pos-btn" id="labelsBtn" title="Name labels on A4 sheets — PDF, Word or print, by dosage form">${I.tag}<span>Labels (A4)</span></button>
       <button type="button" class="pos-btn" id="exportBtn">${I.download}<span>Export</span></button>
       ${canWrite ? `<button type="button" class="pos-btn" id="bulkBtn">${I.layers}<span>Bulk Update</span></button>` : ''}
     </div>
@@ -146,7 +153,7 @@ v.innerHTML = `
         <div class="md-selbar" id="selBar" hidden><span id="selText"></span><button type="button" class="pos-text-btn" id="selBulk">Bulk update</button><button type="button" class="pos-text-btn" id="selClear">Clear selection</button></div>
         <div class="dl-table-wrap"><table class="dl-table md-table"><thead><tr>
           <th class="c-no"><label class="md-check-all"><input type="checkbox" id="selAll" aria-label="Select all on this page"><span>#</span></label></th>
-          <th>Medicine Name</th><th>Brand</th><th>Category</th><th class="c-r">MRP (₹)</th><th class="c-r">Stock</th><th>Status</th><th class="c-c">Actions</th>
+          <th class="c-med">Medicine Name</th><th class="c-brand">Brand</th><th class="c-cat">Category</th><th class="c-r c-mrp">MRP (₹)</th><th class="c-r c-stock">Stock</th><th class="c-st">Status</th><th class="c-c c-act">Actions</th>
         </tr></thead><tbody id="rows"><tr><td colspan="8" class="dl-empty">Loading medicines…</td></tr></tbody></table></div>
         <div class="dl-pager md-pager"><span id="pageInfo"></span><div id="pager"></div>
           <label class="dl-select md-per"><select id="perPage" aria-label="Rows per page"><option value="10">10 per page</option><option value="25">25 per page</option><option value="50">50 per page</option><option value="100">100 per page</option></select></label></div>
@@ -357,7 +364,7 @@ function render() {
       <td class="c-r c-mrp">${m.mrpShown == null ? '<span class="dl-muted">—</span>' : money(m.mrpShown)}<small class="md-m-stock">Stock: ${count(m.stock)}</small></td>
       <td class="c-r c-stock">${count(m.stock)}</td>
       <td class="c-st">${chip(m.status)}</td>
-      <td class="c-act"><div class="dl-pop-anchor"><button type="button" class="dl-act" data-menu="${esc(m.id)}" aria-label="Actions for ${esc(m.name)}" aria-haspopup="true">${I.dots}</button></div></td>
+      <td class="c-act"><div class="md-acts"><button type="button" class="md-viewbtn" data-view="${esc(m.id)}" title="View details" aria-label="View details of ${esc(m.name)}">${I.eye}</button><div class="dl-pop-anchor"><button type="button" class="dl-act" data-menu="${esc(m.id)}" aria-label="Actions for ${esc(m.name)}" aria-haspopup="true">${I.dots}</button></div></div></td>
     </tr>`;
   }).join('') || `<tr><td colspan="8" class="dl-empty">${list.length ? 'No medicines match these filters.' : 'No medicines yet. Use “Add Medicine” or “Import”.'}</td></tr>`;
   $('pageInfo').textContent = rows.length ? `Showing ${(page - 1) * per + 1} – ${Math.min(page * per, rows.length)} of ${count(rows.length)} medicines` : '';
@@ -632,45 +639,53 @@ async function toggleActive(m) {
   await load();
 }
 
-// Full medicine profile (existing view, restyled)
+// Full medicine profile (v98: one compact card — photos with zoom, prices, stock, every detail, batches — and the actions)
 async function showMedicine(id) {
   const m = byId.get(id);
   if (!m) return;
-  $('viewTitle').textContent = m.name;
+  selectedId = id;
+  $('viewTitle').textContent = 'Medicine details';
   $('viewContent').innerHTML = '<p class="dl-empty">Loading medicine details and batch stock…</p>';
-  $('viewMedicine').showModal();
-  const [{ data: batches, error: batchError }, { data: photos }] = await Promise.all([
-    sb.from('medicine_batches').select('id,batch_no,expiry,qty,quarantined,stock_status').eq('branch_id', branchId).eq('medicine_id', id).order('expiry'),
-    sb.from('medicine_images').select('path,is_primary,sort_order').eq('branch_id', branchId).eq('medicine_id', id).order('is_primary', { ascending: false }).order('sort_order')
-  ]);
-  let photoUrl = '';
-  const primary = (photos || [])[0];
-  if (primary?.path) { const { data } = await sb.storage.from('medicine-images').createSignedUrl(primary.path, 300); photoUrl = data?.signedUrl || ''; }
-  const stock = (batches || []).reduce((sum, b) => sum + Number(b.qty || 0), 0);
-  const kv = (l, val, cls = '') => `<div class="${cls}"><small>${l}</small><b>${val}</b></div>`;
-  $('viewContent').innerHTML = `
-    <div class="md-profile"><div class="md-profile-photo">${photoUrl && /^(https?:|blob:)/.test(photoUrl) ? `<img class="md-thumb xl" src="${esc(photoUrl)}" alt="${esc(m.name)}">` : thumbPh(m.name, 'xl')}<button type="button" class="pos-btn pos-btn-sm" data-photos="${esc(m.id)}">${I.camera}<span>Manage photos</span></button></div>
-    <div class="delivery-detail-grid dl-detail-grid md-kv">
-      ${kv('Medicine name', esc(m.name))}${kv('Brand', esc(m.brand || '—'))}
-      ${kv('Generic name', esc(m.generic_name || '—'))}${kv('Strength', esc(m.strength || '—'))}
-      ${kv('Manufacturer', esc(m.manufacturer || '—'))}${kv('Category', esc(m.category || '—'))}
-      ${kv('Dosage form', esc(m.dosage_form || '—'))}${kv('Barcode', esc(m.barcode || '—'))}
-      ${kv('Discount', discText(m) ? (discText(m).startsWith('₹') ? `${discText(m)} off each unit` : discText(m)) : '—')}${kv('GST (default)', `${Number(m.tax_rate ?? 0)}%`)}
-      ${kv('Composition', esc(m.composition || '—'), 'wide')}
-      ${kv('Rack / Shelf', esc(m.rack || '—'))}${kv('Minimum stock', count(m.reorder_level))}
-      <div class="wide"><small>Ingredients</small><div class="med-ingredient-profile-row"><b>${esc(m.ingredients || '—')}</b><button type="button" class="pos-btn pos-btn-sm" data-search-ingredients="${esc(m.id)}" ${m.ingredients ? '' : 'disabled'}>Search Google ↗</button></div></div>
-      ${kv('Doctor sheet required', m.need_doctor_sheet ? 'Yes' : 'No')}${kv('Status', m.active ? 'Active' : 'Inactive')}
-      ${kv('Current total stock', count(stock))}${kv('Sellable stock', count(m.stock))}
-    </div></div>
-    <h4>Current batch stock</h4>${batchError ? `<p class="pos-form-msg">${esc(friendly(batchError))}</p>` : `<div class="dl-table-wrap"><table class="dl-table md-plain med-stock"><thead><tr><th>Batch number</th><th>Expiry date</th><th class="c-r">Current stock</th><th>Status</th></tr></thead><tbody>${(batches || []).map(b => `<tr><td>${esc(b.batch_no)}</td><td>${esc(b.expiry)}</td><td class="c-r">${Number(b.qty).toLocaleString('en-IN')}</td><td>${b.quarantined ? 'Quarantined' : (b.stock_status || 'active') !== 'active' ? esc(b.stock_status) : b.expiry <= today ? 'Expired' : Number(b.qty) > 0 ? 'Available' : 'Out of stock'}</td></tr>`).join('') || '<tr><td colspan="4" class="dl-empty">No purchase batches recorded yet.</td></tr>'}</tbody></table></div>`}`;
+  if (!$('viewMedicine').open) $('viewMedicine').showModal();
+  const c = await fetchMedicineCard(sb, branchId, id, { today }).catch(err => ({ error: err }));
+  if (selectedId !== id || !$('viewMedicine').open) return;
+  if (!c.error) { c.category = c.category || m.category; c.manufacturer = c.manufacturer || m.manufacturer; }
+  const btn = (act, icon, label, extra = '') => `<button type="button" class="pos-btn pos-btn-sm" data-vact="${act}" ${extra}>${icon}<span>${label}</span></button>`;
+  $('viewContent').innerHTML = `${medicineCardHTML(c)}
+    <div class="md-view-acts">
+      ${canWrite ? btn('edit', I.pencil, 'Edit') : ''}
+      ${btn('stock', I.box, 'Update stock')}
+      ${btn('history', I.history, 'History')}
+      <button type="button" class="pos-btn pos-btn-sm" data-photos="${esc(m.id)}">${I.camera}<span>Photos</span></button>
+      ${isAdmin ? btn('cost', I.rupee, 'Cost history') : ''}
+      ${btn('label', I.printer, 'Print label')}
+      ${btn('duplicate', I.copy, 'Duplicate')}
+      ${m.ingredients ? `<button type="button" class="pos-btn pos-btn-sm" data-search-ingredients="${esc(m.id)}" title="Find other brands with the same ingredients">${I.search || '🔍'}<span>Alternatives ↗</span></button>` : ''}
+      <span class="md-view-nav"><button type="button" class="pos-icon-btn" data-vnav="-1" title="Previous medicine (←)" aria-label="Previous medicine">${I.left}</button><button type="button" class="pos-icon-btn" data-vnav="1" title="Next medicine (→)" aria-label="Next medicine">${I.chev}</button></span>
+    </div>`;
   $('viewContent').querySelector('[data-photos]')?.addEventListener('click', () => $('viewMedicine').close());
   $('viewContent').querySelector('[data-search-ingredients]')?.addEventListener('click', () => {
     const ingredients = (m.ingredients || '').trim();
     if (!ingredients) return;
-    const query = `medicines and other brands containing ${ingredients} alternatives`;
-    window.open(`https://www.google.com/search?q=${encodeURIComponent(query)}`, '_blank', 'noopener,noreferrer');
+    window.open(`https://www.google.com/search?q=${encodeURIComponent(`medicines and other brands containing ${ingredients} alternatives`)}`, '_blank', 'noopener,noreferrer');
   });
 }
+// actions inside the View dialog + previous / next medicine of the current list
+$('viewContent').addEventListener('click', e => {
+  const a = e.target.closest('[data-vact]');
+  if (a) { const m = byId.get(selectedId); $('viewMedicine').close(); return runAction(a.dataset.vact, m); }
+  const n = e.target.closest('[data-vnav]');
+  if (n) stepView(Number(n.dataset.vnav));
+});
+function stepView(d) {
+  const rows = filtered(), k = rows.findIndex(x => x.id === selectedId);
+  const nx = rows[k + d];
+  if (nx) { showMedicine(nx.id); renderDetails(); }
+}
+$('viewMedicine').addEventListener('keydown', e => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || document.querySelector('.gv-dlg[open]')) return;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); stepView(e.key === 'ArrowRight' ? 1 : -1); }
+});
 $('viewClose').onclick = () => $('viewMedicine').close();
 $('detailsOpen').onclick = () => { if (selectedId) showMedicine(selectedId); };
 
@@ -712,6 +727,8 @@ function runAction(act, m) {
   if (act === 'toggle' || act === 'delete') return toggleActive(m);
 }
 $('rows').addEventListener('click', e => {
+  const viewBtn = e.target.closest('[data-view]');
+  if (viewBtn) { e.stopPropagation(); closeMenu(); selectedId = viewBtn.dataset.view; renderDetails(); return showMedicine(viewBtn.dataset.view); }
   const menuBtn = e.target.closest('[data-menu]');
   if (menuBtn) { e.stopPropagation(); const m = byId.get(menuBtn.dataset.menu); if (menuEl && menuEl.parentElement === menuBtn.parentElement) closeMenu(); else openMenu(menuBtn, m); return; }
   if (e.target.closest('.md-row-menu')) return;
@@ -854,7 +871,7 @@ $('downloadTemplate').onclick = () => {
   const ws = XLSX.utils.json_to_sheet(samples, { header: BULK_HEADERS });
   ws['!cols'] = BULK_HEADERS.map(h => ({ wch: { 'Medicine name': 28, Ingredients: 30, Composition: 40, 'Generic name': 20, Barcode: 16 }[h] || Math.max(12, h.length + 2) }));
   ws['!autofilter'] = { ref: `A1:${String.fromCharCode(64 + BULK_HEADERS.length)}3` };
-  const help = XLSX.utils.aoa_to_sheet([['Column', 'What to enter'], ['Medicine name', 'Required. Must be new (existing names are skipped).'], ['Discount (10% or ₹)', '10% = percentage off; 5 = ₹5 off each unit; empty = no discount'], ['GST (%)', 'Optional (0 if empty). Billing uses the GST of the purchase / opening stock batch.'], ['Manufacturer, Category', 'Names; new ones are created'], ['Minimum stock', 'Low-stock alert level (units)'], ['Need doctor sheet, Active', 'Yes or No'], ['MRP / stock', 'Not here — they come from Purchases or Inventory → Opening stock']]);
+  const help = XLSX.utils.aoa_to_sheet([['Column', 'What to enter'], ['Medicine name', 'Required. A new name adds the medicine. An existing name fills only the EMPTY details of that medicine (e.g. a missing brand) — details already saved are never changed.'], ['Discount (10% or ₹)', '10% = percentage off; 5 = ₹5 off each unit; empty = no discount'], ['GST (%)', 'Optional (0 if empty). Billing uses the GST of the purchase / opening stock batch.'], ['Manufacturer, Category', 'Names; new ones are created'], ['Minimum stock', 'Low-stock alert level (units)'], ['Need doctor sheet, Active', 'Yes or No'], ['MRP / stock', 'Not here — they come from Purchases or Inventory → Opening stock']]);
   help['!cols'] = [{ wch: 26 }, { wch: 80 }];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Medicines');
@@ -923,7 +940,13 @@ $('bulkFile').onchange = async event => {
       if (existingNames.has(key) || seenUpload.has(key)) duplicates.push(row);
       else { seenUpload.add(key); uniqueRows.push(row); }
     }
-    if (!uniqueRows.length) { report.textContent = `No new medicines to import. ${duplicates.length} duplicate name(s) were skipped; ${missingNames.length} row(s) had no medicine name.`; return; }
+    // v99: rows whose name already exists fill the EMPTY details of that medicine (nothing already saved is changed)
+    const filled = await fillEmptyDetails(duplicates, report);
+    if (!uniqueRows.length) {
+      report.textContent = [`Bulk import finished. No new medicines to add.`, ...filled.summary, `Rows without medicine name: ${missingNames.length}`].join('\n');
+      if (filled.updated) await load();
+      return;
+    }
     const bad = [];
     for (const r of uniqueRows) {
       r.disc = parseDiscount(r.discount_text);
@@ -960,8 +983,7 @@ $('bulkFile').onchange = async event => {
         }
       } else inserted += (data || chunk).length;
     }
-    const summary = ['Bulk import finished.', `Added: ${inserted}`, `Skipped duplicates: ${duplicates.length}`, `Rows without medicine name: ${missingNames.length}`, `Failed: ${failed.length}`];
-    if (duplicates.length) summary.push(`Duplicate names: ${duplicates.map(r => r.name).join(', ')}`);
+    const summary = ['Bulk import finished.', `Added: ${inserted}`, ...filled.summary, `Rows without medicine name: ${missingNames.length}`, `Failed: ${failed.length}`];
     if (failed.length) summary.push(`Failed rows:\n${failed.join('\n')}`);
     report.textContent = summary.join('\n');
     await load();
@@ -970,6 +992,57 @@ $('bulkFile').onchange = async event => {
     report.textContent = `Could not import this Excel file: ${error.message || error}`;
   }
 };
+
+// v99 · Excel rows for medicines that already exist: fill only the details that are empty in the saved medicine.
+// Text details, barcode (when no other medicine uses it), manufacturer and category. Prices, GST, discount, minimum
+// stock, doctor sheet and active are never changed from here (use Edit or Bulk Update for those).
+const FILL_TEXT = [['strength', 'Strength'], ['dosage_form', 'Dosage form'], ['brand', 'Brand'], ['generic_name', 'Generic name'], ['ingredients', 'Ingredients'], ['composition', 'Composition']];
+const blank = v => v == null || String(v).trim() === '';
+async function fillEmptyDetails(rows, report) {
+  const out = { updated: 0, summary: [] };
+  if (!rows.length) return out;
+  if (!canWrite) { out.summary.push(`Existing medicines: ${rows.length} (not changed — your role cannot edit medicines)`); return out; }
+  const byName = new Map(list.map(m => [String(m.name || '').trim().toLocaleLowerCase(), m]));
+  const seen = new Set(), plans = [], noChange = [];
+  for (const r of rows) {
+    const key = r.name.toLocaleLowerCase(), m = byName.get(key);
+    if (!m || seen.has(key)) { if (seen.has(key)) noChange.push(`${r.name} (row ${r.excelRow}: same name again)`); continue; }
+    seen.add(key);
+    const patch = {}, what = [];
+    for (const [k, label] of FILL_TEXT) if (blank(m[k]) && !blank(r[k])) { patch[k] = r[k]; what.push(label); }
+    if (blank(m.rack) && blank(m.shelf_location) && !blank(r.rack)) { patch.rack = r.rack; patch.shelf_location = r.rack; what.push('Rack / Shelf'); }
+    if (blank(m.barcode) && !blank(r.barcode)) {
+      const clash = list.find(x => x.id !== m.id && x.barcode === r.barcode);
+      if (clash) noChange.push(`${r.name}: barcode ${r.barcode} is already used by ${clash.name}`); else { patch.barcode = r.barcode; what.push('Barcode'); }
+    }
+    if (blank(m.manufacturer_id) && !blank(r.manufacturer)) { const id = await masterId('manufacturers', r.manufacturer); if (id) { patch.manufacturer_id = id; what.push('Manufacturer'); } }
+    if (blank(m.category_id) && !blank(r.category)) { const id = await masterId('categories', r.category); if (id) { patch.category_id = id; what.push('Category'); } }
+    if (what.length) plans.push({ m, r, patch, what });
+  }
+  const failed = [], done = [];
+  for (let i = 0; i < plans.length; i++) {
+    const p = plans[i];
+    if (report && i % 10 === 0) report.textContent = `Filling empty details of existing medicines… ${i}/${plans.length}`;
+    const { error } = await sb.from('medicines').update(p.patch).eq('id', p.m.id).eq('branch_id', branchId);
+    if (error) failed.push(`${p.r.name}: ${friendly(error)}`); else { done.push(`${p.m.name} — ${p.what.join(', ')}`); out.updated++; }
+  }
+  const already = rows.length - plans.length - noChange.length;
+  out.summary.push(`Existing medicines — empty details filled: ${out.updated}`);
+  if (done.length) out.summary.push(...done.slice(0, 60).map(x => `  • ${x}`), ...(done.length > 60 ? [`  … and ${done.length - 60} more`] : []));
+  if (already > 0) out.summary.push(`Existing medicines already complete (nothing to fill): ${already}`);
+  if (noChange.length) out.summary.push(`Not filled: ${noChange.join('; ')}`);
+  if (failed.length) out.summary.push(`Could not update: ${failed.join('; ')}`);
+  return out;
+}
+
+// v99 · bulk photos and A4 labels
+const openPhotos = () => {
+  importMenu.hidden = true;
+  openBulkPhotos({ sb, branchId, medicines: () => list, canManage: canPhotos, friendly, onDone: r => { if (r.ok) { toast(`${r.ok} photo(s) uploaded.`); load(); } } });
+};
+$('bulkPhotosBtn')?.addEventListener('click', openPhotos);
+$('photosBtn')?.addEventListener('click', openPhotos);
+$('labelsBtn').addEventListener('click', () => openLabelSheet({ medicines: list, selectedIds: picked }));
 
 $('new').onclick = () => open();
 
@@ -983,7 +1056,7 @@ await load();
 if (urlParams.get('new') === '1') $('new').click();
 
 // Branch-scoped medicine photo controls (listens for [data-photos] clicks).
-mountMedicinePhotos({ sb, branchId, canManage: ['super_admin', 'admin', 'pharmacist', 'billing_staff', 'billing', 'inventory', 'inventory_staff'].includes(prof.role) });
+mountMedicinePhotos({ sb, branchId, canManage: canPhotos });
 
 // --------------------------------------------------
 // SUPER ADMIN: Medicine deactivation approvals (unchanged flow)

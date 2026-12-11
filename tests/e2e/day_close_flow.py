@@ -158,7 +158,7 @@ with sync_playwright() as p:
     ok('Existing purchases numbered 1..n', before['m'] == before['n'] == before['k'], before)
     pg.goto(BASE + '/purchases.html'); pg.wait_for_selector('#purchaseRows tr[data-kind]'); pg.wait_for_timeout(1200)
     ok('Purchase list shows "PO No."', 'PO No. 1' in pg.inner_text('#purchaseRows'))
-    pg.click('#newPurchase'); pg.wait_for_selector('#purchaseDialog[open]'); pg.wait_for_timeout(800)
+    pg.click('#newMenuBtn'); pg.click('[data-new="bill-here"]'); pg.wait_for_selector('#purchaseDialog[open]'); pg.wait_for_timeout(800)
     ok(f'New purchase form shows the next number ({before["m"] + 1}) automatically, read-only', pg.input_value('#poAuto') == f'{before["m"] + 1} (automatic)' and pg.get_attribute('#poAuto', 'readonly') is not None, pg.input_value('#poAuto'))
     pg.fill('#supplierName', 'Malabar Medicals'); pg.fill('#invoiceNo', 'MM-P80')
     r = '#itemRows tr:nth-child(1) '

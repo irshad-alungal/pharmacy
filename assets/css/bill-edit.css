@@ -87,3 +87,26 @@
 .be-reasons button:hover { border-color: #12a01b; color: #0b7a14; }
 @media (max-width: 520px) { .be-paym { grid-template-columns: repeat(3, minmax(0, 1fr)); } .be-paysplit { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .be-line .be-bad, .be-line input.be-bad { border-color: #d92d20 !important; background: #fff5f4 !important; box-shadow: 0 0 0 3px rgba(217, 45, 32, .12) !important; }
+/* v97 · purchase bill lines ⇄ Excel */
+.be-xl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; padding: 8px 10px; border: 1px dashed #b8cdf5; border-radius: 10px; background: #f5f8ff; }
+.be-xl .be-btn svg { width: 16px; height: 16px; }
+.be-xl .be-xl-up { border-color: #1d4ed8; color: #1d4ed8; cursor: pointer; }
+.be-xl .be-hint { margin: 0; }
+.be-line.be-xl-chg { border-color: #1d4ed8 !important; box-shadow: 0 0 0 3px rgba(29, 78, 216, .14); background: #f7faff; }
+.be-msg.ok { color: #0b7a14; }
+.be-xl-dlg { width: min(960px, 96vw); max-height: 90vh; padding: 0; border: 0; border-radius: 16px; box-shadow: 0 30px 80px rgba(15, 23, 42, .35); }
+.be-xl-dlg::backdrop { background: rgba(15, 23, 42, .45); }
+.be-xl-form { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; max-height: 90vh; box-sizing: border-box; font-family: Inter, system-ui, sans-serif; }
+.be-xl-form h3 { margin: 0; font-size: 1.15rem; color: #0d1b4b; }
+.be-xl-form > p { margin: 0; color: #475467; font-size: .9rem; }
+.be-xl-wrap { flex: 1; min-height: 100px; overflow-y: auto; overflow-x: hidden; border: 1px solid #e4e7ec; border-radius: 10px; }
+.be-xl-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .86rem; }
+.be-xl-table th { position: sticky; top: 0; background: #f2f5f9; text-align: left; padding: 8px; font-size: .76rem; color: #475467; }
+.be-xl-table td { padding: 8px; border-top: 1px solid #eef1f5; vertical-align: top; overflow-wrap: anywhere; }
+.be-xl-table td small { display: block; color: #667085; font-size: .75rem; }
+.be-xl-table tr.k-error { background: #fef3f2; } .be-xl-table tr.k-change .c-what { color: #1d4ed8; font-weight: 700; }
+.be-xl-table tr.k-add .c-what { color: #0b7a14; font-weight: 700; } .be-xl-table tr.k-remove .c-what { color: #b42318; font-weight: 700; }
+.be-chg-i { display: inline-block; margin: 0 10px 3px 0; white-space: nowrap; } .be-chg-i ins { text-decoration: none; font-weight: 700; color: #0b7a14; }
+.be-err { color: #b42318; font-weight: 600; }
+.be-xl-form .be-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 0; border: 0; }
+@media (max-width: 640px) { .be-chg-i { white-space: normal; } }

@@ -9,6 +9,13 @@ export const fileName = (def, meta, ext) => `${def.id}-${meta.stamp}.${ext}`;
 
 export function buildPdf(JsPDF, def, rows, meta) {
   const doc = new JsPDF({ unit: 'mm', format: 'a4', orientation: def.cols.length > 6 ? 'landscape' : 'portrait' });
+  pdfSection(doc, def, rows, meta);
+  const n = doc.getNumberOfPages(); for (let p = 1; p <= n; p++) { doc.setPage(p); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.text(`Page ${p} of ${n}`, doc.internal.pageSize.getWidth() / 2, doc.internal.pageSize.getHeight() - 6, { align: 'center' }); }
+  return doc;
+}
+// v98: one report as a section of a PDF. opts.newPage starts it on a new page (full report); returns the doc.
+export function pdfSection(doc, def, rows, meta, opts = {}) {
+  if (opts.newPage) doc.addPage('a4', def.cols.length > 6 ? 'landscape' : 'portrait');
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 12, tw = W - 2 * M, tot = def.cols.reduce((a, c) => a + (c.w || 1), 0);
   const cw = def.cols.map(c => (c.w || 1) / tot * tw), cx = []; cw.reduce((a, w, i) => (cx[i] = a, a + w), M);
   const txt = (s, x, y, o = {}) => { doc.setFont('helvetica', o.b ? 'bold' : 'normal'); doc.setFontSize(o.s || 8.5); doc.text(String(s), x, y, { align: o.a || 'left' }); };
@@ -23,7 +30,7 @@ export function buildPdf(JsPDF, def, rows, meta) {
     if (def.note) { doc.setTextColor(90); for (const l of doc.setFontSize(7.5).splitTextToSize(def.note, tw)) { y += 3.2; txt(l, M, y, { s: 7.5 }); } doc.setTextColor(0); }
     y += 6; thead();
   };
-  const next = () => { doc.addPage(); y = M + 3; txt(def.title + ' (continued)', M, y, { b: 1, s: 9 }); y += 6; thead(); };
+  const next = () => { doc.addPage('a4', def.cols.length > 6 ? 'landscape' : 'portrait'); y = M + 3; txt(def.title + ' (continued)', M, y, { b: 1, s: 9 }); y += 6; thead(); };
   first(); let z = 0;
   for (const r of rows) {
     const cells = def.cols.map((c, i) => c.t === 'text' ? doc.setFontSize(8.5).splitTextToSize(fmt(c, r[c.k]), cw[i] - 2) : [fmt(c, r[c.k])]), h = Math.max(...cells.map(a => a.length)) * 3.7 + 1.8;
@@ -39,13 +46,19 @@ export function buildPdf(JsPDF, def, rows, meta) {
     def.cols.forEach((c, i) => { if (T[i] !== null) txt(fmt(c, T[i]), cx[i] + cw[i] - 1, y, { b: 1, a: 'right' }); }); y += 6;
   }
   txt(`${rows.length} row${rows.length === 1 ? '' : 's'}`, M, y + 2, { s: 7.5 });
-  const n = doc.getNumberOfPages(); for (let p = 1; p <= n; p++) { doc.setPage(p); txt(`Page ${p} of ${n}`, W / 2, H - 6, { a: 'center', s: 8 }); }
   return doc;
 }
 
 export function buildXlsx(ExcelJS, def, rows, meta) {
   const wb = new ExcelJS.Workbook(); wb.creator = meta.shop; wb.created = new Date();
-  const ws = wb.addWorksheet(def.title.replace(/[\\/?*[\]:]/g, '-').slice(0, 31));
+  addSheet(wb, def, rows, meta);
+  return wb;
+}
+// v98: one report as a sheet of a workbook (full report = many sheets). Sheet names are unique and ≤ 31 characters.
+export function addSheet(wb, def, rows, meta, name = def.title) {
+  let base = String(name).replace(/[\\/?*[\]:]/g, '-').slice(0, 31), nm = base, k = 2;
+  while (wb.getWorksheet(nm)) nm = `${base.slice(0, 27)} (${k++})`;
+  const ws = wb.addWorksheet(nm);
   ws.addRow([meta.shop]).font = { bold: true, size: 14 }; ws.addRow([def.title]).font = { bold: true, size: 12 }; ws.addRow([meta.subtitle]); ws.addRow(['Generated ' + meta.generated]);
   if (def.note) ws.addRow([def.note]).font = { italic: true, color: { argb: 'FF666666' } }; ws.addRow([]);
   const hr = ws.addRow(def.cols.map(c => c.l));
@@ -63,9 +76,10 @@ export function buildXlsx(ExcelJS, def, rows, meta) {
   def.cols.forEach((c, i) => { ws.getColumn(i + 1).width = Math.min(48, Math.max(12, Math.round((c.w || 1) * 9), c.l.length + 2)); });
   ws.views = [{ state: 'frozen', ySplit: hr.number }];
   if (rows.length) ws.autoFilter = { from: { row: hr.number, column: 1 }, to: { row: last, column: def.cols.length } };
-  return wb;
+  return ws;
 }
 const save = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+export const saveFile = save;
 export async function downloadPdf(def, rows, meta) { const { jsPDF } = await import('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/+esm'); save(new Blob([buildPdf(jsPDF, def, rows, meta).output('arraybuffer')], { type: 'application/pdf' }), fileName(def, meta, 'pdf')); }
 export async function loadExcelJS() {
   if (window.ExcelJS) return window.ExcelJS;

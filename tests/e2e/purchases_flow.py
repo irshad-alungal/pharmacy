@@ -58,7 +58,7 @@ with sync_playwright() as p:
     ok('Purchase Summary tiles', pg.locator('#sumTiles > div').count() == 4 and 'Avg. Order Value' in pg.inner_text('#sumTiles'))
 
     # --- new bill with part payment (admin)
-    pg.click('#newPurchase'); pg.wait_for_selector('#purchaseDialog[open]')
+    pg.click('#newMenuBtn'); pg.click('[data-new="bill-here"]'); pg.wait_for_selector('#purchaseDialog[open]')
     pg.fill('#supplierName', 'Mala'); pg.wait_for_timeout(300)
     ok('Typing the distributor name shows suggestions (not a drop-down)', pg.locator('.sg-box button', has_text='Malabar Medicals').count() == 1 and pg.locator('select#supplier').count() == 0)
     pg.locator('.sg-box button', has_text='Malabar Medicals').click(); pg.wait_for_timeout(200)
@@ -79,7 +79,7 @@ with sync_playwright() as p:
     ok('List: new bill shows Due balance', 'Due' in row.inner_text(), row.inner_text())
 
     # --- multi-item bill exactly like a printed supplier invoice
-    pg.click('#newPurchase'); pg.wait_for_selector('#purchaseDialog[open]')
+    pg.click('#newMenuBtn'); pg.click('[data-new="bill-here"]'); pg.wait_for_selector('#purchaseDialog[open]')
     pg.click('#newDistBtn'); pg.wait_for_selector('#ndName')
     pg.fill('#ndName', 'Bismik Medical Agencies'); pg.fill('#ndPhone', '04837181000'); pg.fill('#ndGst', '32AACFB8381R1ZZ'); pg.fill('#ndDl', 'WLF20B2023KL001290'); pg.fill('#ndAddr', 'Thoppil Hamzath Road, Kottakkal')
     pg.click('#ndSave'); pg.wait_for_timeout(1200)
@@ -132,7 +132,7 @@ with sync_playwright() as p:
     ok('Fixed ₹5 discount and 0% GST stored on the line', abs(float(l4['line_net']) - (2 * 44.28 - 5)) < 0.01 and float(l4['tax_rate']) == 0, l4)
     pg.click('#closeView'); pg.wait_for_timeout(300)
     # typed distributor that does not exist yet → created on posting
-    pg.click('#newPurchase'); pg.wait_for_selector('#purchaseDialog[open]')
+    pg.click('#newMenuBtn'); pg.click('[data-new="bill-here"]'); pg.wait_for_selector('#purchaseDialog[open]')
     pg.fill('#supplierName', 'Royal Distributor'); pg.wait_for_timeout(200)
     ok('Unknown typed distributor explained on the card', 'new distributor' in pg.inner_text('#supCard'))
     pg.fill('#invoiceNo', 'RD-1')

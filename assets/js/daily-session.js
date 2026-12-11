@@ -51,6 +51,14 @@ export async function requireOpeningBalance(userId) {
   // submission when the branch-wide database record is missing.
   localStorage.removeItem(OPENING_KEY);
 
+  // v99.3: Admin / Super Admin may skip the prompt (e.g. checking reports late at
+  // night). Nothing is saved, so the first staff login of the day still enters it.
+  let canSkip = false;
+  try {
+    const { data: role } = await sb.rpc('my_role');
+    canSkip = ['super_admin', 'admin'].includes(role);
+  } catch { canSkip = false; }
+
   return await new Promise(resolve => {
     const overlay = document.createElement('div');
     overlay.id = 'alza-opening-overlay';
@@ -80,6 +88,9 @@ export async function requireOpeningBalance(userId) {
         #alza-opening-overlay button{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:8px;min-height:50px;border:0;border-radius:12px;background:#12a01b;color:#fff;font:700 1rem Inter,sans-serif;cursor:pointer;box-shadow:0 10px 22px rgba(18,160,27,.28)}
         #alza-opening-overlay button:hover{background:#0c7d15}#alza-opening-overlay button:disabled{opacity:.7;cursor:wait}
         #alza-opening-overlay button svg{width:20px;height:20px}
+        #alza-opening-overlay .op-skip{background:#fff;color:#0b3a73;border:2px solid #cfd9e6;box-shadow:none;min-height:44px;font-size:.92rem;margin-top:10px}
+        #alza-opening-overlay .op-skip:hover{background:#f1f5fb;border-color:#0b3a73}
+        #alza-opening-overlay .op-skip-note{margin:8px 0 0;font-size:.78rem;color:#5b6b85;line-height:1.4;text-align:center}
       </style>
       <div class="op-card" role="dialog" aria-modal="true" aria-labelledby="opTitle">
         <div class="op-top">
@@ -96,6 +107,8 @@ export async function requireOpeningBalance(userId) {
           <p class="op-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>Only the first person to sign in today enters this. Everyone else goes straight in. It appears in Finance → Daily Opening Balance.</span></p>
           <div class="error" role="alert"></div>
           <button type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg><span>Save &amp; Continue</span></button>
+          ${canSkip ? `<button type="button" class="op-skip" data-skip><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>Skip for now (Admin)</span></button>
+          <p class="op-skip-note">For checking reports at night. Nothing is saved — the first staff login today will still be asked.</p>` : ''}
         </form>
       </div>`;
     document.body.appendChild(overlay);
@@ -148,6 +161,10 @@ export async function requireOpeningBalance(userId) {
         submit.disabled = false;
         submit.querySelector('span').textContent = 'Save & Continue';
       });
+    });
+    overlay.querySelector('[data-skip]')?.addEventListener('click', () => {
+      overlay.remove();
+      resolve({ key, userId, date: today, amount: null, serverId: null, skipped: true });
     });
     amount.focus();
   });

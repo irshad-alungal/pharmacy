@@ -99,6 +99,7 @@ export function brandShellMarkup(page, prof, canAccess) {
         <a class="pp-mobile-logo" href="${home}"><img src="assets/images/brand/logo-horizontal.png" alt="Pallikkal Pharmacy" width="150" height="37"></a>
         <div class="pp-search-wrap" id="ppSearchSlot"></div>
         <div class="pp-top-actions">
+          <div class="pp-clock" id="ppClock" role="timer" aria-live="off" title="Date and time (India)"><span class="pp-clock-date" id="ppClockDate"></span><span class="pp-clock-time" id="ppClockTime"></span></div>
           <div class="pp-pop-anchor">
             <button class="pp-icon-btn pp-bell" type="button" id="ppBell" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">${icon('bell')}<span class="pp-dot" id="ppBellDot" hidden></span></button>
             <div class="pp-popover pp-notify" id="ppNotify" hidden><div class="pp-pop-head">Notifications</div><div id="ppNotifyList"><p class="pp-pop-empty">Checking…</p></div></div>
@@ -140,7 +141,24 @@ export async function refreshNotesBadge() {
     b.classList.toggle('late', Number(data.overdue) > 0);
   } catch { b.hidden = true; }
 }
+// v99 · live date and time beside the notifications (India time, 12-hour clock with seconds)
+const CLOCK_DATE = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+const CLOCK_TIME = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+function startClock() {
+  const d = document.getElementById('ppClockDate'), t = document.getElementById('ppClockTime');
+  if (!d || !t) return;
+  const tick = () => {
+    const now = new Date();
+    d.textContent = CLOCK_DATE.format(now).replace(/,/g, '');
+    t.textContent = CLOCK_TIME.format(now);
+    clearTimeout(startClock.timer);
+    startClock.timer = setTimeout(tick, 1000 - (Date.now() % 1000) + 5);   // on the second
+  };
+  tick();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+}
 export function wireBrandShell() {
+  startClock();
   setTimeout(refreshNotesBadge, 400);
   const $ = id => document.getElementById(id);
   const side = $('ppSidebar'), scrim = $('ppScrim');

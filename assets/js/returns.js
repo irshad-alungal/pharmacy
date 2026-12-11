@@ -10,6 +10,7 @@ import { friendly } from './ui.js';
 import { showReturnBill, printHTML } from './invoice.js';
 import { openReturnEdit, EDIT_ICON } from './bill-edit.js';
 import { setNotifications } from './brand-shell.js';
+import { mountPeriodBar, periodDates, ALL_FROM, firstDataDay, fetchInPieces } from './period-bar.js';
 import { searchBox, mountGlobalSearch } from './global-search.js';
 
 const prof = await mountShell('returns', 'Returns', { layout: 'brand' });
@@ -84,7 +85,7 @@ const guessReason = (kind, text) => {
   if (kind === 'purchase') return /wrong|incorrect/.test(t) ? 'wrong_item' : /recall/.test(t) ? 'recall' : /excess|slow|extra/.test(t) ? 'excess' : 'other';
   return /wrong|mistake|incorrect|strength/.test(t) ? 'wrong_medicine' : /reaction|allerg|rash|side.?effect/.test(t) ? 'adverse_reaction' : /doctor|prescri/.test(t) ? 'doctor_changed' : /not needed|excess|unused|no longer/.test(t) ? 'not_needed' : 'other';
 };
-const PERIODS = { today: 'Today', '7d': 'Last 7 Days', '30d': 'Last 30 Days', month: 'This Month', lastmonth: 'Last Month', '3m': 'Last 3 Months', year: 'This Year', custom: 'Custom' };
+const PERIODS = { today: 'Today', week: 'This Week', '7d': 'Last 7 Days', '30d': 'Last 30 Days', month: 'This Month', lastmonth: 'Last Month', '3m': 'Last 3 Months', year: 'This Year', all: 'All Time', custom: 'Custom' };
 const KPI = (cls, ic, label, id) => `<button type="button" class="dz-kpi ${cls} md-kpi" data-kpi="${id}"><span class="dz-kpi-icon">${ic}</span><span class="dz-kpi-body"><span class="dz-kpi-label">${label}</span><strong id="${id}"><span class="dz-skel"></span></strong><small id="${id}Note"></small></span></button>`;
 const TONES = ['g', 'b', 'p', 'a', 't'];
 document.getElementById('ppSearchSlot').innerHTML = searchBox('ppSearch');
@@ -136,6 +137,7 @@ view.innerHTML = `
 
   <div id="msg" class="md-msg" role="status"></div>
 
+  <div id="periodBar"></div>
   <div class="rt-grid">
     <section class="pos-card dl-orders ds-list sl-list rt-list">
       <div class="dl-card-head ds-list-head">
@@ -214,10 +216,15 @@ function windowFor(p) {
   if (p === 'lastmonth') return [monthStart(t, 1), monthEnd(t, 1)];
   if (p === '3m') return [monthStart(t, 2), t];
   if (p === 'year') return [t.slice(0, 4) + '-01-01', t];
+  if (p === 'week') return periodDates('week');
+  if (p === 'all') return [ALL_FROM, t];
   return [filt.from || t, filt.to || t];
 }
 function baseWindow() { const t = today(), a = monthStart(t, 11), b = t.slice(0, 4) + '-01-01'; return [a < b ? a : b, t]; }
 async function fetchRange(k, from, to) {
+  if (v27 && (new Date(to) - new Date(from)) / 864e5 > 400) {   // v98: All Time / long periods in pieces of 400 days
+    try { return await fetchInPieces((f, t) => fetchRange(k, f, t), from, to); } catch (e) { if (!missing(e)) throw e; }
+  }
   if (v27) {
     const { data, error } = await sb.rpc(k === 'sales' ? 'sales_returns_list' : 'purchase_returns_list', { p_from: from, p_to: to });
     if (!error) return data || [];
@@ -337,11 +344,13 @@ async function renderKpis() {
 // ---------------------------------------------------------------------------
 let listRows = [];
 async function loadList() {
-  const [from, to] = windowFor(filt.period);
+  let [from, to] = windowFor(filt.period);
+  if (filt.period === 'all') from = await firstDataDay(sb, branchId);
   filt.from = from; filt.to = to;
   $('fPeriod').value = filt.period;
   $('fPeriod').querySelector('option[value="custom"]').hidden = filt.period !== 'custom';
   if (filt.period === 'custom') $('fPeriod').querySelector('option[value="custom"]').textContent = from === to ? dmy(from) : `${dmy(from)} – ${dmy(to)}`;
+  periodBar?.set(filt.period, from, to);
   $('rows').innerHTML = '<tr><td colspan="10" class="dl-empty">Loading returns…</td></tr>';
   try { listRows = await ensure(kind, from, to); }
   catch (e) { listRows = []; $('rows').innerHTML = `<tr><td colspan="10" class="dl-empty">${esc(friendly(e))}</td></tr>`; return; }
@@ -920,6 +929,8 @@ matchMedia('(max-width: 560px)').addEventListener('change', ev => { compact = ev
 // ---------------------------------------------------------------------------
 // Start — ?tab=purchase (dashboard), ?invoice=<id> / ?q=<invoice no.> (Sales page), ?expiry=1
 // ---------------------------------------------------------------------------
+// v98: Today · This Week · This Month · This Year · All Time · Custom date
+var periodBar = mountPeriodBar($('periodBar'), { value: filt.period, onChange: async (k, f, t) => { filt.period = k; if (k === 'custom') { filt.from = f; filt.to = t; } page = 1; await loadList(); } });
 applyMode();
 if (canPurchaseReturn && !expiryList) await loadExpiry();
 await refresh();

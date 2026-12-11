@@ -1,1 +1,1 @@
-{ "version": "96.0", "build": "2026-12-08", "notes": ["Billing: MRP Search pop-up", "Billing: purchase details (eye icon) on each row", "Initial stock: Excel export and bulk update", "Purchase lists: latest entered first", "Medicines: row menu never hidden"] }
+{ "version": "99.8", "build": "2026-12-11", "notes": ["All Bills for the Day → A4 PDF: profit of each bill, total profit and margin (admin only, PDF only). Billing profit panel now uses the same basis as Reports (run SQL 0057)"] }

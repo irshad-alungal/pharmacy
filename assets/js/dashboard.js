@@ -6,6 +6,8 @@ import { icon, displayName, setNotifications } from './brand-shell.js';
 import { searchBox, mountGlobalSearch } from './global-search.js';
 import { loadSettings } from './app-settings.js';
 import { runAutoBackup } from './backup.js';
+import { mountSalesTimeChart } from './sales-time-chart.js';
+import { mountPeriodBar, periodDates, periodText, ALL_FROM, firstDataDay, splitRange } from './period-bar.js';
 
 const prof = await mountShell('dashboard', 'Dashboard', { layout: 'brand' });
 if (!prof) throw new Error('no session');
@@ -100,6 +102,7 @@ view.innerHTML = `
     </div>
   </section>
 
+  <div id="periodBar"></div>
   <section class="dz-kpis" aria-label="Today at a glance">
     ${KPI('green', ICONS.bars, 'Today’s Sales', 'kSales', 'sales.html')}
     ${KPI('blue', icon('cart'), 'Orders', 'kOrders', 'sales.html')}
@@ -137,6 +140,12 @@ view.innerHTML = `
         <div class="dz-legend" id="legend"></div>
       </div>
     </article>
+  </section>
+
+  <section class="dz-card dz-stc-card" aria-label="Sales by time of day">
+    <div class="dz-card-head"><div class="dz-card-title">${ICONS.chartTitle}<div><h2>Sales by Time of Day</h2><p>Amount, date and time together — see when sales peak. Each line is one day; the dashed line is the average.</p></div></div>
+      <a class="dz-link" href="sales.html#salesTime">Sales page ${icon('chevron')}</a></div>
+    <div id="salesTime"></div>
   </section>
 
   <section class="dz-row dz-row-3">
@@ -267,6 +276,8 @@ async function load() {
   const expTn = (exps || []).filter(e => e.expense_date === today).length;
   setKpi('kExp', exps ? rupees0(expT) : '—', exps ? `<span>${plural(expTn, 'expense')} posted</span>${drafts?.length ? `<span class="dz-warnText">${count(drafts.length)} draft${drafts.length === 1 ? '' : 's'} to post</span>` : ''}` : 'Unavailable');
 
+  if (dash.key !== 'today') await periodKpis();
+
   // ---- Inventory overview + alerts + expiry watch
   const medById = new Map((meds || []).map(m => [m.id, m]));
   const sellable = new Map();
@@ -383,6 +394,90 @@ async function load() {
 
   status.textContent = `Updated ${new Date().toLocaleTimeString('en-IN', { timeZone: TZ, hour: '2-digit', minute: '2-digit' })} · figures are for your branch only`;
 }
+
+// ---------------------------------------------------------------------------
+// v98 · Period filter: Today · This Week · This Month · This Year · All Time · Custom date.
+// The six money cards (sales, bills, purchases, returns, expenses) follow the period; stock and deliveries are "now".
+// ---------------------------------------------------------------------------
+const dash = { key: 'today', from: today, to: today };
+const KPI_LABEL = { kSales: ['Today’s Sales', 'Sales'], kOrders: ['Orders', 'Bills'], kPur: ['Today’s Purchases', 'Purchases'], kSRet: ['Sales Returns Today', 'Sales Returns'], kPRet: ['Purchase Returns Today', 'Purchase Returns'], kExp: ['Today’s Expenses', 'Expenses'] };
+const KPI_HREF = { kSales: 'sales.html', kOrders: 'sales.html', kPur: 'purchases.html', kSRet: 'returns.html', kPRet: 'returns.html?tab=purchase', kExp: 'expenses.html' };
+const PREV_TXT = { week: 'last week', month: 'last month (same days)', year: 'last year (same days)', custom: 'the period before' };
+function dashWindow() { return dash.key === 'all' ? [dash.first || ALL_FROM, today] : dash.key === 'custom' ? [dash.from, dash.to] : periodDates(dash.key); }
+function dashPrev([f, t]) {
+  if (dash.key === 'all') return null;
+  if (dash.key === 'month' || dash.key === 'year') {
+    const back = d => { const [y, m, dd] = d.split('-').map(Number); const x = dash.key === 'year' ? new Date(Date.UTC(y - 1, m - 1, dd)) : new Date(Date.UTC(y, m - 2, Math.min(dd, new Date(Date.UTC(y, m - 1, 0)).getUTCDate()))); return x.toISOString().slice(0, 10); };
+    return [back(f), back(t)];
+  }
+  const len = Math.round((Date.parse(t) - Date.parse(f)) / 864e5) + 1;
+  return [addDays(f, -len), addDays(f, -1)];
+}
+function setKpiLabels() {
+  const lbl = periodText(dash.key, dash.from, dash.to);
+  for (const [id, [todayL, perL]] of Object.entries(KPI_LABEL)) {
+    const card = document.getElementById(id)?.closest('.dz-kpi'); if (!card) continue;
+    card.querySelector('.dz-kpi-label').textContent = dash.key === 'today' ? todayL : perL;
+    const q = { week: 'week', month: 'month', year: 'year', all: 'all' }[dash.key];
+    card.setAttribute('href', q && /sales\.html$/.test(KPI_HREF[id]) ? `sales.html?range=${q}` : KPI_HREF[id]);
+  }
+}
+async function rangeTotals(f, t) {
+  const fromUtc = istStartUtc(f), toUtc = istStartUtc(addDays(t, 1));
+  const [sum, pur, sRet, pRet, exps] = await Promise.all([
+    (async () => { const parts = []; for (const [a, b] of splitRange(f, t, 400)) { const r = await safe(sb.rpc('sales_summary', { p_from: a, p_to: b })); if (!r) return null; parts.push(Array.isArray(r) ? r[0] : r); } return [{ sales: parts.reduce((x, p) => x + (Number(p?.sales) || 0), 0), orders: parts.reduce((x, p) => x + (Number(p?.orders ?? p?.bills) || 0), 0) }]; })(),
+    fetchAll(() => sb.from('purchase_invoices').select('id,total,status,created_at').eq('branch_id', prof.branch_id).gte('created_at', fromUtc).lt('created_at', toUtc).order('created_at')),
+    fetchAll(() => sb.from('sales_returns').select('id,total,created_at').eq('branch_id', prof.branch_id).gte('created_at', fromUtc).lt('created_at', toUtc).order('created_at')),
+    fetchAll(() => sb.from('purchase_returns').select('id,total_value,created_at').eq('branch_id', prof.branch_id).gte('created_at', fromUtc).lt('created_at', toUtc).order('created_at')),
+    safe(sb.rpc('expense_get_list', { p_from: f, p_to: t, p_status: 'posted' }))
+  ]);
+  let sales = null, bills = null;
+  const s0 = Array.isArray(sum) ? sum[0] : sum;
+  if (s0) { sales = Number(s0.sales) || 0; bills = Number(s0.orders ?? s0.bills) || 0; }
+  else {
+    const inv = await fetchAll(() => sb.from('sales_invoices').select('id,total,created_at').eq('branch_id', prof.branch_id).eq('status', 'final').gte('created_at', fromUtc).lt('created_at', toUtc).order('created_at'));
+    if (inv) { sales = inv.reduce((a, r) => a + (Number(r.total) || 0), 0); bills = inv.length; }
+  }
+  const purOk = (pur || []).filter(p => p.status === 'confirmed');
+  return {
+    sales, bills,
+    pur: pur ? purOk.reduce((a, r) => a + (Number(r.total) || 0), 0) : null, purN: purOk.length,
+    sRet: sRet ? sRet.reduce((a, r) => a + (Number(r.total) || 0), 0) : null, sRetN: (sRet || []).length,
+    pRet: pRet ? pRet.reduce((a, r) => a + (Number(r.total_value) || 0), 0) : null, pRetN: (pRet || []).length,
+    exp: exps ? exps.reduce((a, r) => a + (Number(r.amount) || 0), 0) : null, expN: (exps || []).length
+  };
+}
+const vsPrev = (now, prev) => {
+  if (prev == null || dash.key === 'all') return '';
+  const label = PREV_TXT[dash.key] || 'before';
+  if (!prev) return now ? `<span class="dz-up">New</span> <span>none ${label}</span>` : `<span>none ${label} either</span>`;
+  const pct = (now - prev) / prev * 100, up = pct >= 0;
+  return `<span class="${up ? 'dz-up' : 'dz-down'}">${up ? '+' : ''}${pct.toFixed(1)}%</span><span>vs. ${label}</span>`;
+};
+let periodSeq = 0;
+async function periodKpis() {
+  const my = ++periodSeq;
+  setKpiLabels();
+  if (dash.key === 'all' && !dash.first) dash.first = await firstDataDay(sb, prof.branch_id);
+  const win = dashWindow(), pw = dashPrev(win);
+  const [a, b] = await Promise.all([rangeTotals(...win), pw ? rangeTotals(...pw) : Promise.resolve(null)]);
+  if (my !== periodSeq || dash.key === 'today') return;
+  const days = Math.round((Date.parse(win[1]) - Date.parse(win[0])) / 864e5) + 1;
+  const tag = `<span class="dz-period-tag">${esc(periodText(dash.key, dash.from, dash.to))}</span>`;
+  const setKpiP = (id, v, note) => setKpi(id, v, tag + note);
+  setKpiP('kSales', a.sales == null ? '—' : rupees0(a.sales), a.sales == null ? 'Unavailable' : `${dash.key !== 'all' && days > 1 ? `<span>avg ${rupees0(a.sales / days)}/day</span>` : ''}${vsPrev(a.sales, b?.sales)}`);
+  setKpiP('kOrders', a.bills == null ? '—' : count(a.bills), a.bills == null ? 'Unavailable' : `${a.bills ? `<span>avg ${rupees0(a.sales / a.bills)}/bill</span>` : ''}${vsPrev(a.bills, b?.bills)}`);
+  setKpiP('kPur', a.pur == null ? '—' : rupees0(a.pur), a.pur == null ? 'Unavailable' : `<span>${plural(a.purN, 'bill')}</span>${vsPrev(a.pur, b?.pur)}`);
+  setKpiP('kSRet', a.sRet == null ? '—' : rupees0(a.sRet), a.sRet == null ? 'Unavailable' : `<span>${plural(a.sRetN, 'return')}</span>${vsPrev(a.sRet, b?.sRet)}`);
+  setKpiP('kPRet', a.pRet == null ? '—' : rupees0(a.pRet), a.pRet == null ? 'Unavailable' : `<span>${plural(a.pRetN, 'return')}</span>${vsPrev(a.pRet, b?.pRet)}`);
+  setKpiP('kExp', a.exp == null ? '—' : rupees0(a.exp), a.exp == null ? 'Unavailable' : `<span>${plural(a.expN, 'expense')} posted</span>${vsPrev(a.exp, b?.exp)}`);
+}
+// v99: sales amount × date × time of day (last 10 days to start with)
+mountSalesTimeChart(document.getElementById('salesTime'), { sb, branchId: prof.branch_id, days: 10, storageKey: 'pp_stc_dash' });
+var dashBar = mountPeriodBar(document.getElementById('periodBar'), { value: 'today', onChange: async (k, f, t) => {
+  dash.key = k; dash.from = f || ALL_FROM; dash.to = t || today;
+  if (k === 'today') { setKpiLabels(); await load(); } else await periodKpis();
+} });
 
 function setKpi(id, value, note) {
   document.getElementById(id).textContent = value;

@@ -217,3 +217,52 @@ img.md-thumb { border: 1px solid var(--pp-line); }
 }
 
 .md-hint { display: block; margin-top: 4px; font-size: .74rem; color: var(--pp-muted, #66748a); line-height: 1.35; }
+
+/* v98 · a visible View button beside Actions in every row */
+.md-table .c-act { width: 92px; text-align: right; white-space: nowrap; }
+.md-acts { display: inline-flex; align-items: center; gap: 4px; }
+.md-viewbtn { display: inline-grid; place-items: center; width: 36px; height: 34px; padding: 0 !important; border: 1px solid #cfe3d6 !important; border-radius: 9px !important; background: #f1faf4 !important; color: #13801b !important; cursor: pointer; }
+.md-viewbtn:hover { background: #dcf6e3 !important; border-color: #9fd7b0 !important; }
+.md-viewbtn .pp-ic, .md-viewbtn svg { width: 18px; height: 18px; }
+/* the View dialog: medicine card + actions, no sideways scrolling */
+#viewMedicine.md-wide { width: min(96vw, 920px); max-height: 92vh; overflow-y: auto; overflow-x: hidden; }
+#viewMedicine #viewContent { min-width: 0; }
+.md-view-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--pp-line); }
+.md-view-acts .pos-btn { gap: 6px; }
+.md-view-acts .pos-btn .pp-ic, .md-view-acts .pos-btn svg { width: 16px; height: 16px; }
+.md-view-nav { margin-left: auto; display: inline-flex; gap: 4px; }
+.md-view-nav .pos-icon-btn { width: 34px; height: 34px; }
+@media (max-width: 900px) {
+  .md-table tbody tr[data-id] { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+  .md-table .c-act { width: auto; }
+  .md-viewbtn { width: 32px; height: 32px; }
+}
+@media (max-width: 560px) {
+  .md-table tbody tr[data-id] { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "med mrp act" "med st act"; }
+  .md-view-nav { margin-left: 0; }
+}
+/* v98 · the list fits beside the details panel: headers hide with their cells, brand moves under the name */
+.md-table th.c-act { text-align: right; padding-right: 14px; }
+@media (max-width: 1500px) and (min-width: 901px) {
+  .md-table .c-brand, .md-table .c-cat { display: none; }
+  .md-table .md-m-sub { display: block !important; color: var(--pp-text); }
+  .md-med { min-width: 150px; }
+  .md-table td, .md-table th { padding-left: 8px; padding-right: 8px; }
+}
+.md-view-acts .pos-btn { height: 36px !important; padding: 0 12px !important; border-radius: 9px !important; font-size: .86rem !important; }
+@media (max-width: 560px) { .md-view-acts .pos-btn { padding: 0 9px !important; } .md-view-acts .pos-btn span { font-size: .8rem; } }
+
+/* v99.2: six header buttons — keep the title readable; the buttons move to their own row when they don't fit */
+@media (min-width: 901px) {
+  .md .pos-title { flex: 1 0 360px; }
+  .md .pos-head { flex-wrap: wrap; }
+  .md .md-head-actions { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+}
+@media (min-width: 901px) {
+  .md .md-head-actions { justify-content: flex-start; }
+}
+@media (min-width: 901px) and (max-width: 1240px) {
+  .md .md-head-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+  .md .md-head-actions .pos-btn, .md .md-head-actions .dl-pop-anchor > .pos-btn { width: 100%; justify-content: center; }
+}
+@media (max-width: 600px) { .md .md-head-actions .md-w { display: none; } }

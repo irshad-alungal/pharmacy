@@ -14,6 +14,8 @@ import { setNotifications } from './brand-shell.js';
 import { searchBox, mountGlobalSearch } from './global-search.js';
 import { attachSuggest, matchNames } from './suggest.js';
 import { openPurchaseEdit, EDIT_ICON } from './bill-edit.js';
+import { openImageViewer, openNewWindow } from './global-ui.js';
+import { mountPeriodBar } from './period-bar.js';
 
 const prof = await mountShell('purchases', 'Purchases', { layout: 'brand' });
 const $ = id => document.getElementById(id);
@@ -96,10 +98,11 @@ $('view').innerHTML = `
       <div><h1>Purchases Management</h1><p>Manage purchase orders, stock receipts, supplier bills, and returns.</p></div></div>
     <div class="pos-head-actions md-head-actions pur-head-actions">
       <div class="pur-split">
-        <button type="button" class="pos-btn pos-btn-solid" id="newPurchase">${I.plusC}<span>New Purchase</span></button>
+        <button type="button" class="pos-btn pos-btn-solid" id="newPurchase" title="Opens in a new window — keep billing or other work open in this one (Alt+Shift+P)">${I.plusC}<span>New Purchase</span></button>
         <button type="button" class="pos-btn pos-btn-solid pur-caret" id="newMenuBtn" aria-label="More ways to add a purchase" aria-expanded="false">${I.caret}</button>
         <div class="dl-pop md-menu pur-new-menu" id="newMenu" hidden>
-          <button type="button" data-new="bill">${I.receive}<span><b>Supplier bill</b><small>Receive stock now</small></span></button>
+          <button type="button" data-new="bill">${I.receive}<span><b>Supplier bill — new window</b><small>Receive stock now; this window stays free</small></span></button>
+          <button type="button" data-new="bill-here">${I.receive}<span><b>Supplier bill — in this window</b><small>Open the bill form here</small></span></button>
           <button type="button" data-new="order">${I.orderDoc}<span><b>Purchase order</b><small>Order from a distributor, receive later</small></span></button>
           <button type="button" data-new="drafts">${I.pencil}<span><b>Continue a draft</b><small>Bills saved without posting</small></span></button>
         </div>
@@ -119,13 +122,14 @@ $('view').innerHTML = `
 
   <div id="pageMsg" class="md-msg" role="status"></div>
 
+  <div id="periodBar"></div>
   <div class="dl-grid md-grid pur-grid">
     <div class="dl-main-col">
       <section class="pos-card dl-orders pur-list">
         <div class="dl-card-head pur-list-head">
           <h2>${I.list}Purchase List <span id="listTotal">(0)</span></h2>
           <label class="dl-select pur-period">${I.cal}<select id="period" aria-label="Period">
-            <option value="today">Today</option><option value="7">Last 7 Days</option><option value="30" selected>Last 30 Days</option>
+            <option value="today">Today</option><option value="week">This Week</option><option value="7">Last 7 Days</option><option value="30" selected>Last 30 Days</option>
             <option value="month">This Month</option><option value="lastmonth">Last Month</option><option value="90">Last 90 Days</option>
             <option value="year">This Year</option><option value="all">All Time</option><option value="custom">Custom range…</option></select></label>
         </div>
@@ -155,6 +159,7 @@ $('view').innerHTML = `
           <th class="c-no">#</th><th>Invoice No.</th><th>Distributor</th><th class="c-date">Date</th><th class="c-r c-items">Items</th><th class="c-r">Amount (₹)</th><th>Status</th><th class="c-c">Actions</th>
         </tr></thead><tbody id="purchaseRows"><tr><td colspan="8" class="dl-empty">Loading purchases…</td></tr></tbody></table></div>
         <div class="dl-pager md-pager"><span id="listCount"></span><div id="pager"></div>
+          <label class="dl-select pur-sort" title="Order of the list"><select id="listSort" aria-label="Order of the list"><option value="po_asc">PO No. — first to latest</option><option value="po_desc">PO No. — latest first</option><option value="latest">Latest entered first</option></select></label>
           <label class="dl-select md-per"><select id="perPage" aria-label="Rows per page"><option value="10">10 per page</option><option value="25">25 per page</option><option value="50">50 per page</option><option value="100">100 per page</option></select></label></div>
       </section>
     </div>
@@ -750,7 +755,8 @@ function openForm(draft = null, order = null) {
   if (draft?.id) checkDuplicate();
   setTimeout(() => (order ? $('invoiceNo') : $('supplier').value ? $('invoiceNo') : $('supplierName')).focus(), 50);
 }
-$('newPurchase').onclick = () => openForm();
+// v98: a new purchase bill opens in its own window, so a sale (or anything else) can be done here meanwhile.
+$('newPurchase').onclick = () => openNewWindow('purchases.html?new=1');
 $('closePurchase').onclick = () => $('purchaseDialog').close();
 
 $('saveDraft').onclick = async () => {
@@ -798,9 +804,10 @@ $('cameraFiles').onchange = e => { addFiles(e.target.files); e.target.value = ''
 $('attachmentList').onclick = e => {
   const i = Number(e.target.dataset.index);
   if (e.target.classList.contains('remove-file')) { attachments.splice(i, 1); renderFiles(); }
-  if (e.target.classList.contains('preview-file')) showFile(URL.createObjectURL(attachments[i]), attachments[i].type, true);
+  if (e.target.classList.contains('preview-file')) showFile(URL.createObjectURL(attachments[i]), attachments[i].type, true, attachments[i].name);
 };
-function showFile(url, type, revoke) {
+function showFile(url, type, revoke, name = '') {
+  if (/^image\//.test(type || '')) return openImageViewer([{ src: url, name: name || 'Purchase bill' }]);   // v98: zoom / rotate
   $('filePreview').innerHTML = type === 'application/pdf'
     ? `<iframe title="Bill PDF" src="${esc(url)}" style="width:100%;height:70vh;border:0"></iframe>`
     : `<img class="purchase-preview" alt="Bill preview" src="${esc(url)}">`;
@@ -986,6 +993,7 @@ $('postNow').onclick = async () => {
   currentDraftId = null;
   currentOrderId = null;
   $('purchaseDialog').close();
+  try { purchaseChannel?.postMessage({ type: 'saved', id: invoiceId }); } catch { /* old browser */ }
   await reloadAll();
   if (receivedOrder) { const o = orderRows.find(x => x.id === receivedOrder.id); note += ` Order ${receivedOrder.po_no} is now ${o?.status === 'received' ? 'fully received' : 'partially received'}.`; }
   flash(note, /Not attached/.test(note));
@@ -1024,6 +1032,12 @@ const enteredKey = e => {
   return t ? new Date(t).toISOString() : `${e.date || ''}T00:00:00.000Z`;
 };
 const byLatest = (a, b) => enteredKey(b).localeCompare(enteredKey(a)) || (num(b.pno) - num(a.pno)) || (b.date || '').localeCompare(a.date || '');
+// v98: default order = purchase order number, the first PO at the top and the latest at the bottom.
+const pnoKey = e => (e.pno != null ? Number(e.pno) : Infinity);
+const byPoAsc = (a, b) => (pnoKey(a) - pnoKey(b)) || enteredKey(a).localeCompare(enteredKey(b)) || (a.date || '').localeCompare(b.date || '');
+const byPoDesc = (a, b) => (pnoKey(a) === Infinity) - (pnoKey(b) === Infinity) || (pnoKey(b) - pnoKey(a)) || enteredKey(b).localeCompare(enteredKey(a));
+const SORTS = { po_asc: byPoAsc, po_desc: byPoDesc, latest: byLatest };
+let listSort = (() => { try { return SORTS[localStorage.getItem('pp_purchase_sort')] ? localStorage.getItem('pp_purchase_sort') : 'po_asc'; } catch { return 'po_asc'; } })();
 async function loadPurchases() {
   await loadPurchaseNos();
   const { data, error } = await sb.rpc('purchase_list_v2', { p_from: null, p_to: null, p_limit: 5000 });
@@ -1082,6 +1096,7 @@ function entries() {
 function periodRange() {
   const t = today(), p = $('period').value;
   if (p === 'today') return [t, t];
+  if (p === 'week') { const dow = (new Date(`${t}T00:00:00Z`).getUTCDay() + 6) % 7; return [addDays(t, -dow), t]; }
   if (p === 'month') return [t.slice(0, 8) + '01', t];
   if (p === 'lastmonth') { const first = t.slice(0, 8) + '01'; const lastEnd = addDays(first, -1); return [lastEnd.slice(0, 8) + '01', lastEnd]; }
   if (p === 'year') return [t.slice(0, 5) + '01-01', t];
@@ -1121,10 +1136,11 @@ function visible() {
   else if (key === 'closed') list = inPeriod(orders).filter(o => o.status === 'closed' || o.rawStatus === 'received');
   else if (key === 'cancelled') list = inPeriod(bills).filter(b => b.status === 'cancelled');
   else list = [...inPeriod(bills), ...inPeriod(openOrders)];
-  list.sort(byLatest);
+  list.sort(SORTS[listSort] || byPoAsc);
   return { list, counts };
 }
 function renderList(errorText) {
+  { const p = $('period').value; periodBar?.set(p, $('fromDate').value || undefined, $('toDate').value || undefined); }
   const { list, counts } = visible();
   for (const k of ['all', 'received', 'ordered', 'partial']) $('t_' + k).textContent = counts[k];
   $('listTotal').textContent = `(${list.length})`;
@@ -1438,6 +1454,14 @@ async function openDetail(id) {
 $('viewContent').onclick = async e => {
   const b = e.target.closest('[data-open]');
   if (b) {
+    // v98: pictures of the bill open together in the viewer (zoom, rotate, next / previous page)
+    if (/^image\//.test(b.dataset.mime || '')) {
+      const imgs = [...$('viewContent').querySelectorAll('[data-open]')].filter(x => /^image\//.test(x.dataset.mime || ''));
+      const signed = await Promise.all(imgs.map(x => sb.storage.from('purchase-documents').createSignedUrl(x.dataset.open, 600)));
+      const bad = signed.find(r => r.error); if (bad && imgs.length === 1) return toast(friendly(bad.error), true);
+      const list = imgs.map((x, k) => ({ src: signed[k].data?.signedUrl, name: x.closest('.purchase-file')?.querySelector('span')?.textContent.trim() || `Page ${k + 1}` })).filter(x => x.src);
+      return openImageViewer(list, Math.max(0, imgs.indexOf(b)));
+    }
     const { data, error } = await sb.storage.from('purchase-documents').createSignedUrl(b.dataset.open, 300);
     if (error) return toast(friendly(error), true);
     return showFile(data.signedUrl, b.dataset.mime, false);
@@ -1813,7 +1837,8 @@ $('newMenuBtn').onclick = e => { e.stopPropagation(); newMenu.hidden = !newMenu.
 newMenu.onclick = e => {
   const b = e.target.closest('[data-new]'); if (!b) return;
   newMenu.hidden = true;
-  if (b.dataset.new === 'bill') return openForm();
+  if (b.dataset.new === 'bill') return openNewWindow('purchases.html?new=1');
+  if (b.dataset.new === 'bill-here') return openForm();
   if (b.dataset.new === 'order') return openOrderForm();
   setTab('drafts');
 };
@@ -1871,6 +1896,17 @@ $('sumMore').onclick = e => {
 if (!canWrite) { $('newPurchase').disabled = true; $('newPurchase').title = 'Your role can view purchases only'; $('newMenuBtn').disabled = true; }
 // Deep links: ?q=<invoice or supplier> pre-fills the search (all time), ?new=1 opens a new purchase,
 // ?order=1 opens a new purchase order, ?tab=ordered|partial|received|drafts opens that list.
+// v98: Today · This Week · This Month · This Year · All Time · Custom date
+var periodBar = mountPeriodBar($('periodBar'), { value: $('period').value, onChange: (k, f, t) => {
+  $('period').value = k;
+  if (k === 'custom') { $('fromDate').value = f; $('toDate').value = t; }
+  page = 1; renderList(); renderTop();
+} });
+$('listSort').value = listSort;
+$('listSort').onchange = () => { listSort = $('listSort').value; try { localStorage.setItem('pp_purchase_sort', listSort); } catch { /* private mode */ } page = 1; renderList(); };
+// A bill saved in another window (New Purchase opens one) refreshes this list.
+var purchaseChannel = (() => { try { return new BroadcastChannel('pp-purchases'); } catch { return null; } })();
+if (purchaseChannel) purchaseChannel.onmessage = ev => { if (ev.data?.type === 'saved' && !$('purchaseDialog').open) { reloadAll().then(() => flash('A purchase bill saved in another window was added to the list.')); } };
 const purchaseParams = new URLSearchParams(location.search);
 if (purchaseParams.get('q')) { $('searchPurchase').value = purchaseParams.get('q'); $('period').value = 'all'; }
 await reloadAll();
@@ -1879,5 +1915,5 @@ if (purchaseParams.get('tab')) setTab(purchaseParams.get('tab'));
 if (purchaseParams.get('id')) openDetail(purchaseParams.get('id'));
 // ?dist=<distributor id> (from the Distributors page) pre-selects the supplier.
 const presetDist = dists.find(d => d.id === purchaseParams.get('dist'))?.id || '';
-if (purchaseParams.get('new') === '1' && canWrite) { $('newPurchase').click(); if (presetDist) { $('supplier').value = presetDist; renderSupplier(); $('invoiceNo').focus(); } }
+if (purchaseParams.get('new') === '1' && canWrite) { openForm(); if (presetDist) { $('supplier').value = presetDist; renderSupplier(); $('invoiceNo').focus(); } }
 if (purchaseParams.get('order') === '1' && canWrite) openOrderForm(null, { distributor_id: presetDist });

@@ -1,6 +1,6 @@
 // End of day: "All Bills for Today" (every bill of a day on one 80 mm roll) and the daily closing balance
 // (cash counted at closing — one per day, migration 0039). Used on Billing, Sales and Finance.
-import { dayBillsHTML, printDoc } from './invoice.js';
+import { dayBillsHTML, printDoc, downloadDayBillsPdf } from './invoice.js';
 import { cachedSettings, fmtDateWith } from './app-settings.js';
 
 const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -49,25 +49,41 @@ export async function openAllBills(sb, prof, { date = todayIST() } = {}) {
     <div class="dc-row"><label>Day<input type="date" id="abDate" value="${e(date)}" max="${todayIST()}"></label>
       <label>Print<select id="abLayout"><option value="full">Full bills (each bill complete)</option><option value="list">Short list (one line per bill)</option></select></label>
       <label>Paper<select id="abFmt"><option value="thermal">Thermal 80mm</option><option value="a4">A4</option></select></label>
-      ${admin ? '<label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="abSum" checked style="min-height:0"> Day summary</label>' : ''}</div>
+      ${admin ? '<label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="abSum" checked style="min-height:0"> Day summary</label><label style="flex-direction:row;align-items:center;gap:6px" title="Profit of each bill, total profit and margin — only in the downloaded A4 PDF, never on printed bills"><input type="checkbox" id="abProfit" checked style="min-height:0"> Profit in PDF</label>' : ''}</div>
     <div class="dc-msg" id="abMsg">Loading bills…</div>
     <div class="dc-pv" id="abPv"></div>
-    <div class="dc-btns"><button type="button" class="dc-btn" data-dc-close>Close</button><button type="button" class="dc-btn solid" id="abPrint" disabled>Print all bills</button></div>`);
+    <div class="dc-btns"><button type="button" class="dc-btn" data-dc-close>Close</button><button type="button" class="dc-btn" id="abPdf" disabled title="Download every bill of the day as one A4 PDF">⬇ Download PDF (A4)</button><button type="button" class="dc-btn solid" id="abPrint" disabled>Print all bills</button></div>`);
   const q = s => d.querySelector(s);
   let bills = [];
   const html = () => dayBillsHTML(bills, { date: q('#abDate').value, layout: q('#abLayout').value, summary: admin && !!q('#abSum')?.checked, fmt: q('#abFmt').value });
   const draw = () => { q('#abPv').innerHTML = html(); };
   const load = async () => {
-    q('#abMsg').className = 'dc-msg'; q('#abMsg').textContent = 'Loading bills…'; q('#abPrint').disabled = true; q('#abPv').innerHTML = '';
+    q('#abMsg').className = 'dc-msg'; q('#abMsg').textContent = 'Loading bills…'; q('#abPrint').disabled = q('#abPdf').disabled = true; q('#abPv').innerHTML = '';
     const { data, error } = await sb.rpc('invoices_for_day', { p_date: q('#abDate').value, p_include_cancelled: false });
     if (error) { q('#abMsg').className = 'dc-msg bad'; q('#abMsg').textContent = nice(error); bills = []; return; }
     bills = Array.isArray(data) ? data : [];
     q('#abMsg').className = 'dc-msg ok';
     q('#abMsg').textContent = bills.length ? `${bills.length} bill${bills.length === 1 ? '' : 's'} on ${fmtDateWith(q('#abDate').value, cachedSettings().general.date_format)}.` : 'No bills on this day.';
-    q('#abPrint').disabled = !bills.length; draw();
+    q('#abPrint').disabled = q('#abPdf').disabled = !bills.length; draw();
   };
   q('#abDate').onchange = load; q('#abLayout').onchange = draw; q('#abFmt').onchange = draw; if (q('#abSum')) q('#abSum').onchange = draw;
   q('#abPrint').onclick = () => printDoc(html(), `All bills ${q('#abDate').value}`, q('#abFmt').value);
+  q('#abPdf').onclick = async () => {
+    const btn = q('#abPdf'); btn.disabled = true; const was = btn.textContent; btn.textContent = 'Preparing PDF…';
+    try {
+      // v99.8: profit only in the A4 PDF, only for admins (day_bills_profit, 0057)
+      let profit = null, warn = '';
+      if (admin && q('#abProfit')?.checked) {
+        const { data, error } = await sb.rpc('day_bills_profit', { p_date: q('#abDate').value });
+        if (error) warn = /day_bills_profit|schema cache|does not exist|Could not find/i.test(error.message || '') ? ' Profit not included: run database migration 0057_day_bills_profit.sql.' : ` Profit not included: ${nice(error)}`;
+        else profit = data;
+      }
+      await downloadDayBillsPdf(bills, { date: q('#abDate').value, layout: q('#abLayout').value, summary: admin && !!q('#abSum')?.checked, profit });
+      q('#abMsg').className = warn ? 'dc-msg bad' : 'dc-msg ok'; q('#abMsg').textContent = `PDF downloaded: ${bills.length} bill(s), A4${profit ? ', with profit' : ''}.${warn}`;
+    }
+    catch (err) { q('#abMsg').className = 'dc-msg bad'; q('#abMsg').textContent = `The PDF could not be made: ${nice(err)}`; }
+    btn.textContent = was; btn.disabled = !bills.length;
+  };
   q('#abFmt').value = cachedSettings().invoice.default_format === 'a4' ? 'a4' : 'thermal';
   await load();
   return d;

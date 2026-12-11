@@ -8,6 +8,8 @@ import { esc, inr } from './utils.js';
 import { friendly, safeQ } from './ui.js';
 import { showInvoice } from './invoice.js';
 import { openAllBills, openDayClose } from './day-close.js';
+import { fetchMedicineCard, medicineCardHTML } from './med-card.js';
+import { registerShortcuts, setShortcutHelp } from './global-ui.js';
 import { openNoteForm, addDays as ndAdd, todayIST as ndToday } from './note-form.js';
 import { calcLine, validateLineInput, summarize, detectAnomalies, explainAllocation, GST_FALLBACK_RATES } from './billing-engine.js';
 import { mountAssistant } from './billing-assistant.js';
@@ -16,6 +18,8 @@ import { icon, setNotifications } from './brand-shell.js';
 import { searchBox, mountGlobalSearch } from './global-search.js';
 import { can } from './permissions.js';
 import { loadSettings } from './app-settings.js';
+import { createCatalog } from './local-catalog.js';
+import { createOutbox, mountSyncPanel, isNetworkError, isMissingFn, getSyncSettings } from './device-sync.js';
 
 const prof = await mountShell('billing', 'Billing', { layout: 'brand' });
 waSettings(sb);   // WhatsApp invoice settings, loaded early so the bill is not delayed
@@ -182,7 +186,8 @@ $('view').innerHTML = `
             <td colspan="9" class="pos-entry-cell">
               <div class="pos-search pos-entry" id="searchWrap">
                 ${I.search}
-                <input id="q" placeholder="Type medicine name, brand or barcode — Enter to add" autocomplete="off" spellcheck="false" aria-label="Add medicine: type name, brand or barcode" autofocus>
+                <input id="q" placeholder="Type medicine name, brand, batch no. or barcode — Enter to add" autocomplete="off" spellcheck="false" aria-label="Add medicine: type name, brand, batch number or barcode" autofocus>
+                <button type="button" class="pos-cat" id="catBadge" hidden title="Sync on this computer"></button>
                 <kbd class="pos-search-kbd">F2</kbd>
               </div>
             </td>
@@ -257,6 +262,10 @@ $('view').innerHTML = `
         </div>` : ''}
         <button id="pay" class="pos-generate" type="button" title="Generate bill (F9 or Ctrl + Enter)">${I.printer}<span id="payLabel">Generate Bill (₹0.00)</span><kbd>F9</kbd></button>
       </section>
+      ${isAdmin ? `<section class="pos-card pos-profit" id="profitCard" aria-label="Rate, MRP, profit and margin">
+        <div class="pf-head"><b>Profit &amp; margin</b><small>Admin only</small><span class="pf-headtot" id="profitHeadTot"></span><button type="button" class="pf-eye" id="profitEye" title="Hide / show the figures (e.g. when a customer can see the screen)" aria-pressed="false">${I.eye}<span>Hide</span></button></div>
+        <div id="profitBody"></div>
+      </section>` : ''}
     </aside>
   </div>
   <div id="msg" class="pos-msg billing-message" aria-live="polite" role="status"></div>
@@ -287,12 +296,22 @@ $('view').innerHTML = `
     <tr><td><kbd>F7</kbd></td><td>Bill discount (% on the total)</td></tr>
     <tr><td><kbd>F8</kbd></td><td>Save as hold</td></tr>
     <tr><td><kbd>F9</kbd> / <kbd>Ctrl</kbd> + <kbd>Enter</kbd></td><td>Generate bill</td></tr>
+    <tr><td><kbd>Ctrl</kbd> + <kbd>P</kbd></td><td><b>Generate the bill and print it</b> (no items: print the last bill again)</td></tr>
+    <tr><td><kbd>Ctrl</kbd> + <kbd>F</kbd></td><td>Medicine search — name, brand, <b>batch no.</b> or barcode</td></tr>
+    <tr><td><kbd>Alt</kbd> + <kbd>1</kbd>…<kbd>5</kbd></td><td>Cash · UPI · Card · Credit · Split</td></tr>
+    <tr><td><kbd>F3</kbd></td><td>Medicine &amp; purchase details of the last item</td></tr>
+    <tr><td><kbd>F10</kbd></td><td>Held bills</td></tr>
+    <tr><td><kbd>Ctrl</kbd> + <kbd>B</kbd></td><td>All bills of the day (print / PDF)</td></tr>
+    <tr><td><kbd>Ctrl</kbd> + <kbd>Delete</kbd></td><td>Clear the bill</td></tr>
+    <tr><td><kbd>Alt</kbd> + <kbd>N</kbd></td><td>Open billing in a new window (right-click → Add new window)</td></tr>
+    <tr><td><kbd>F1</kbd></td><td>All shortcuts of the site</td></tr>
     <tr><td><kbd>Enter</kbd> in Qty</td><td>Apply the quantity now</td></tr>
     <tr><td><kbd>Esc</kbd></td><td>Close lists and dialogs</td></tr>
     <tr><td><kbd>?</kbd></td><td>Show this list</td></tr>
   </table>
   <p class="pos-muted">In each row: type a <b>Disc. %</b>, or type the final <b>Amount</b> and the discount % is worked out for you.</p>
   <div class="pos-dialog-foot"><button class="pos-btn" type="button" onclick="this.closest('dialog').close()">Close</button></div></dialog>
+<dialog id="syncDlg" class="pos-dialog billing-dialog sync-dialog"><h3 style="margin:0 0 4px">Sync on this computer</h3><p class="table-footnote" style="margin:0 0 12px">Download the medicine list for instant search, and push bills that were saved while the internet was down.</p><div id="syncBody"></div><div class="pos-dialog-foot"><button class="pos-btn" type="button" onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <dialog id="hd" class="pos-dialog billing-dialog"><div id="hl"></div><div class="pos-dialog-foot"><button class="pos-btn" type="button" onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <dialog id="bd" class="pos-dialog billing-dialog"><div id="bl"></div><div class="pos-dialog-foot"><button class="pos-btn" id="bc" type="button">Close</button></div></dialog>
 <dialog id="custDlg" class="pos-dialog"><form id="custForm" method="dialog">
@@ -428,6 +447,40 @@ async function loadConfig() {
   else cfg = { ...cfg, ...data, gst_rates: (data.gst_rates || GST_FALLBACK_RATES).map(Number) };
 }
 await loadConfig();
+
+// v99.4: medicines and batch stock are kept on this computer and searched instantly (0053).
+const catalog = createCatalog({ userId: prof.user_id || prof.id, branchId: prof.branch_id, onChange: () => catBadge() });
+// v99.5: bills saved while the internet is down wait here and are pushed later (0054)
+const outbox = createOutbox({ branchId: prof.branch_id, onChange: () => catBadge() });
+let pushOK = true;   // false when migration 0054 is not run: bills are saved the old way, nothing is queued
+function catBadge() {
+  const el = document.getElementById('catBadge'); if (!el) return;
+  const st = catalog.status(), c = outbox.counts();
+  el.hidden = false;
+  el.className = 'pos-cat ' + (c.problem ? 'bad' : c.waiting ? 'wait' : st.ready ? 'on' : 'off');
+  el.textContent = c.problem ? `${c.problem} need attention` : c.waiting ? `⬆ ${c.waiting} waiting` : st.ready ? 'Instant' : st.disabled ? 'Online' : 'Loading…';
+  el.title = (c.waiting || c.problem ? `${c.waiting} bill(s) waiting to upload, ${c.problem} need attention. ` : '')
+    + (st.ready
+      ? `Instant search: ${st.medicines.toLocaleString('en-IN')} medicines kept on this computer${st.lastSync ? ` (updated ${new Date(st.lastSync).toLocaleTimeString('en-IN')})` : ''}${st.error ? ' · last update failed, retrying' : ''}.`
+      : 'Searching online.') + ' Click for sync options.';
+}
+$('catBadge').addEventListener('mousedown', e => e.preventDefault());   // keep the cursor in the typing row
+$('catBadge').addEventListener('click', e => { e.stopPropagation(); openSync(); });
+function openSync() {
+  mountSyncPanel($('syncBody'), { catalog, outbox, canDelete: ['super_admin', 'admin'].includes(String(prof.role || '').toLowerCase()), confirmFn: t => ask({ title: 'Please confirm', text: t, ok: 'Yes' }) });
+  $('syncDlg').showModal();
+}
+catalog.start();
+outbox.start();
+outbox.on(c => { if (c.done) refreshUploaded(); });
+let shownUploaded = new Set(outbox.list().filter(e => e.status === 'done').map(e => e.ref));
+function refreshUploaded() {
+  const fresh = outbox.list().filter(e => e.status === 'done' && !shownUploaded.has(e.ref));
+  if (!fresh.length) return;
+  fresh.forEach(e => shownUploaded.add(e.ref));
+  note(`Internet back: ${fresh.length} saved bill(s) uploaded (${fresh.map(e => e.invoice?.invoice_no).filter(Boolean).join(', ')}). Print them from the sync button in the search box.`);
+}
+catBadge();
 // Payment methods switched on in Settings → Payment Methods (0033); all are on by default.
 const appSet = await loadSettings(sb);
 const PAY_ON = new Set(appSet.payments.enabled?.length ? appSet.payments.enabled : ['cash', 'card', 'upi', 'wallet', 'credit', 'split']);
@@ -888,7 +941,7 @@ async function allocate(g) {
   g.pending = true;
   g.error = '';
   if ($('cart').querySelector(`tr[data-group="${CSS.escape(g.key)}"]`)) paintGroupStatus(g); else renderCart();
-  const { data, error } = await sb.rpc('billing_allocate', {
+  let { data, error } = await sb.rpc('billing_allocate', {
     p_cart: cartToken,
     p_medicine: g.medicine_id,
     p_qty: g.requestedQty,
@@ -896,6 +949,15 @@ async function allocate(g) {
     p_override_reason: g.manual?.length ? g.overrideReason : null
   });
   if (run !== g.run || !groups.includes(g)) return;
+  // v98: a batch found by batch-number search is used first (when it is not the earliest-expiry batch anyway)
+  if (!error && g.pin && !g.manual?.length && data?.rows?.length && data.rows[0].batch_id !== g.pin.id) {
+    const pinQty = Math.min(Number(g.requestedQty) || 1, Number(g.pin.qty) || 0);
+    const r2 = await sb.rpc('billing_allocate', { p_cart: cartToken, p_medicine: g.medicine_id, p_qty: g.requestedQty,
+      p_manual: [{ batch_id: g.pin.id, qty: pinQty }], p_override_reason: `Batch ${g.pin.batch_no} searched in billing` });
+    if (run !== g.run || !groups.includes(g)) return;
+    if (!r2.error) { data = r2.data; }
+    else { g.pinMsg = `${g.name}: batch ${g.pin.batch_no} could not be chosen — ${/permission|not allowed|authori/i.test(r2.error.message || '') ? 'choosing a batch needs the “batch override” permission (ask the admin)' : friendly(r2.error)}. Billed from the earliest expiry instead.`; g.pin = null; }
+  }
   g.pending = false;
   if (error) {
     g.error = friendly(error);
@@ -904,6 +966,7 @@ async function allocate(g) {
   } else {
     g.alloc = data;
     if (Number(data.shortage) > 0) { note(`${g.name}: requested ${fmtQty(data.requested)}, only ${fmtQty(data.available_total)} eligible in stock. Short by ${fmtQty(data.shortage)} — reduce the quantity to finalize.`, true); stockAlert(g, data); }
+    else if (g.pinMsg) { note(g.pinMsg, true); g.pinMsg = ''; }
     else note(explainAllocation(g.name, data));
   }
   renderCart();
@@ -947,6 +1010,8 @@ async function addMedicine(med, qty = 1, extra = {}) {
     enrichGroup(g);
   }
   if (extra.discountPct != null) g.discountPct = extra.discountPct;
+  if (extra.pin) { g.pin = extra.pin; g.manual = null; g.overrideReason = ''; }
+  profitKey = key;
   const pAlloc = allocate(g);          // draws the row at once (stock check runs in the background)
   const focusQty = () => { const inp = $('cart').querySelector(`[data-gqty="${CSS.escape(key)}"]`); if (inp) { inp.focus(); inp.select(); inp.closest('tr')?.scrollIntoView({ block: 'nearest' }); } };
   if (!extra.silent) focusQty();
@@ -1079,6 +1144,8 @@ $('cart').addEventListener('keydown', e => {
 
 // Remember values at focus so 'change' can audit before → after.
 $('cart').addEventListener('focusin', e => {
+  const gk = e.target.closest('tr[data-group]')?.dataset.group;
+  if (gk && gk !== profitKey && findGroup(gk)) { profitKey = gk; updateProfit(); }
   if (e.target.dataset.field || e.target.dataset.gdisc || e.target.dataset.gamt) e.target.dataset.before = e.target.value;
   if (e.target.dataset.gdisc || e.target.dataset.gamt || e.target.dataset.gqty) setTimeout(() => { try { e.target.select(); } catch { /* */ } }, 0);
 });
@@ -1239,6 +1306,9 @@ let results = [], resActive = -1;
 let flexSearch = true;   // false when database migration 0050 is not installed yet
 const searchWords = t => String(t || '').toLowerCase().replace(/([a-z])([0-9])/g, '$1 $2').replace(/([0-9])([a-z])/g, '$1 $2').split(/[^a-z0-9]+/).filter(Boolean);
 async function findMedicines(term) {
+  const local = catalog.search(term, cfg.today);
+  if (local?.length) return local;
+  if (local) catalog.syncSoon();   // nothing here: maybe just added elsewhere — ask the server too
   let medicines = null;
   if (flexSearch) {
     const { data, error } = await sb.rpc('billing_find_medicines', { p_q: term, p_limit: 12 });
@@ -1263,8 +1333,10 @@ async function findMedicines(term) {
     if (error) throw error;
     medicines = data || [];
   }
+  // v98: batch number search — "XC1", "xc-1" or "xc 1" find the medicine of batch XC1 (that batch is used when added).
+  medicines = await addBatchHits(term, medicines);
   // Live eligible branch stock (same eligibility rules as the FEFO allocator).
-  const medicineIds = medicines.map(m => m.id);
+  const medicineIds = [...new Set(medicines.map(m => m.id))];
   const stockByMedicine = new Map();
   if (medicineIds.length) {
     const { data: batches, error: stockError } = await sb.from('medicine_batches')
@@ -1280,6 +1352,41 @@ async function findMedicines(term) {
   }
   medicines.forEach(m => { m.available_stock = stockByMedicine.get(m.id) || 0; });
   return medicines;
+}
+const batchNorm = t => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+async function addBatchHits(term, medicines) {
+  const n = batchNorm(term);
+  if (n.length < 2) return medicines;
+  const chars = String(term).trim().replace(/[%_,()]/g, '').split(/[^A-Za-z0-9]+/).filter(Boolean);
+  if (!chars.length) return medicines;
+  const look = (pat, lim) => sb.from('medicine_batches')
+    .select('id,medicine_id,batch_no,expiry,qty,quarantined,stock_status')
+    .eq('branch_id', prof.branch_id)
+    .ilike('batch_no', pat)
+    .gt('qty', 0)
+    .order('expiry')
+    .limit(lim);
+  let { data: bs, error } = await look(`%${chars.join('%')}%`, 15);
+  let hits = (bs || []).filter(b => batchNorm(b.batch_no).includes(n));
+  // "dc1" should also find "D-C-1": try again allowing a separator between every letter
+  if (!error && !hits.length && n.length >= 2) { ({ data: bs, error } = await look(`%${n.split('').join('%')}%`, 60)); hits = (bs || []).filter(b => batchNorm(b.batch_no).includes(n)); }
+  if (error || !hits.length) return medicines;
+  if (!hits.length) return medicines;
+  const known = new Map(medicines.map(m => [m.id, m]));
+  const need = [...new Set(hits.map(b => b.medicine_id))].filter(id => !known.has(id));
+  if (need.length) {
+    const base = 'id,name,strength,barcode,brand,mrp,selling_price,shelf_location,tax_rate,need_doctor_sheet,dosage_form,active';
+    let { data, error: e2 } = await sb.from('medicines').select(`${base},discount_percentage,discount_amount`).eq('branch_id', prof.branch_id).in('id', need);
+    if (e2) ({ data } = await sb.from('medicines').select(base).eq('branch_id', prof.branch_id).in('id', need));
+    (data || []).filter(m => m.active !== false).forEach(m => known.set(m.id, m));
+  }
+  const rows = hits.filter(b => known.has(b.medicine_id)).map(b => ({ ...known.get(b.medicine_id), batch_hit: {
+    id: b.id, batch_no: b.batch_no, expiry: b.expiry, qty: Number(b.qty) || 0,
+    usable: !b.quarantined && (b.stock_status || 'active') === 'active' && String(b.expiry || '') > cfg.today } }));
+  // exact batch number first, then the name matches, then other batches
+  const exact = rows.filter(r => batchNorm(r.batch_hit.batch_no) === n);
+  const rest = rows.filter(r => !exact.includes(r));
+  return [...exact, ...medicines, ...rest].slice(0, 20);
 }
 function closeResults() { $('res').innerHTML = ''; $('res').classList.remove('open'); results = []; resActive = -1; }
 // The result list floats over the bill, under (or above) the row being typed.
@@ -1300,7 +1407,8 @@ function paintResults() { $('res').querySelectorAll('.medicine-result').forEach(
 function addFromSearch(m) {
   $('q').value = '';
   closeResults();
-  addMedicine(m);
+  addMedicine(m, 1, m.batch_hit?.usable ? { pin: m.batch_hit } : {});
+  if (m.batch_hit && !m.batch_hit.usable) note(`Batch ${m.batch_hit.batch_no} is expired or blocked — ${m.name} is billed from other batches (earliest expiry first).`, true);
 }
 // Back to the typing row (after Enter in a quantity)
 function focusEntry() {
@@ -1318,6 +1426,8 @@ async function runSearch(fromEnter = false) {
   const exact = medicines.filter(m => m.barcode && m.barcode === s);
   if (exact.length === 1) { addFromSearch(exact[0]); return; }
   if (fromEnter && medicines.length === 1) { addFromSearch(medicines[0]); return; }
+  const exactBatch = medicines.filter(m => m.batch_hit && batchNorm(m.batch_hit.batch_no) === batchNorm(raw));
+  if (fromEnter && exactBatch.length === 1) { addFromSearch(exactBatch[0]); return; }
   results = medicines;
   resActive = medicines.length ? 0 : -1;
   $('res').classList.add('open');
@@ -1329,6 +1439,7 @@ async function runSearch(fromEnter = false) {
     return `<button class="medicine-result${prescription ? ' requires-prescription' : ''}" type="button" role="option" data-i="${i}">
       ${pillThumb(m.name)}
       <span class="medicine-result-main"><strong>${esc(m.name)} ${esc(m.strength || '')}</strong>
+      ${m.batch_hit ? `<span class="medicine-result-batch${m.batch_hit.usable ? '' : ' bad'}">Batch <b>${esc(m.batch_hit.batch_no)}</b> · Exp ${dateShort(m.batch_hit.expiry)} · ${fmtQty(m.batch_hit.qty)} in this batch${m.batch_hit.usable ? '' : ' · expired / blocked'}</span>` : ''}
       <span class="medicine-result-meta">MRP ${inr(m.mrp)} · GST ${Number(m.tax_rate)}%${medDiscText(m) ? ` · <b class="medicine-result-disc">Disc ${medDiscText(m)}</b>` : ''}${m.dosage_form ? ` · ${esc(m.dosage_form)}` : ''} · Shelf ${esc(m.shelf_location || '—')}</span></span>
       <span class="medicine-result-side">${warning}${stock}</span>
     </button>`;
@@ -1344,7 +1455,7 @@ async function runSearch(fromEnter = false) {
 }
 $('q').oninput = () => {
   clearTimeout(t);
-  t = setTimeout(() => runSearch(false), 250);
+  t = setTimeout(() => runSearch(false), catalog.status().ready ? 40 : 250);
 };
 $('q').addEventListener('keydown', e => {
   if (e.key === 'ArrowDown' && results.length) { e.preventDefault(); resActive = (resActive + 1) % results.length; paintResults(); }
@@ -1374,7 +1485,7 @@ $('scanMode').onclick = () => {
   $('q').placeholder = 'Ready — scan the barcode now…';
   note('Scanner ready: scan a barcode and the medicine is added automatically.');
 };
-$('q').addEventListener('blur', () => { $('searchWrap').classList.remove('scan-ready'); $('q').placeholder = 'Type medicine name, brand or barcode — Enter to add'; });
+$('q').addEventListener('blur', () => { $('searchWrap').classList.remove('scan-ready'); $('q').placeholder = 'Type medicine name, brand, batch no. or barcode — Enter to add'; });
 
 // Camera scanning where the browser supports it (Chrome on Android, Edge, Chrome desktop)
 let camStream = null, camLoop = 0;
@@ -1513,6 +1624,106 @@ function paidSum() {
 // Bill discount: typed as % (kept as % when items change) or as ₹ (kept as ₹).
 let billDiscMode = 'amt', billDiscPct = 0;
 const pctAmount = (sub, pct) => Math.floor(Math.round(sub * 100) * pct / 100) / 100;
+// ============================================================================
+// Profit & margin panel (v99.7, Admin / Super Admin only; costs from billing_batch_costs, 0056)
+//   Current medicine: the one added last, or the row you click into.
+//   Same basis as Reports / Finance and the All Bills PDF (0057): everything without GST.
+//   Rate = FIFO purchase cost per unit (excl. GST) · Profit = sale excl. GST − units × rate
+//   Margin = profit ÷ sale excl. GST · Bill: after the bill discount (lines whose cost is known).
+// ============================================================================
+let profitKey = null;
+const batchCost = new Map();          // batch_id → { cost, gst, source, bill } | null (not found)
+let costMissingFn = false, costTimer = null, costBusy = false;
+let profitHidden = (() => { try { return localStorage.getItem('pp_profit_hidden') === '1'; } catch { return false; } })();
+const pfPct = v => Number.isFinite(v) ? `${v.toFixed(1)}%` : '—';
+
+function groupProfit(g) {
+  let amount = 0, net = 0, units = 0, cost = 0, mrpAmt = 0, known = true, any = false, batches = [];
+  for (const r of g.alloc?.rows || []) {
+    const v = rowValues(g, r);
+    if (!v.calc) continue;
+    any = true;
+    amount += v.calc.total; net += v.calc.net; units += v.qty; mrpAmt += v.mrp * v.qty;
+    batches.push(r.batch_no);
+    const c = batchCost.get(r.batch_id);
+    if (c && Number.isFinite(Number(c.cost))) cost += Number(c.cost) * v.qty; else known = false;
+  }
+  if (!any || !units) return null;
+  const profit = known ? net - cost : NaN;
+  return { amount, net, units, cost: known ? cost : NaN, rate: known ? cost / units : NaN, mrp: mrpAmt / units, sell: amount / units,
+    profit, perUnit: known ? profit / units : NaN, margin: known && net > 0 ? profit / net * 100 : NaN, known, batches };
+}
+
+function fetchCosts() {
+  if (!isAdmin || costMissingFn || costBusy) return;
+  const need = [...new Set(groups.flatMap(g => (g.alloc?.rows || []).map(r => r.batch_id)).filter(id => id && !batchCost.has(id)))];
+  if (!need.length) return;
+  clearTimeout(costTimer);
+  costTimer = setTimeout(async () => {
+    costBusy = true;
+    try {
+      const { data, error } = await sb.rpc('billing_batch_costs', { p_batches: need });
+      if (error) { if (/billing_batch_costs|schema cache|does not exist|Could not find/i.test(error.message || '')) costMissingFn = true; }
+      else for (const id of need) batchCost.set(id, data?.costs?.[id]?.cost != null ? data.costs[id] : null);
+    } catch { /* offline: try again on the next change */ }
+    costBusy = false;
+    renderProfit();
+  }, 120);
+}
+
+function updateProfit() {
+  if (!isAdmin || !$('profitBody')) return;
+  fetchCosts();
+  renderProfit();
+}
+
+function renderProfit() {
+  const body = $('profitBody'); if (!body) return;
+  const card = $('profitCard');
+  card.classList.toggle('pf-hidden', profitHidden);
+  const eye = $('profitEye'); eye.setAttribute('aria-pressed', String(profitHidden)); eye.querySelector('span').textContent = profitHidden ? 'Show' : 'Hide';
+  if (costMissingFn) { body.innerHTML = '<p class="pf-empty">Profit needs database migration 0056_billing_profit_panel.sql. Ask the admin to run it in Supabase.</p>'; return; }
+  const live = groups.filter(g => g.alloc?.rows?.length);
+  if (!live.length) { body.innerHTML = '<p class="pf-empty">Add a medicine to see its rate, MRP, profit and margin here.</p>'; if ($('profitHeadTot')) $('profitHeadTot').innerHTML = ''; return; }
+  const g = findGroup(profitKey) && findGroup(profitKey).alloc?.rows?.length ? findGroup(profitKey) : live[live.length - 1];
+  const c = groupProfit(g);
+  const loading = (g.alloc?.rows || []).some(r => !batchCost.has(r.batch_id));
+  const cls = v => !Number.isFinite(v) ? '' : v < 0 ? ' bad' : ' good';
+  // bill
+  let lineAll = 0, lineKnown = 0, netKnown = 0, costKnown = 0, unknown = 0;
+  for (const x of live) { const p = groupProfit(x); if (!p) continue; lineAll += p.amount; if (p.known) { lineKnown += p.amount; netKnown += p.net; costKnown += p.cost; } else unknown++; }
+  const grand = computeBill().grandTotal;
+  const revKnown = lineAll > 0 ? netKnown * grand / lineAll : 0;      // sales excl. GST after the bill discount
+  const tProfit = lineKnown > 0 ? revKnown - costKnown : NaN;
+  const tMargin = revKnown > 0 ? tProfit / revKnown * 100 : NaN;
+  const nm = `${g.name}${g.strength ? ' ' + g.strength : ''}`;
+  const ht = $('profitHeadTot');
+  if (ht) { ht.className = 'pf-headtot' + cls(tProfit); ht.innerHTML = Number.isFinite(tProfit) ? `Bill <b>${inr(tProfit)}</b> · <b>${pfPct(tMargin)}</b>` : ''; ht.title = 'Total profit · total margin of the bill'; }
+  body.innerHTML = `
+    <div class="pf-cur" data-pf-cur>
+      <div class="pf-name" title="${esc(nm)}"><span>${esc(nm)}</span><small>${fmtQty(c?.units || 0)} unit${c?.units === 1 ? '' : 's'}${c?.batches?.length ? ' · ' + esc(c.batches.join(', ')) : ''}</small></div>
+      <div class="pf-grid">
+        <div><small title="Purchase cost per unit (FIFO), excl. GST">Rate/unit</small><b data-pf="rate">${c && Number.isFinite(c.rate) ? inr(c.rate) : loading ? '…' : '—'}</b></div>
+        <div><small>MRP/unit</small><b data-pf="mrp">${c ? inr(c.mrp) : '—'}</b></div>
+        <div class="${cls(c?.profit)}"><small>Profit</small><b data-pf="profit">${c && Number.isFinite(c.profit) ? inr(c.profit) : loading ? '…' : '—'}</b>${c && Number.isFinite(c.perUnit) && c.units > 1 ? `<em>${inr(c.perUnit)}/unit</em>` : ''}</div>
+        <div class="${cls(c?.margin)}"><small>Margin</small><b data-pf="margin">${c ? pfPct(c.margin) : '—'}</b></div>
+      </div>
+      ${c && Math.abs(c.sell - c.mrp) > 0.004 ? `<p class="pf-note">Selling at ${inr(c.sell)}/unit after discount.</p>` : ''}
+      ${c && !c.known && !loading ? '<p class="pf-note warn">Purchase rate not found for this batch — profit not counted.</p>' : ''}
+      ${c && c.known ? `<p class="pf-note pf-calc">Sale excl. GST ${inr(c.net)} − cost ${inr(c.cost)}.</p>` : ''}
+    </div>
+    <div class="pf-tot">
+      <div><small>Bill cost</small><b data-pf="tcost">${lineKnown > 0 ? inr(costKnown) : '—'}</b></div>
+      <div class="${cls(tProfit)}"><small>Total profit</small><b data-pf="tprofit">${Number.isFinite(tProfit) ? inr(tProfit) : '—'}</b></div>
+      <div class="${cls(tMargin)}"><small>Total margin</small><b data-pf="tmargin">${pfPct(tMargin)}</b></div>
+    </div>
+    <p class="pf-foot">${live.length} medicine${live.length === 1 ? '' : 's'} · excl. GST, after bill discount${unknown ? ` · <span class="warn">${unknown} without purchase rate not counted</span>` : ''}</p>`;
+}
+if (isAdmin && $('profitEye')) {
+  $('profitEye').onclick = () => { profitHidden = !profitHidden; try { localStorage.setItem('pp_profit_hidden', profitHidden ? '1' : '0'); } catch { /* ignore */ } renderProfit(); };
+  renderProfit();
+}
+
 function updateTot() {
   if (billDiscMode === 'pct') {
     const s0 = computeBillRaw(0).subtotal;
@@ -1541,6 +1752,7 @@ function updateTot() {
   $('discBox').classList.toggle('on', b.billDiscount > 0);
   $('tot').textContent = b.invalid ? 'Fix errors' : inr(b.grandTotal);
   const pm = prevMode();
+  updateProfit();
   $('payLabel').textContent = b.invalid ? 'Fix errors to generate bill' : `Generate Bill${pm?.date ? ` for ${fmtDay(pm.date).slice(0, 5)}` : ''} (${inr(b.grandTotal)})`;
   const r = Math.round((b.grandTotal - paidSum()) * 100) / 100;
   $('rem').textContent = !groups.length || r === 0 ? '' : r > 0 ? (cust ? `On ${cust.name}'s credit: ${inr(r)}${r > avail ? ` — exceeds available credit ${inr(avail)}` : ''}` : `Remaining: ${inr(r)} — select a customer for credit`) : `Over by ${inr(-r)}`;
@@ -1702,7 +1914,7 @@ function blockingProblems() {
 
 
 // Opens the printable invoice (preview, thermal, A4, PDF) for a saved bill.
-async function openInvoice(invoiceId, waStatus = '') {
+async function openInvoice(invoiceId, waStatus = '', opts = {}) {
   const det = await sb.rpc('invoice_detail', { p_invoice: invoiceId });
   if (det.error) { note('The invoice could not be loaded: ' + friendly(det.error), true); return false; }
 
@@ -1732,11 +1944,13 @@ async function openInvoice(invoiceId, waStatus = '') {
     footer_note: branch?.invoice_footer || ''
   };
   if (!branch) note('Pharmacy profile could not be loaded; using the default pharmacy name.', true);
-  showInvoice(det.data, undefined, { whatsapp: (d, say) => sendInvoice(sb, invoiceId, d, say), status: waStatus.trim() });
+  showInvoice(det.data, undefined, { whatsapp: (d, say) => sendInvoice(sb, invoiceId, d, say), status: waStatus.trim(), autoPrint: !!opts.autoPrint });
   return true;
 }
 
-$('pay').onclick = async () => {
+$('pay').onclick = () => generateBill();
+// opts.print (Ctrl + P): print the bill as soon as it is saved
+async function generateBill(opts = {}) {
   if (!groups.length) return note('Cart is empty.', true);
   const problems = blockingProblems();
   if (problems.length) return note(`Cannot finalize — ${problems.join('; ')}.`, true);
@@ -1773,18 +1987,51 @@ $('pay').onclick = async () => {
   $('pay').disabled = true;
   note(due > 0 ? `Saving bill with ${inr(due)} customer balance…` : 'Saving…');
 
-  const { data, error } = await sb.rpc(prev ? 'sale_finalize_previous_day' : 'finalize_sale_v3', {
-    ...(prev ? { p_bill_at: `${prev.date}T${prev.time}:00+05:30`, p_reason: prev.reason } : {}),
+  const madeAt = new Date().toISOString();
+  const args = {
     p_customer: cust?.id ?? null,
     p_discount: +$('disc').value || 0,
     p_items: items,
     p_payments: rows,
-    p_cart: cartToken,
     p_expected_total: grand,
-    p_patient: patientDetails()
-  });
+    p_patient: patientDetails(),
+    p_prev_bill_at: prev ? `${prev.date}T${prev.time}:00+05:30` : null,
+    p_prev_reason: prev ? prev.reason : null
+  };
+  let data, error, status;
+  if (pushOK) {
+    // 0054: saved once per bill id, even if this request is sent again
+    try { ({ data, error, status } = await sb.rpc('finalize_sale_push', { p_cart: cartToken, ...args, p_made_at: madeAt })); }
+    catch (e) { error = e; }
+    if (error && isMissingFn(error)) { pushOK = false; error = null; }
+    else if (data && typeof data === 'object') data = data.id;
+  }
+  if (!pushOK) {
+    try {
+      ({ data, error, status } = await sb.rpc(prev ? 'sale_finalize_previous_day' : 'finalize_sale_v3', {
+        ...(prev ? { p_bill_at: args.p_prev_bill_at, p_reason: prev.reason } : {}),
+        p_customer: args.p_customer, p_discount: args.p_discount, p_items: items, p_payments: rows,
+        p_cart: cartToken, p_expected_total: grand, p_patient: args.p_patient
+      }));
+    } catch (e) { error = e; }
+  }
 
   $('pay').disabled = false;
+  if (error && pushOK && isNetworkError(error, status)) {
+    // No internet: keep the bill on this computer and push it later. Stock stays reserved for it.
+    outbox.add({
+      ref: cartToken, madeAt, by: prof.full_name || '', total: grand, customer: cust?.name || '',
+      lines: groups.map(g => ({ medicine_id: g.medicine_id, name: g.name, qty: g.requestedQty, discount_pct: Number.isFinite(g.discountPct) ? g.discountPct : null })),
+      args
+    });
+    const hadRx = !!rxFile;
+    cartToken = crypto.randomUUID();
+    await reset({ keepToken: true });
+    const c = outbox.counts();
+    note(`No internet — this bill (${inr(grand)}) is kept on this computer${c.waiting > 1 ? ` with ${c.waiting - 1} other(s)` : ''} and will be uploaded ${getSyncSettings().autoPush ? 'automatically when the internet is back' : 'when you press Push now (sync button in the search box)'}. Print it after it is uploaded.${hadRx ? ' The prescription file was not kept.' : ''}`, true);
+    focusEntry();
+    return true;
+  }
   if (error) {
     if (/Stock changed|Insufficient stock|reserved/i.test(error.message || '')) {
       note(`${friendly(error)} Re-allocating from current stock — please review before finalizing again.`, true);
@@ -1796,14 +2043,16 @@ $('pay').onclick = async () => {
 
   // Stock was deducted and reservations released inside the same transaction.
   cartToken = crypto.randomUUID();
+  catalog.syncSoon();
   const waNote = await afterBill(sb, data);   // invoice on WhatsApp (0030): prepared and opened while the click is still fresh
   const rxNote = await uploadPrescription(data);
   const changeNote = payMode === 'cash' && Number(cashReceived) > grand ? ` Return change ${inr(Math.round((Number(cashReceived) - cashPaid) * 100) / 100)}.` : '';
   lastInvoiceId = data;
   await reset({ keepToken: true });
   note(`${prev ? `Previous-day bill saved for ${fmtDay(prev.date)}. ` : ''}${due > 0 ? `Bill saved. Customer balance added: ${inr(due)}.` : 'Bill saved.'}${changeNote}${rxNote ? ` ${rxNote}` : ''}${waNote}`, /not saved/.test(rxNote));
-  await openInvoice(data, waNote);
-};
+  await openInvoice(data, waNote, { autoPrint: !!opts.print });
+  return true;
+}
 
 // ---- hold / resume (held bills do not reserve stock; they re-allocate FEFO on resume)
 async function refreshHeldCount() {
@@ -2225,12 +2474,19 @@ const pct1 = n => `${(Math.round(n * 10) / 10).toFixed(1)}%`;
 async function openPurchaseHistory(g) {
   if (!g) return;
   const batch = g.alloc?.rows?.[0]?.batch_id || null;
-  $('histTitle').textContent = `Purchase details · ${g.name}${g.strength ? ` ${g.strength}` : ''}`;
+  $('histTitle').textContent = `${g.name}${g.strength ? ` ${g.strength}` : ''} · medicine & purchase details`;
   $('histBody').innerHTML = '<p class="pos-mrp-empty">Loading…</p>';
   if (!$('histDlg').open) $('histDlg').showModal();
-  const { data, error } = await sb.rpc('billing_purchase_history', { p_medicine: g.medicine_id, p_batch: batch });
+  // v98: the medicine itself first (photo, name, brand, prices, stock, batches), then every purchase entry
+  const [card, { data, error }] = await Promise.all([
+    fetchMedicineCard(sb, prof.branch_id, g.medicine_id, { today: cfg.today }).catch(err => ({ error: err })),
+    sb.rpc('billing_purchase_history', { p_medicine: g.medicine_id, p_batch: batch })
+  ]);
+  const billedRows = (g.alloc?.rows || []).map(r => `${esc(r.batch_no || '')} × ${fmtQty(r.qty)}`).join(', ');
+  const cardHtml = `<section class="pos-hist-card">${medicineCardHTML(card, { compact: true, currentBatch: batch, extraTiles: [['In this bill', `${fmtQty(g.requestedQty)}${billedRows ? ` <small style="font-weight:500;font-size:11px">(${billedRows})</small>` : ''}`]] })}</section>
+    <h4 class="pos-hist-h">Purchase details</h4>`;
   if (error) {
-    $('histBody').innerHTML = `<p class="pos-mrp-empty bad">${esc(/billing_purchase_history|schema cache|does not exist/i.test(error.message || '') ? 'Purchase details need database migration 0051_mrp_search_purchase_history_stock_bulk.sql. Ask the admin to run it in Supabase.' : friendly(error))}</p>`;
+    $('histBody').innerHTML = cardHtml + `<p class="pos-mrp-empty bad">${esc(/billing_purchase_history|schema cache|does not exist/i.test(error.message || '') ? 'Purchase details need database migration 0051_mrp_search_purchase_history_stock_bulk.sql. Ask the admin to run it in Supabase.' : friendly(error))}</p>`;
     return;
   }
   const adm = !!data.admin, list = data.entries || [];
@@ -2267,7 +2523,7 @@ async function openPurchaseHistory(g) {
       <td class="c-open"><a class="pos-btn pos-btn-sm" href="${billLink}" target="_blank" rel="noopener" title="${e.kind === 'purchase' ? 'Open this purchase bill' : 'Open the initial stock'}">${I.ext}<span>Open</span></a></td>` : ''}
     </tr>`;
   };
-  $('histBody').innerHTML = top + (list.length ? `<div class="pos-hist-wrap"><table class="pos-hist-table${adm ? '' : ' is-staff'}">
+  $('histBody').innerHTML = cardHtml + top + (list.length ? `<div class="pos-hist-wrap"><table class="pos-hist-table${adm ? '' : ' is-staff'}">
     <colgroup><col class="w-n"><col class="w-bill"><col class="w-batch"><col class="w-qty">${adm ? '<col class="w-rate">' : ''}<col class="w-gst">${adm ? '<col class="w-cost">' : ''}<col class="w-mrp">${adm ? '<col class="w-margin"><col class="w-open">' : ''}</colgroup>
     <thead><tr><th>#</th><th>Distributor · Bill · Date · Row</th><th>Batch</th><th class="c-r">Qty</th>${adm ? '<th class="c-r">Rate · Discount</th>' : ''}<th class="c-r">GST</th>${adm ? '<th class="c-r">Cost / unit</th>' : ''}<th class="c-r">MRP / unit</th>${adm ? '<th class="c-r" title="(MRP − cost incl. GST) ÷ MRP: the highest discount that still covers the cost">Margin</th><th></th>' : ''}</tr></thead>
     <tbody>${list.map(rowHtml).join('')}</tbody></table></div>
@@ -2349,6 +2605,43 @@ document.addEventListener('keydown', e => {
   if (e.key === '?' && !typing) return go(() => $('keysDlg').showModal());
   if (e.key === 'Escape' && !typing) return go(focusEntry);   // back to the typing row
 });
+
+// ---- v98 shortcuts (also listed under F1 / ?): Ctrl + P = save the bill and print it
+async function flushPending() {
+  const a = document.activeElement;
+  if (a && a !== document.body && a.matches?.('input, select, textarea')) a.blur();   // a typed qty / amount is applied first
+  for (const [k, tm] of [...qtyTimers]) { clearTimeout(tm); qtyTimers.delete(k); const g = findGroup(k); if (g) allocate(g); }
+  for (let i = 0; i < 80 && groups.some(g => g.pending); i++) await new Promise(r => setTimeout(r, 100));
+}
+let printBusy = false;
+async function savePrint() {
+  const inv = [...document.querySelectorAll('dialog[open]')].reverse().find(d => d.querySelector('#pr'));
+  if (inv) { inv.querySelector('#pr').click(); return; }                 // the bill is on screen: print it
+  if (anyDialogOpen() || printBusy) return;
+  if (!groups.length) {
+    if (lastInvoiceId) { note('No items in the bill — printing the last bill again.'); await openInvoice(lastInvoiceId, '', { autoPrint: true }); }
+    else { note('Add medicines first, then press Ctrl + P to save and print the bill.', true); focusEntry(); }
+    return;
+  }
+  printBusy = true;
+  try { await flushPending(); if ($('pay').disabled) return; await generateBill({ print: true }); }
+  finally { printBusy = false; }
+}
+const payKey = m => () => { if (!anyDialogOpen()) setPayMode(m); };
+registerShortcuts([
+  { keys: 'Ctrl+P', label: 'Save the bill and print it (prints the open bill again if one is shown)', run: savePrint, inInputs: true },
+  { keys: 'Ctrl+F', label: 'Go to the medicine search (name, brand, batch, barcode)', run: () => { if (!anyDialogOpen()) { $('q').focus(); $('q').select(); } }, inInputs: true },
+  { keys: 'Alt+1', label: 'Pay by Cash', run: payKey('cash'), inInputs: true },
+  { keys: 'Alt+2', label: 'Pay by UPI', run: payKey('upi'), inInputs: true },
+  { keys: 'Alt+3', label: 'Pay by Card', run: payKey('card'), inInputs: true },
+  { keys: 'Alt+4', label: 'Credit (customer pays later)', run: payKey('credit'), inInputs: true },
+  { keys: 'Alt+5', label: 'Split payment', run: payKey('split'), inInputs: true },
+  { keys: 'F3', label: 'Medicine & purchase details of the last item', run: () => { if (!anyDialogOpen() && groups.length) openPurchaseHistory(groups[groups.length - 1]); }, inInputs: true },
+  { keys: 'F10', label: 'Held bills', run: () => { if (!anyDialogOpen()) $('held').click(); }, inInputs: true },
+  { keys: 'Ctrl+B', label: 'All bills of the day (print / PDF)', run: () => { if (!anyDialogOpen()) openAllBills(sb, prof); }, inInputs: true },
+  { keys: 'Ctrl+Delete', label: 'Clear the bill', run: async () => { if (anyDialogOpen() || !groups.length) return; if (await ask({ title: 'Clear the bill?', text: `${groups.length} item(s) will be removed and their stock released.`, ok: 'Clear bill', danger: true })) clearCart(); }, inInputs: true }
+]);
+setShortcutHelp('Billing', [['F2', 'Medicine search'], ['F4', 'Customer'], ['F6', 'MRP Search'], ['F7', 'Bill discount'], ['F8', 'Save as hold'], ['F9 / Ctrl+Enter', 'Generate bill'], ['Esc', 'Back to the typing row']]);
 
 renderCust();
 renderRxFile();

@@ -46,6 +46,12 @@ await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0048_pr
 await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0049_sale_change_payment.sql'), 'utf8'));
 await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0050_billing_flexible_search.sql'), 'utf8'));
 await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0051_mrp_search_purchase_history_stock_bulk.sql'), 'utf8'));
+await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0052_medicine_sales_movement.sql'), 'utf8'));
+await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0053_billing_local_catalog.sql'), 'utf8'));
+await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0054_billing_push_once.sql'), 'utf8'));
+await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0055_folder_copy.sql'), 'utf8'));
+await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0056_billing_profit_panel.sql'), 'utf8'));
+await db.exec(fs.readFileSync(path.join(HERE, '../../database/migrations/0057_day_bills_profit.sql'), 'utf8'));
 export const log = [];
 
 // ---- seed realistic data through the real functions --------------------------

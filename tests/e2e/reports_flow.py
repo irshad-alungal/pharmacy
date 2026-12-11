@@ -126,7 +126,7 @@ with sync_playwright() as p:
     pr = R('report_purchases', {'p_from': MS, 'p_to': TODAY})
     ok('Purchase report rows = report_purchases', pg.inner_text('.rp-out-stat b') == str(len(pr)) and 'success' in pg.get_attribute('#msg', 'class'))
     pg.click('#genTypes [data-gt="inventory"]')
-    ok('Inventory type: valuation, stock, expiry', pg.eval_on_selector_all('#rp option', 'e=>e.map(x=>x.value).join()') == 'valuation,stock,expiry')
+    ok('Inventory type: valuation, stock, expiry, low stock', pg.eval_on_selector_all('#rp option', 'e=>e.map(x=>x.value).join()') == 'valuation,stock,expiry,lowstock')
     pg.select_option('#rp', 'expiry')
     ok('Expiry shows the days field, hides dates', pg.is_visible('#dd') and not pg.is_visible('#df'))
     pg.fill('#dd', '5000'); run_in_dialog(pg)
@@ -142,7 +142,7 @@ with sync_playwright() as p:
     # all reports from Custom
     pg.click('#genTypes [data-gt="custom"]'); pg.click('#rg [data-r="all"]')
     opts = pg.eval_on_selector_all('#rp option', 'e=>e.map(x=>x.value)')
-    ok('Custom lists all 17 reports', len(opts) == 17, opts)
+    ok('Custom lists all 24 reports (v98: +7)', len(opts) == 24, opts)
     bad = []
     for o in opts:
         pg.select_option('#rp', o)

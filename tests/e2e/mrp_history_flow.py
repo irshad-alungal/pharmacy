@@ -90,10 +90,10 @@ with sync_playwright() as p:
         if wd == 1920:
             pg.goto(BASE + '/' + href); pg.wait_for_selector('#viewDialog[open]', timeout=8000); pg.wait_for_timeout(800)
             ok('Purchases page opens that bill directly', 'KPD' in pg.inner_text('#viewDialog') or 'HIST-2' in pg.inner_text('#viewDialog'), pg.inner_text('#viewDialog')[:200])
-            # newest entered bill first in the list
+            # v98: the list is by PO No. — first PO at the top, the newest bill at the bottom
             pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
-            first_no = pg.locator('#purchaseRows tr[data-id]').first.inner_text()
-            ok('Purchases: latest entered bill first', 'HIST-2' in first_no, first_no[:120])
+            last_no = pg.locator('#purchaseRows tr[data-id]').last.inner_text()
+            ok('Purchases: latest PO at the bottom (v98 order)', 'HIST-2' in last_no, last_no[:120])
         c.close()
 
     # ---- Medicines: ⋯ menu is never hidden by the table frame

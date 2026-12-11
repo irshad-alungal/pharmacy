@@ -248,3 +248,25 @@ button.rp-in:hover { background: #f8fbf9; }
   .rp-res-wrap { max-height: 46vh; }
 }
 @media print { .rp-types, .rp-head-actions { display: none !important; } }
+
+/* v98 · Download full report */
+.rp-full-btn .pp-ic { color: #12a01b; }
+.rp-full-sub { margin: -4px 0 12px; }
+.rp-full-fmt { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 14px; }
+.rp-full-fmt label { position: relative; cursor: pointer; }
+.rp-full-fmt input { position: absolute; opacity: 0; }
+.rp-full-fmt label > span { display: grid; grid-template-columns: 28px 1fr; column-gap: 8px; align-items: center; padding: 10px 12px; border: 1.5px solid var(--pp-line); border-radius: 12px; background: #fff; }
+.rp-full-fmt label > span .pp-ic { grid-row: span 2; width: 24px; height: 24px; color: #12a01b; }
+.rp-full-fmt label > span small { color: var(--pp-muted); font-size: .76rem; }
+.rp-full-fmt input:checked + span { border-color: #12a01b; background: #f1faf2; box-shadow: 0 0 0 3px rgba(18, 160, 27, .12); }
+.rp-full-fmt input:focus-visible + span { outline: 2px solid #12a01b; outline-offset: 2px; }
+.rp-full-head { display: flex; justify-content: space-between; align-items: center; margin: 0 0 6px; font-size: .9rem; }
+.rp-full-secs { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; max-height: 42vh; overflow-y: auto; padding: 2px; }
+.rp-full-secs fieldset { margin: 0; padding: 6px 10px 8px; border: 1px solid var(--pp-line); border-radius: 10px; min-width: 0; }
+.rp-full-secs legend { padding: 0 4px; font-size: .74rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #1f7a45; }
+.rp-full-secs label { display: flex; gap: 8px; align-items: flex-start; padding: 3px 0; font-size: .86rem; cursor: pointer; }
+.rp-full-secs input { margin-top: 2px; accent-color: #12a01b; width: 16px; height: 16px; flex: none; }
+.rp-full-ov { grid-column: 1 / -1; padding: 6px 10px !important; border: 1px dashed #b6dcc0; border-radius: 10px; background: #f6fbf7; font-weight: 600; }
+.rp-full-prog { height: 8px; border-radius: 99px; background: #eef2ef; overflow: hidden; margin: 12px 0 4px; }
+.rp-full-prog i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #12a01b, #3ddc84); transition: width .25s; }
+@media (max-width: 560px) { .rp-full-fmt { grid-template-columns: 1fr; } }
