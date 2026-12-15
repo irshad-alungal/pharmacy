@@ -3,6 +3,7 @@
 // purchase performance from purchase_list_v2 (0024), payables from payable_balances (admins),
 // supplier payments, import/export, and shortcuts into Purchases.
 import { sb } from './supabase-client.js';
+import { instantLoad } from './instant-cache.js';
 import { mountShell } from './navigation.js';
 import { esc, inr } from './utils.js';
 import { nul, friendly } from './ui.js';
@@ -783,5 +784,5 @@ if (!canWrite) { $('new').disabled = true; $('importBtn').disabled = true; }
 const params = new URLSearchParams(location.search);
 if (params.get('q')) $('q').value = params.get('q');
 if (params.get('status') && [...$('fStatus').options].some(o => o.value === params.get('status'))) $('fStatus').value = params.get('status');
-await loadAll();
+await instantLoad(loadAll, { scope: `${prof.branch_id}:${prof.id}` });
 if (params.get('new') === '1' && canWrite) openEdit();

@@ -280,3 +280,48 @@ Settings → **This Computer · Sync** (admins), or the sync badge in the Billin
 - **Basis, same as Reports and Finance (P&L):** profit = sales without GST (after item and bill discounts) − FIFO cost of the units sold (recorded at the sale). Margin = profit ÷ sales without GST. Returns made later are not deducted here.
 - **Billing profit panel (v99.7) changed to the same basis:** rate = FIFO cost per unit excl. GST; profit = sale excl. GST − cost. Margin % is the same as before; the rupee profit is now lower by the GST part, so the panel, the PDF and Reports show the same figure.
 - Test: `tests/e2e/day_profit_pdf_flow.py` (22 checks; includes a match against the Reports medicine-wise profit).
+
+## v99.9 — Daily Sales & Expense Report, cash deposits, label filters, responsive fixes
+
+**SQL to run: `database/migrations/0058_daily_sales_expense_report.sql`** (after 0057).
+
+### Daily Sales & Expense Report (Reports → **Daily Report**, Quick Reports, or Billing → Close Day → 📊 Daily Report)
+- **1 Daily sales** — Cash, UPI (incl. wallet), Card, Credit, total (bills).
+- **2 Daily expenses** — Staff / Other Payments, Tea / Food, Transport, Shop Expenses, Other Expenses, total (posted expenses of the day).
+- **3 Cash details** — Opening cash (first login), Cash received (cash sales + credit received in cash + cash added), Cash expenses (cash expenses + paid to distributors + cash refunds + credit notes), Cash deposited / withdrawn, Closing cash in hand (counted at Close Day, or expected).
+- **4 Additional details** — Medicine purchase today, Customer credit given / received, Returns / refunds.
+- **5 Daily summary** — Total sales, Total expenses, Net cash balance (closing cash in hand).
+- **Remarks** and **Report prepared by** — saved per day.
+- **Download PDF** (A4, page 1 = the report; page 2 = the expenses of the day and the cash entries) or **Print**. Previous / next day, Today.
+
+### Where the values are collected
+- **Expense report lines** — each expense category belongs to one of the five lines. Set it in Expenses → Manage categories (new "Report line" column) or in the report ("Report lines"). Until it's set, it's guessed from the name. "Add the 5 report categories" creates the five standard categories. The expense form groups categories by report line.
+- **Cash deposited / withdrawn** — new entry at Billing → Close Day (staff: today; admin: any day in the last 60 days) and in the report: Deposited to bank, Taken by owner, Cash added from bank, Cash added by owner. Posted to the ledger, counted in Day Close expected cash and the Finance cash book. Admin can cancel an entry with a reason (the journal is reversed).
+
+### Medicine labels (A4) — all medicines, better filters
+- Two tabs: **1 · Medicines** and **2 · Size & look**.
+- Quick choice: All medicines · Added recently · Doctor-sheet only · Pick by hand.
+- Search by name, brand, generic, barcode or shelf. Dosage-form chips. Category, Brand / company, Shelf / rack, Stock (in / low / out), Doctor sheet, Status (active / inactive / both), Added (7 / 30 / 90 / 365 days), ticked in the list.
+- Active filters shown as chips (× to remove), **Reset all filters**, and a **review list** of the medicines on the sheet: untick to leave one out, or tick each one in "Pick by hand". New order: by shelf / rack. Filters are remembered.
+
+### Responsive fixes
+- KPI numbers shrink to fit their card (e.g. ₹1,01,000 at 1366 px); KPI notes wrap.
+- Finance / Returns tabs wrap inside their cells on phones instead of being cut.
+- Finance transactions at 1024–1500 px: Status and Actions visible (Payment Method moves to the details).
+- Charts with no data no longer show repeated ₹0 / ₹1 axis labels.
+- Customers chart tooltip stays inside the chart.
+
+Tests: `daily_report_flow.py` (41), `labels_filter_flow.py` (29); `v99_flow.py` updated for the label tabs.
+
+## v99.10 — Medicine labels (A4): names always shown
+**No new SQL.** Files: `assets/js/medicine-labels.js`, `assets/js/medicines.js`, `version.json`.
+- The Labels (A4) sheet showed "0 label(s)" and "No medicines match these filters". It now reads the medicine list at the moment you click, and if the list is empty it reloads the medicines first ("Loading medicines…") before opening.
+- If nothing can be loaded, it says so and asks you to refresh, instead of opening an empty sheet.
+- A medicine with a blank name now gets a label from its brand / generic name instead of being left out.
+
+### v99.10 — Instant loading on every page
+**No new SQL.** New file `assets/js/instant-cache.js`; one-line change at the start of Dashboard, Medicines, Sales, Inventory, Distributors, Customers, Purchases, Returns, Finance, Expenses, Reports, Staff and Documents.
+- A page now opens from the copy of its last visit saved on this computer, then refreshes itself in the background and redraws only if something changed.
+- Only reads are saved (table SELECTs plus database functions that are read-only). Saving bills, payments, stock changes etc. is never cached or delayed.
+- Saved reads belong to the signed-in person and branch, expire after 24 hours, and are wiped on sign-out and by Settings → This Computer · Sync → clear copy.
+- If the browser blocks storage, pages work exactly as before.

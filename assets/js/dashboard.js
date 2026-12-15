@@ -2,6 +2,7 @@
 // the branch's own records (RLS + role checks still apply on the server).
 import { mountShell } from './navigation.js';
 import { sb, esc } from './supabase-client.js';
+import { instantLoad } from './instant-cache.js';
 import { icon, displayName, setNotifications } from './brand-shell.js';
 import { searchBox, mountGlobalSearch } from './global-search.js';
 import { loadSettings } from './app-settings.js';
@@ -103,6 +104,15 @@ view.innerHTML = `
   </section>
 
   <div id="periodBar"></div>
+  <section class="dz-card dz-live-compare" aria-label="Sales compared with yesterday at the same time">
+    <div class="dz-card-head"><div class="dz-card-title">${ICONS.chartTitle}<div><h2>Sales at This Time vs Yesterday</h2><p id="sameTimeLabel">Comparing the same elapsed time of day</p></div></div></div>
+    <div class="dz-live-compare-grid">
+      <div><span>Today so far</span><strong id="sameTimeToday">—</strong></div>
+      <div><span>Yesterday up to this time</span><strong id="sameTimeYesterday">—</strong></div>
+      <div><span>Change</span><strong id="sameTimeChange">—</strong></div>
+    </div>
+  </section>
+
   <section class="dz-kpis" aria-label="Today at a glance">
     ${KPI('green', ICONS.bars, 'Today’s Sales', 'kSales', 'sales.html')}
     ${KPI('blue', icon('cart'), 'Orders', 'kOrders', 'sales.html')}
@@ -218,6 +228,29 @@ const sumBy = (rows, key, day, dateKey = 'created_at') => (rows || []).filter(r 
 const countOn = (rows, day, dateKey = 'created_at') => (rows || []).filter(r => istDay(r[dateKey]) === day).length;
 const plural = (n, one, many = one + 's') => `${count(n)} ${n === 1 ? one : many}`;
 
+function renderSameTimeSales(rows) {
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now);
+  const hour = Number(parts.find(p => p.type === 'hour')?.value || 0);
+  const minute = Number(parts.find(p => p.type === 'minute')?.value || 0);
+  const cutoff = hour * 60 + minute;
+  const todayKey = istDay(now), yesterdayKey = addDays(todayKey, -1);
+  const minuteOf = value => {
+    const p = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(value));
+    return Number(p.find(x => x.type === 'hour')?.value || 0) * 60 + Number(p.find(x => x.type === 'minute')?.value || 0);
+  };
+  const eligible = (r, day) => istDay(r.created_at) === day && minuteOf(r.created_at) <= cutoff;
+  const sum = day => (rows || []).filter(r => eligible(r, day)).reduce((n, r) => n + (Number(r.total) || 0), 0);
+  const a = sum(todayKey), b = sum(yesterdayKey);
+  const fmt = rupees2;
+  document.getElementById('sameTimeToday').textContent = fmt(a);
+  document.getElementById('sameTimeYesterday').textContent = fmt(b);
+  document.getElementById('sameTimeLabel').textContent = `Through ${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')} IST · updates every minute`;
+  document.getElementById('sameTimeChange').innerHTML = b > 0
+    ? `<span class="${a >= b ? 'dz-up' : 'dz-down'}">${a >= b ? '+' : ''}${((a-b)/b*100).toFixed(1)}%</span>`
+    : a > 0 ? '<span class="dz-up">New</span>' : '—';
+}
+
 async function load() {
   const status = document.getElementById('dzStatus');
   status.textContent = 'Updating…';
@@ -251,6 +284,7 @@ async function load() {
 
   // ---- KPI row 1: today vs yesterday
   invoices = inv || [];
+  renderSameTimeSales(invoices);
   const byDay = new Map();
   for (const r of invoices) { const k = istDay(r.created_at); const e = byDay.get(k) || { total: 0, n: 0 }; e.total += Number(r.total) || 0; e.n++; byDay.set(k, e); }
   const t = byDay.get(today) || { total: 0, n: 0 }, y = byDay.get(yesterday) || { total: 0, n: 0 };
@@ -641,6 +675,6 @@ mountGlobalSearch({ sb, prof });
 view.addEventListener('click', e => { const tr = e.target.closest('tr[data-href]'); if (tr) location.href = tr.dataset.href; });
 
 // ---------------------------------------------------------------------------
-await load();
-setInterval(() => { if (document.visibilityState === 'visible') load(); }, 60000);
+await instantLoad(load, { scope: `${prof.branch_id}:${prof.id}` });
+setInterval(() => { if (document.visibilityState === 'visible') { renderSameTimeSales(invoices); load(); } }, 60000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });

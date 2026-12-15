@@ -6,7 +6,9 @@
 // of the same length, Sales Trend, Sales by Category, Key Insights, Recent Reports (who generated
 // what — 0029 report_runs, re-run / download any time) and Quick Reports. PDF / Excel / CSV / print.
 import { sb } from './supabase-client.js';
+import { instantLoad } from './instant-cache.js';
 import { mountShell } from './navigation.js';
+import { openDailyReport } from './daily-report.js';
 import { esc } from './utils.js';
 import { friendly } from './ui.js';
 import { printHTML } from './invoice.js';
@@ -121,6 +123,7 @@ const periodText = (def, a) => !def.params.includes('range') ? (def.params.inclu
 
 const KPI = (cls, ic, label, id) => `<button type="button" class="dz-kpi ${cls} md-kpi" data-kpi="${id}"><span class="dz-kpi-icon">${ic}</span><span class="dz-kpi-body"><span class="dz-kpi-label">${label}</span><strong id="${id}"><span class="dz-skel"></span></strong><small id="${id}Note"></small></span></button>`;
 const QUICK = [
+  { k: 'dailyrep', ic: I.doc, col: 'g', t: 'Daily Sales & Expense Report', d: 'Sales, expenses, cash, purchases — one A4 PDF', open: () => openDailyReport({ sb, prof }) },
   { k: 'today', ic: I.today, col: 'g', t: "Today's Sales Report", d: 'Invoice-wise sales for today', run: () => ({ id: 'sales', from: todayIso(), to: todayIso() }) },
   { k: 'month', ic: I.month, col: 'b', t: "This Month's Summary", d: 'Day-wise sales, purchases & expenses', run: () => ({ id: 'period', from: monthStart(todayIso()), to: todayIso(), bucket: 'day' }) },
   { k: 'valuation', ic: I.layers, col: 'p', t: 'Stock Valuation Report', d: 'Stock in hand at cost and selling price', run: () => ({ id: 'valuation' }) },
@@ -153,6 +156,7 @@ $('view').innerHTML = `
           <p class="pos-form-msg" id="rangeErr"></p>
           <div class="dl-pop-foot"><button type="button" class="pos-btn pos-btn-sm" id="rangeCancel">Cancel</button><button type="button" class="pos-btn pos-btn-sm pos-btn-solid" id="rangeApply">Apply</button></div>
         </div></div>
+      <button type="button" class="pos-btn rp-daily-btn" id="dailyBtn" title="Daily Sales & Expense Report (A4 PDF)">${I.doc}<span>Daily Report</span></button>
       <button type="button" class="pos-btn pos-btn-solid" id="gen">${I.play}<span>Generate Report</span></button>
       <button type="button" class="pos-btn rp-full-btn" id="fullBtn" title="Every report for the period in one Excel workbook or one PDF">${I.download}<span>Download full report</span></button>
       <div class="dl-pop-anchor"><button type="button" class="pos-btn" id="exportBtn" aria-expanded="false">${I.download}<span>Export</span></button>
@@ -401,7 +405,7 @@ function drawChart(w = trendWindow()) {
   const vals = s.map(x => x.sales), total = vals.reduce((a, b) => a + b, 0), orders = s.reduce((a, x) => a + x.orders, 0);
   $('chartSub').textContent = `${rupees0(total)} from ${count(orders)} bill${orders === 1 ? '' : 's'} · ${w.label}${w.bucket !== 'day' ? ` · by ${w.bucket}` : ''}`;
   const W = Math.max(260, el.clientWidth), H = el.clientHeight || 240, padL = 54, padR = 16, padT = 40, padB = 28, steps = 5;
-  const hi = Math.max(...vals, 1), tick = niceStep(hi), max = tick * steps;
+  const hi = Math.max(...vals, 100), tick = niceStep(hi), max = tick * steps;
   const x = i => padL + (N === 1 ? (W - padL - padR) / 2 : i * (W - padL - padR) / (N - 1)), yv = v => padT + (H - padT - padB) * (1 - v / max);
   const pts = vals.map((v, i) => [x(i), yv(v)]);
   let d = `M${pts[0][0]},${pts[0][1]}`;
@@ -705,7 +709,10 @@ $('types').addEventListener('click', e => {
   activeType = b.dataset.type; paintTypes(); openGen({ type: activeType });
 });
 $('gen').addEventListener('click', () => openGen({ type: activeType }));
-$('quick').addEventListener('click', e => { const b = e.target.closest('[data-quick]'); if (!b) return; const q = QUICK.find(x => x.k === b.dataset.quick); openGen({ ...q.run(), auto: true }); });
+$('quick').addEventListener('click', e => { const b = e.target.closest('[data-quick]'); if (!b) return; const q = QUICK.find(x => x.k === b.dataset.quick); if (q.open) return q.open(); openGen({ ...q.run(), auto: true }); });
+// v99.9: Daily Sales & Expense Report — header button, Quick Reports, and reports.html?daily=YYYY-MM-DD
+$('dailyBtn').addEventListener('click', () => openDailyReport({ sb, prof }));
+{ const dq = new URLSearchParams(location.search).get('daily'); if (dq !== null) openDailyReport({ sb, prof, date: /^\d{4}-\d{2}-\d{2}$/.test(dq) && dq <= todayIso() ? dq : todayIso() }); }
 
 // ---------------------------------------------------------------------------
 // Header export: overview / daily / categories
@@ -878,7 +885,7 @@ async function loadAll() {
   await Promise.all([loadTrend(), loadCats(), loadRecent()]);
 }
 paintRange(); paintTypes();
-await loadAll();
+await instantLoad(loadAll, { scope: `${prof.branch_id}:${prof.id}` });
 
 const params = new URLSearchParams(location.search);
 if (params.get('report') && defOf(params.get('report'))) openGen({ id: params.get('report'), from: params.get('from') || rangeFrom, to: params.get('to') || rangeTo, auto: params.has('run') });

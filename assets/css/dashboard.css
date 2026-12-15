@@ -494,3 +494,19 @@ body.pp-brand-body { --bg: #f4f6f9; --fg: #0f1d33; --card: #fff; --line: #dfe5ec
   .pp-user-name, .pp-chev, .pp-divider { display: none; }
   .pp-search-wrap kbd, .pp-search-wrap .pp-kbd { display: none; }
 }
+
+/* v99.9: KPI cards never spill: numbers stay on one line (global-ui.js shrinks them), notes wrap */
+.dz-kpi strong { white-space: nowrap; overflow: hidden; }
+.dz-kpi small { overflow-wrap: anywhere; }
+.dz-kpi .dz-up, .dz-kpi .dz-down { white-space: normal; flex-wrap: wrap; }
+
+
+/* Same-time sales comparison */
+.dz-live-compare { margin: 0 0 18px; }
+.dz-live-compare-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; padding:4px 18px 18px; }
+.dz-live-compare-grid > div { display:flex; flex-direction:column; gap:6px; min-width:0; padding:13px 15px; border:1px solid var(--dz-line,#e8edf2); border-radius:12px; background:var(--dz-soft,#f8fafc); }
+.dz-live-compare-grid span { color:var(--dz-muted,#64748b); font-size:.82rem; }
+.dz-live-compare-grid strong { color:var(--dz-ink,#10213d); font-size:1.3rem; font-weight:800; }
+.dz-live-compare-grid .dz-up { color:#16852a; }
+.dz-live-compare-grid .dz-down { color:#d23b42; }
+@media(max-width:620px) { .dz-live-compare-grid { grid-template-columns:1fr; } }

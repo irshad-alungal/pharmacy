@@ -3,6 +3,7 @@
 // goes through the existing stock RPCs (adjust_stock, physical_count,
 // set_quarantine, set_batch_stock_status, opening stock) or stock_transfer (0023).
 import { sb } from './supabase-client.js';
+import { instantLoad } from './instant-cache.js';
 import { mountShell } from './navigation.js';
 import { esc, inr } from './utils.js';
 import { friendly } from './ui.js';
@@ -819,5 +820,5 @@ document.querySelector('.md-kpis').onclick = e => {
 const params = new URLSearchParams(location.search);
 if (params.get('q')) $('s').value = params.get('q');
 if (params.get('status')) $('fl').value = params.get('status');
-await refresh();
+await instantLoad(refresh, { scope: `${prof.branch_id}:${prof.id}` });
 if (params.get('view')) showTab(params.get('view'), { scroll: false });

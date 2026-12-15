@@ -4,6 +4,7 @@
 // monthly summary and payment methods (0026_sales_management.sql). Invoice preview / print
 // (existing) kept. Works read-only on older databases (invoice list only) until 0026 is run.
 import { sb } from './supabase-client.js';
+import { instantLoad } from './instant-cache.js';
 import { mountShell } from './navigation.js';
 import { sendInvoice } from './whatsapp-invoice.js';
 import { esc } from './utils.js';
@@ -415,7 +416,7 @@ function drawChart() {
   const vals = s.map(x => x.sales), total = vals.reduce((a, b) => a + b, 0), orders = s.reduce((a, x) => a + x.orders, 0);
   $('chartSub').textContent = `${rupees0(total)} from ${count(orders)} bill${orders === 1 ? '' : 's'} · ${trendWindow().label}`;
   const W = Math.max(260, el.clientWidth), H = el.clientHeight || 220, padL = 58, padR = 18, padT = 34, padB = 28, steps = 6;
-  const hi = Math.max(...vals, 1), tick = niceStep(hi), max = tick * steps;
+  const hi = Math.max(...vals, 100), tick = niceStep(hi), max = tick * steps;
   const x = i => padL + (N === 1 ? (W - padL - padR) / 2 : i * (W - padL - padR) / (N - 1)), yv = v => padT + (H - padT - padB) * (1 - v / max);
   const pts = vals.map((v, i) => [x(i), yv(v)]);
   let d = `M${pts[0][0]},${pts[0][1]}`;
@@ -758,8 +759,7 @@ if (params.get('q')) {
   filt.range = '30d';                    // a search from another page looks back 30 days
 }
 if (RANGES[params.get('range')] && params.get('range') !== 'custom') filt.range = params.get('range');
-await loadKpis().catch(e => note(friendly(e), true));
-await loadList();
+await instantLoad(async () => { await loadKpis().catch(e => note(friendly(e), true)); await loadList(); }, { scope: `${prof.branch_id}:${prof.id}` });
 if (params.get('q') && !filtered().length && filt.range === '30d') { filt.range = 'custom'; filt.from = addDays(today(), -365); filt.to = today(); await loadList(); }
 if (isAdminView) await Promise.all([loadTrend(), loadMonth()]).catch(e => note(friendly(e), true));
 notify();

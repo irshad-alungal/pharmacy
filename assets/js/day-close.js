@@ -2,6 +2,7 @@
 // (cash counted at closing — one per day, migration 0039). Used on Billing, Sales and Finance.
 import { dayBillsHTML, printDoc, downloadDayBillsPdf } from './invoice.js';
 import { cachedSettings, fmtDateWith } from './app-settings.js';
+import { mountCashMoves } from './cash-movements.js';
 
 const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const R = n => new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(+n || 0);
@@ -94,16 +95,20 @@ export async function openDayClose(sb, prof, { date = todayIST(), onSaved } = {}
   const admin = isAdminRole(prof?.role);
   const d = dialog(`<h3>🔒 Close Day — closing balance</h3><p class="dc-sub">Count the cash in the drawer and enter it. Only one closing balance can be added per day.</p>
     <div class="dc-row"><label>Day<input type="date" id="cbDate" value="${e(date)}" max="${todayIST()}"></label></div>
+    <div id="cbMoves"></div>
     <div id="cbBody"><p class="dc-msg">Loading…</p></div>
-    <div class="dc-btns"><button type="button" class="dc-btn" id="cbBills">🧾 All Bills for Today</button><button type="button" class="dc-btn" data-dc-close>Close</button></div>`);
+    <div class="dc-btns">${admin ? '<button type="button" class="dc-btn" id="cbReport" title="Daily Sales & Expense Report (A4 PDF)">📊 Daily Report</button>' : ''}<button type="button" class="dc-btn" id="cbBills">🧾 All Bills for Today</button><button type="button" class="dc-btn" data-dc-close>Close</button></div>`);
   const q = s => d.querySelector(s);
   q('#cbBills').onclick = () => openAllBills(sb, prof, { date: q('#cbDate').value });
+  // v99.9: cash deposited to bank / taken by owner / added — counted in the expected cash (0058)
+  const moves = mountCashMoves(q('#cbMoves'), { sb, day: q('#cbDate').value, admin, canAdd: true, compact: true, onChange: () => show() });
+  if (admin) q('#cbReport').onclick = () => { location.href = `reports.html?daily=${encodeURIComponent(q('#cbDate').value)}`; };
   const show = async () => {
     const day = q('#cbDate').value;
     const { data, error } = await sb.rpc('get_daily_cash_closing', { p_closing_date: day });
     if (error) { q('#cbBody').innerHTML = `<p class="dc-msg bad">${e(nice(error))}</p>`; return; }
     const kv = (k, v, cls = '') => `<div><small>${k}</small><b class="${cls}">${v}</b></div>`;
-    const sys = admin && data ? `<div class="dc-kv">${kv('Morning opening', data.opening == null ? 'Not entered' : '₹' + R(data.opening))}${kv('Cash in (sales + receipts)', '₹' + R(data.cash_in))}${kv('Cash out (refunds, expenses, suppliers)', '₹' + R(data.cash_out))}${kv('Expected in drawer', data.expected == null ? '—' : '₹' + R(data.expected))}</div>` : '';
+    const sys = admin && data ? `<div class="dc-kv">${kv('Morning opening', data.opening == null ? 'Not entered' : '₹' + R(data.opening))}${kv('Cash in (sales, receipts, cash added)', '₹' + R(data.cash_in))}${kv('Cash out (refunds, expenses, suppliers, deposits)', '₹' + R(data.cash_out))}${kv('Expected in drawer', data.expected == null ? '—' : '₹' + R(data.expected))}</div>` : '';
     if (data?.id) {
       const diff = data.difference;
       q('#cbBody').innerHTML = `<div class="dc-done">✅ Closing balance recorded: <b>₹${R(data.amount)}</b>${data.created_by ? ` by ${e(data.created_by)}` : ''}${data.note ? `<br><small>${e(data.note)}</small>` : ''}${data.corrected_at ? `<br><small>Corrected: ${e(data.correction_reason || '')}</small>` : ''}</div>
@@ -131,7 +136,7 @@ export async function openDayClose(sb, prof, { date = todayIST(), onSaved } = {}
       onSaved?.(); await show();
     };
   };
-  q('#cbDate').onchange = show;
+  q('#cbDate').onchange = () => { moves.setDay(q('#cbDate').value); show(); };
   await show();
   return d;
 }

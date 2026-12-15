@@ -7,6 +7,7 @@
 // purchase_invoice_exists, purchase_returnable, process_purchase_return,
 // record_supplier_payment, register_purchase_document.
 import { sb } from './supabase-client.js';
+import { instantLoad } from './instant-cache.js';
 import { mountShell } from './navigation.js';
 import { esc, inr } from './utils.js';
 import { friendly, safeQ } from './ui.js';
@@ -262,7 +263,7 @@ $('view').innerHTML = `
   <div class="pb-two">
     <section class="pb-card">
       <div class="pb-step"><b>4</b><h4>Payment</h4></div>
-      ${isAdmin ? `<div class="pb-pay"><div class="purchase-field"><label for="amountPaid">Amount paid now ₹</label><div class="pb-inline"><input id="amountPaid" type="number" min="0" step=".01" value="0"><button type="button" class="pos-btn pos-btn-sm" id="payFull">Full</button></div></div><div class="purchase-field"><label for="paymentMode">Mode</label><select id="paymentMode"><option value="cash">Cash</option><option value="upi">UPI</option></select></div><div class="purchase-field pb-span2"><label for="paymentRef">Reference</label><input id="paymentRef" maxlength="100" placeholder="UPI ref / cheque no."></div></div><p class="pb-note">Leave 0 for a credit purchase. The balance stays payable to the supplier (Finance → Payables).</p>`
+      ${isAdmin ? `<div class="pb-pay"><div class="purchase-field"><label for="amountPaid">Amount paid now ₹</label><div class="pb-inline"><input id="amountPaid" type="number" min="0" step=".01" value="0"><button type="button" class="pos-btn pos-btn-sm" id="payFull">Full</button></div></div><div class="purchase-field"><label for="paymentMode">Mode</label><select id="paymentMode"><option value="cash">Cash</option><option value="upi">UPI</option></select></div><div class="purchase-field"><label for="paidDate">Paid date</label><input id="paidDate" type="date"></div><div class="purchase-field pb-span2"><label for="paymentRef">Reference</label><input id="paymentRef" maxlength="100" placeholder="UPI ref / cheque no."></div></div><p class="pb-note">Leave 0 for a credit purchase. The balance stays payable to the supplier (Finance → Payables). The Paid date is the day the money was paid; the Daily Report counts this purchase on that day.</p>`
         : `<p class="pb-note">The bill is posted as payable to the supplier. An admin records payments.</p>`}
     </section>
     <section class="pb-card">
@@ -620,6 +621,7 @@ $('autoRound').onclick = () => {
   calcTotals();
 };
 $('payFull')?.addEventListener('click', () => { $('amountPaid').value = calcTotals().total.toFixed(2); });
+if ($('paidDate')) { $('paidDate').value = today(); $('paidDate').max = today(); }
 $('invoiceTaxMode').addEventListener('change', () => $('itemTable').classList.toggle('pb-mixed', $('invoiceTaxMode').value === 'mixed'));
 $('addItem2').onclick = () => makeItemRow({ tax_rate: lastGst() }, true);
 $('addFive').onclick = () => { const g = lastGst(); const first = makeItemRow({ tax_rate: g }); for (let i = 0; i < 4; i++) makeItemRow({ tax_rate: g }); first.querySelector('.med-name').focus(); };
@@ -724,6 +726,7 @@ function fillForm(p = {}) {
   $('roundOff').value = p.round_off ?? 0;
   $('printedTotal').value = p.printed_total ?? '';
   if ($('amountPaid')) $('amountPaid').value = 0;
+  if ($('paidDate')) { $('paidDate').value = today(); $('paidDate').max = today(); }
   attachments = [];
   renderFiles();
   $('dupWarning').hidden = true;
@@ -944,12 +947,14 @@ $('confirmPurchase').onclick = async () => {
   const t = calcTotals();
   const paid = isAdmin ? num($('amountPaid').value) : 0;
   if (paid < 0 || paid > t.total + 0.005) return setMsg('Amount paid must be between 0 and the invoice total.', 'error');
+  if (paid > 0 && !$('paidDate').value) return setMsg('Choose the date the payment was made.', 'error');
+  if (paid > 0 && $('paidDate').value > today()) return setMsg('Paid date cannot be in the future.', 'error');
   const rows = [...$('itemRows').children].map(tr => ({ name: tr.querySelector('.med-name').value, batch: tr.querySelector('.batch').value, exp: expISO(tr), c: calcLine(tr) }));
   const sup = allDists.find(d => d.id === $('supplier').value);
   $('confirmSummary').innerHTML = `<div class="pb-conf-head"><div><small>Purchase order no.</small><b>${esc(String($('poAuto').value).replace(' (automatic)', '') === 'Automatic' ? 'Automatic' : String($('poAuto').value).replace(' (automatic)', ''))}</b></div><div><small>Supplier</small><b>${esc(sup?.name || '')}</b></div><div><small>Invoice</small><b>${esc($('invoiceNo').value.trim())}</b></div><div><small>Date</small><b>${esc(dmy($('invoiceDate').value))}</b></div><div><small>Items</small><b>${rows.length}</b></div></div>
     <div class="dl-table-wrap"><table class="dl-table md-plain"><thead><tr><th>#</th><th>Medicine</th><th>Batch</th><th>Expiry</th><th class="c-r">Qty + free</th><th class="c-r">Stock added</th>${isAdmin ? '<th class="c-r">Net</th>' : ''}</tr></thead><tbody>
     ${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)}</td><td>${esc(r.batch)}</td><td>${esc(dmy(r.exp))}</td><td class="c-r">${r.c.qty}${r.c.free ? ` + ${r.c.free}` : ''}</td><td class="c-r">${r.c.stockUnits} units</td>${isAdmin ? `<td class="c-r">${fmt(r.c.total)}</td>` : ''}</tr>`).join('')}</tbody></table></div>
-    <p><strong>Invoice total ${fmt(t.total)}</strong>${paid > 0 ? ` · paying ${fmt(paid)} now by ${esc($('paymentMode').value.toUpperCase())}` : ' · posted as payable'}${attachments.length ? ` · ${attachments.length} file(s) will be attached` : ''}</p>`;
+    <p><strong>Invoice total ${fmt(t.total)}</strong>${paid > 0 ? ` · paying ${fmt(paid)} by ${esc($('paymentMode').value.toUpperCase())} · paid on ${esc(dmy($('paidDate').value))}` : ' · posted as payable'}${attachments.length ? ` · ${attachments.length} file(s) will be attached` : ''}</p>`;
   $('confirmDialog').showModal();
 };
 $('backToEdit').onclick = () => $('confirmDialog').close();
@@ -975,7 +980,7 @@ $('postNow').onclick = async () => {
     };
   });
   const payment = isAdmin && num($('amountPaid').value) > 0
-    ? { amount: num($('amountPaid').value), method: $('paymentMode').value, reference: $('paymentRef').value.trim() || null } : null;
+    ? { amount: num($('amountPaid').value), method: $('paymentMode').value, reference: $('paymentRef').value.trim() || null, paid_date: $('paidDate').value || today() } : null;
   const { data: invoiceId, error } = currentOrderId
     ? await sb.rpc('confirm_purchase_v3', { p_header: header, p_items: items, p_payment: payment, p_draft: currentDraftId, p_order: currentOrderId })
     : await sb.rpc('confirm_purchase_v2', { p_header: header, p_items: items, p_payment: payment, p_draft: currentDraftId });
@@ -1438,7 +1443,7 @@ async function openDetail(id) {
       <div class="purchase-summary-line"><span>Freight</span><strong>${fmt(i.freight)}</strong></div>
       <div class="purchase-summary-line"><span>Round off</span><strong>${fmt(i.round_off)}</strong></div>
       <div class="purchase-summary-line total"><span>Total</span><strong>${fmt(i.total)}</strong></div></div></div>
-      <h4>Payments</h4>${data.payments.length ? `<div class="pur-paylist">${data.payments.map(p => `<div><b>${esc(p.payment_no)}</b><span>${fmt(p.amount)} by ${esc(String(p.method).toUpperCase())}${p.reference ? ' · ' + esc(p.reference) : ''}</span><small>${esc(when(p.created_at))}${p.status !== 'posted' ? ' · ' + esc(p.status) : ''}</small></div>`).join('')}</div>` : '<p class="purchase-muted">No payments recorded yet.</p>'}` : ''}
+      <h4>Payments</h4>${data.payments.length ? `<div class="pur-paylist">${data.payments.map(p => `<div><b>${esc(p.payment_no)}</b><span>${fmt(p.amount)} by ${esc(String(p.method).toUpperCase())}${p.reference ? ' · ' + esc(p.reference) : ''}</span><small>Paid on ${esc(dmy(p.paid_date || p.created_at))} · recorded ${esc(when(p.created_at))}${p.status !== 'posted' ? ' · ' + esc(p.status) : ''}</small></div>`).join('')}</div>` : '<p class="purchase-muted">No payments recorded yet.</p>'}` : ''}
     <h4>Bill documents</h4>
     ${data.documents.length ? `<div class="purchase-file-list">${data.documents.map(d => `<div class="purchase-file"><span>${I.clip} ${esc(d.file_name)}</span><button class="pos-btn pos-btn-sm" type="button" data-open="${esc(d.path)}" data-mime="${esc(d.mime)}">Open</button></div>`).join('')}</div>` : '<p class="purchase-muted">No bill files attached yet.</p>'}
     <div class="pos-dialog-foot md-foot-left pur-view-acts">
@@ -1517,6 +1522,7 @@ function openPayment(e) {
     <div class="md-form-grid">
       <div class="pos-field"><label for="payAmt">Amount ₹</label><input id="payAmt" type="number" min="0.01" step=".01" value="${Math.max(0, bal).toFixed(2)}"></div>
       <div class="pos-field"><label for="payMode">Mode</label><select id="payMode"><option value="cash">Cash</option><option value="upi">UPI</option></select></div>
+      <div class="pos-field"><label for="payDate">Paid date</label><input id="payDate" type="date" value="${today()}" max="${today()}"></div>
       <div class="pos-field"><label for="payRef">Reference</label><input id="payRef" maxlength="100" placeholder="UPI ref / cheque no."></div>
       <div class="pos-field"><label for="payNote">Note</label><input id="payNote" maxlength="200"></div>
     </div>
@@ -1525,9 +1531,11 @@ function openPayment(e) {
   $('paySave').onclick = async () => {
     const amt = num($('payAmt').value);
     if (!(amt > 0)) return ($('payMsg').textContent = 'Enter an amount.');
+    if (!$('payDate').value) return ($('payMsg').textContent = 'Choose the date the payment was made.');
+    if ($('payDate').value > today()) return ($('payMsg').textContent = 'Paid date cannot be in the future.');
     if (amt > bal + 0.005 && !confirm(`₹${money2(amt)} is more than the balance ${fmt(bal)}. The extra becomes a supplier advance. Continue?`)) return;
     $('paySave').disabled = true;
-    const { error } = await sb.rpc('record_supplier_payment', { p_distributor: p.distributor_id, p_amount: amt, p_method: $('payMode').value, p_reference: $('payRef').value.trim() || null, p_note: $('payNote').value.trim() || null, p_purchase: p.id });
+    const { error } = await sb.rpc('record_supplier_payment', { p_distributor: p.distributor_id, p_amount: amt, p_method: $('payMode').value, p_reference: $('payRef').value.trim() || null, p_note: $('payNote').value.trim() || null, p_purchase: p.id, p_paid_date: $('payDate').value });
     $('paySave').disabled = false;
     if (error) return ($('payMsg').textContent = friendly(error));
     $('puDlg').close();
@@ -1909,7 +1917,7 @@ var purchaseChannel = (() => { try { return new BroadcastChannel('pp-purchases')
 if (purchaseChannel) purchaseChannel.onmessage = ev => { if (ev.data?.type === 'saved' && !$('purchaseDialog').open) { reloadAll().then(() => flash('A purchase bill saved in another window was added to the list.')); } };
 const purchaseParams = new URLSearchParams(location.search);
 if (purchaseParams.get('q')) { $('searchPurchase').value = purchaseParams.get('q'); $('period').value = 'all'; }
-await reloadAll();
+await instantLoad(reloadAll, { scope: `${prof.branch_id}:${prof.id}` });
 if (purchaseParams.get('tab')) setTab(purchaseParams.get('tab'));
 // ?id=<purchase bill> (from Billing → purchase details) opens that bill.
 if (purchaseParams.get('id')) openDetail(purchaseParams.get('id'));

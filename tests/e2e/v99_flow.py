@@ -201,7 +201,7 @@ with sync_playwright() as p:
     pages = subprocess.run(['pdfinfo', f'{TMP}/labels.pdf'], capture_output=True, text=True).stdout
     ok('The Word file opens (LibreOffice) on one A4 page with the names', 'DOLO 650 MG' in t2 and re.search(r'Pages:\s+1\b', pages) is not None, (t2, pages))
     # all forms, 3 × 10, copies — page count
-    pg.click('#labelSheetDialog [data-forms="all"]'); pg.select_option('#labelSheetDialog [data-o="preset"]', 's66x28'); pg.fill('#labelSheetDialog [data-o="copies"]', '8'); pg.locator('#labelSheetDialog [data-o="copies"]').dispatch_event('change'); pg.wait_for_timeout(400)
+    pg.click('#labelSheetDialog [data-forms="all"]'); pg.click('#labelSheetDialog [data-tab="look"]'); pg.select_option('#labelSheetDialog [data-o="preset"]', 's66x28'); pg.fill('#labelSheetDialog [data-o="copies"]', '8'); pg.locator('#labelSheetDialog [data-o="copies"]').dispatch_event('change'); pg.wait_for_timeout(400)
     n_act = SQL("select count(*)::int n from medicines where active")[0]['n']
     ok('3 × 10 size, 8 copies → pages counted', pg.inner_text('#labelSheetDialog [data-count]').startswith(f'{n_act * 8} label(s) · {-(-n_act * 8 // 30)} A4 page(s)'), pg.inner_text('#labelSheetDialog [data-count]'))
     with pg.expect_download() as dl: pg.click('#labelSheetDialog [data-word]')
@@ -209,13 +209,13 @@ with sync_playwright() as p:
     subprocess.run(['soffice', '--headless', '--convert-to', 'pdf', '--outdir', TMP, f'{TMP}/labels30.docx'], capture_output=True, timeout=120)
     pages = subprocess.run(['pdfinfo', f'{TMP}/labels30.pdf'], capture_output=True, text=True).stdout
     ok('Word 3 × 10: 30 labels per A4 page', re.search(rf'Pages:\s+{-(-n_act * 8 // 30)}\b', pages) is not None, pages)
-    pg.select_option('#labelSheetDialog [data-o="rx"]', 'rx'); pg.fill('#labelSheetDialog [data-o="copies"]', '1'); pg.locator('#labelSheetDialog [data-o="copies"]').dispatch_event('change'); pg.wait_for_timeout(300)
+    pg.click('#labelSheetDialog [data-tab="meds"]'); pg.select_option('#labelSheetDialog [data-o="rx"]', 'rx'); pg.click('#labelSheetDialog [data-tab="look"]'); pg.fill('#labelSheetDialog [data-o="copies"]', '1'); pg.locator('#labelSheetDialog [data-o="copies"]').dispatch_event('change'); pg.wait_for_timeout(300)
     ok('Filter: only doctor-sheet medicines', pg.inner_text('#labelSheetDialog [data-count]').startswith('2 label(s)'))
     pg.click('#labelSheetDialog [data-print]'); pg.wait_for_timeout(600)
     ok('Print opens the A4 sheet for printing', pg.locator('iframe').count() >= 1 and 'Background graphics' in pg.inner_text('#labelSheetDialog [data-msg]'))
     # custom size: 80 × 30 mm → 2 × 9 per page, every label bordered with ONE shared line
-    pg.select_option('#labelSheetDialog [data-o="rx"]', 'all')
-    pg.fill('#labelSheetDialog [data-o="w"]', '80'); pg.fill('#labelSheetDialog [data-o="h"]', '30'); pg.wait_for_timeout(900)
+    pg.click('#labelSheetDialog [data-tab="meds"]'); pg.select_option('#labelSheetDialog [data-o="rx"]', 'all')
+    pg.click('#labelSheetDialog [data-tab="look"]'); pg.fill('#labelSheetDialog [data-o="w"]', '80'); pg.fill('#labelSheetDialog [data-o="h"]', '30'); pg.wait_for_timeout(900)
     ok('Custom 80 × 30 mm → 2 × 9 = 18 per A4, preview follows', '2 × 9 = 18' in pg.inner_text('#labelSheetDialog [data-fit]') and pg.input_value('#labelSheetDialog [data-o="preset"]') == 's80x30' and abs(pg.locator('#labelSheetDialog .lp-l').first.evaluate("e => e.getBoundingClientRect().width / e.getBoundingClientRect().height") - 80 / 30) < 0.05, pg.inner_text('#labelSheetDialog [data-fit]'))
     pg.fill('#labelSheetDialog [data-o="w"]', '70'); pg.fill('#labelSheetDialog [data-o="h"]', '25'); pg.wait_for_timeout(900)
     ok('Any size: 70 × 25 mm → 2 × 11 = 22 (custom)', '2 × 11 = 22' in pg.inner_text('#labelSheetDialog [data-fit]') and pg.input_value('#labelSheetDialog [data-o="preset"]') == '', pg.inner_text('#labelSheetDialog [data-fit]'))

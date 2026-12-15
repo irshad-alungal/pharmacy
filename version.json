@@ -1,1 +1,11 @@
-{ "version": "99.8", "build": "2026-12-11", "notes": ["All Bills for the Day → A4 PDF: profit of each bill, total profit and margin (admin only, PDF only). Billing profit panel now uses the same basis as Reports (run SQL 0057)"] }
+{
+  "version": "99.11",
+  "build": "2026-12-15",
+  "notes": [
+    "Dashboard: live same-time sales comparison with previous day",
+    "Finance: net profit and margin exclude expenses by default",
+    "Expenses: ensure Tea / Food standard category and repair category add flow",
+    "Daily report: show posted expenses by individual category",
+    "Retain existing workflows and database structure"
+  ]
+}

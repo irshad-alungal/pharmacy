@@ -238,3 +238,6 @@
 .fn-open-tab { margin-bottom: 18px; }
 @media (max-width: 900px) { .fn-open-g { grid-template-columns: minmax(0, 1fr); } .fn-open-side { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .fn-open-side { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .fn-tabs { overflow: visible; } .fn-tabs button { white-space: normal !important; } }
+/* v99.9: 1024–1500 px — the transaction table sits beside the cash-flow card: drop "Payment Method" so Status and Actions fit */
+@media (max-width: 1500px) and (min-width: 901px) { .fn-table .c-pay { display: none; } .fn-table .c-dt { width: 88px; } }

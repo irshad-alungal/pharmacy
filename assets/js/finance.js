@@ -6,6 +6,7 @@
 // Opening balances: the morning opening-cash popup drives the daily cash book and Cash in Hand;
 // admins can correct a wrong opening; bank opening balance; party opening balances (existing).
 import { sb } from './supabase-client.js';
+import { instantLoad } from './instant-cache.js';
 import { mountShell } from './navigation.js';
 import { esc } from './utils.js';
 import { friendly } from './ui.js';
@@ -341,7 +342,7 @@ async function loadPeriod() {
   await loadTxns();
 }
 const netSales = o => num(o?.sales) - num(o?.returns);
-const profit = o => netSales(o) - num(o?.cogs) - num(o?.expenses);
+const profit = o => netSales(o) - num(o?.cogs);
 const vs = (a, b, label = PREV_LABEL[ov.period] || 'vs. last month', goodUp = true) => {
   if (ov.period === 'all') return 'All records';
   if (!b) return a ? `<span class="${goodUp ? 'dz-up' : 'dz-down'}">New</span> · nothing ${label.replace(/^vs\. /, '')}` : `Nothing ${label.replace(/^vs\. /, '')} either`;
@@ -377,7 +378,7 @@ const axisMoney = v => Math.abs(v) >= 1e7 ? `₹${+(v / 1e7).toFixed(1)}Cr` : Ma
 function barChart(el, series, line, tipFn) {
   const N = series[0].vals.length; if (!N) { el.innerHTML = '<p class="dl-empty">Needs migration 0028.</p>'; return; }
   const W = Math.max(260, el.clientWidth), H = el.clientHeight || 220, padL = 62, padR = 12, padT = 16, padB = 26;
-  const all = [...series.flatMap(s => s.vals), ...(line ? line.vals : [])], hi = Math.max(...all, 1), lo = Math.min(0, ...all);
+  const all = [...series.flatMap(s => s.vals), ...(line ? line.vals : [])], hi = Math.max(...all, 100), lo = Math.min(0, ...all);
   const tick = niceStep(hi - lo), max = Math.ceil(hi / tick) * tick, min = Math.floor(lo / tick) * tick;
   const yv = v => padT + (H - padT - padB) * (1 - (v - min) / (max - min || 1));
   const gw = (W - padL - padR) / N, bw = Math.min(26, gw * .32), x0 = i => padL + gw * i + gw / 2;
@@ -435,7 +436,7 @@ function drawCash() {
 function drawIE() {
   const ms = monthsFor(+$('ieRange').value), labels = ms.map(x => mLabel(x.month));
   barChart($('ieChart'), [{ cls: 'g', vals: ms.map(x => num(x.sales) - num(x.returns)), labels }, { cls: 'r', vals: ms.map(x => num(x.expenses)), labels }], null,
-    i => { const x = ms[i], inc = num(x.sales) - num(x.returns), pr = inc - num(x.cogs) - num(x.expenses); return `${esc(mFull(x.month))}<small>Income ${rupees0(inc)} · Expenses ${rupees0(x.expenses)} · Cost of medicines ${rupees0(x.cogs)} · Profit ${rupees0(pr)}</small>`; });
+    i => { const x = ms[i], inc = num(x.sales) - num(x.returns), pr = inc - num(x.cogs); return `${esc(mFull(x.month))}<small>Income ${rupees0(inc)} · Expenses ${rupees0(x.expenses)} · Cost of medicines ${rupees0(x.cogs)} · Profit ${rupees0(pr)}</small>`; });
 }
 function renderCats() {
   const g = new Map(); for (const r of ov.cats) g.set(r.category_name, (g.get(r.category_name) || 0) + num(r.amount));
@@ -454,8 +455,8 @@ function renderSummary() {
   $('sumTiles').innerHTML = `
     <div class="g"><b>${rupees0(inc)}</b><span>Total Income<br>(${esc(perLabel())})</span></div>
     <div class="fn-r"><b>${rupees0(m.expenses)}</b><span>Total Expenses<br>(${esc(perLabel())})</span></div>
-    <div class="a"><b>${rupees0(pr)}</b><span>Net Profit<br>(${esc(perLabel())})</span></div>
-    <div class="p"><b>${inc ? (pr / inc * 100).toFixed(1) + '%' : '—'}</b><span>Profit Margin<br>(${esc(perLabel())})</span></div>`;
+    <div class="a"><b>${rupees0(pr)}</b><span>Net Profit (before expenses)<br>(${esc(perLabel())})</span></div>
+    <div class="p"><b>${inc ? (pr / inc * 100).toFixed(1) + '%' : '—'}</b><span>Profit Margin (before expenses)<br>(${esc(perLabel())})</span></div>`;
   const b = ov.bal || {};
   $('sumMore').innerHTML = [
     `<span class="ds-adv" title="FIFO purchase cost of the medicines sold in this period">${I.coins}<span>Cost of medicines sold <b>${rupees0(m.cogs)}</b></span></span>`,
@@ -574,16 +575,16 @@ function notify() {
   if (b && !b.bank_opening) items.push({ tone: 'info', title: 'Bank opening balance not set', detail: 'Opening balances → Bank account', href: 'finance.html?tab=ob' });
   const over = ov.dues.filter(c => num(c.credit_limit) > 0 && num(c.outstanding) > num(c.credit_limit));
   if (over.length) items.push({ tone: 'danger', title: `${over.length} customer(s) over their credit limit`, detail: over.slice(0, 3).map(c => c.name).join(', '), href: 'finance.html?tab=rec' });
-  if (ov.month && profit(ov.month) < 0) items.push({ tone: 'danger', title: `Loss this month so far: ${rupees0(profit(ov.month))}`, detail: 'Income is below cost of medicines + expenses', href: 'finance.html' });
+  if (ov.month && profit(ov.month) < 0) items.push({ tone: 'danger', title: `Loss this month so far: ${rupees0(profit(ov.month))}`, detail: 'Income is below the FIFO cost of medicines sold', href: 'finance.html' });
   setNotifications(items);
 }
 async function plStatement(from = monthStart(today()), to = today()) {
   const o = await rpc28('finance_overview', { p_from: from, p_to: to }).catch(e => (note(friendly(e), true), null));
   if (!o) return;
-  const inc = netSales(o), gp = inc - num(o.cogs), np = gp - num(o.expenses);
+  const inc = netSales(o), gp = inc - num(o.cogs), np = gp;
   const R = (l, v, b = false) => `<tr${b ? ' style="font-weight:700;border-top:1px solid #000"' : ''}><td>${l}</td><td align="right">${fmtMoney(v)}</td></tr>`;
   dlg(`<h3 class="rt-dlg-title">${I.calc} Profit &amp; loss</h3><div class="sl-dates ex-rep-dates"><div class="pos-field"><label for="plFrom">From</label><input id="plFrom" type="date" value="${from}"></div><div class="pos-field"><label for="plTo">To</label><input id="plTo" type="date" value="${to}"></div><button type="button" class="pos-btn pos-btn-solid" id="plGo">Apply</button><button type="button" class="pos-btn" id="plPrint">${I.print}<span>Print</span></button></div>
-    <table class="dl-table md-plain fn-pl" id="plTable">${R('Sales', o.sales)}${R('Less: sales returns', -num(o.returns))}${R('Net sales (income)', inc, true)}${R('Less: cost of medicines sold (FIFO)', -num(o.cogs))}${R('Gross profit', gp, true)}${R('Less: expenses', -num(o.expenses))}${R('Net profit', np, true)}
+    <table class="dl-table md-plain fn-pl" id="plTable">${R('Sales', o.sales)}${R('Less: sales returns', -num(o.returns))}${R('Net sales (income)', inc, true)}${R('Less: cost of medicines sold (FIFO)', -num(o.cogs))}${R('Gross profit', gp, true)}${R('Net profit (expenses excluded)', np, true)}
     <tr><td>Profit margin</td><td align="right">${inc ? (np / inc * 100).toFixed(1) + '%' : '—'}</td></tr></table>
     <p class="dl-muted">${o.bills} bill(s), ${o.expense_count} expense(s). Purchases this period ${rupees0(o.purchases)} are stock, not expenses — they reach profit only when the medicines are sold.${num(o.cogs_unknown) ? ` ${o.cogs_unknown} sale line(s) had no purchase cost (old opening stock) and count as ₹0 cost.` : ''}</p>`);
   $('plGo').onclick = () => plStatement($('plFrom').value, $('plTo').value);
@@ -973,5 +974,5 @@ matchMedia('(max-width: 560px)').addEventListener('change', ev => { compact = ev
 
 // Dashboard links: finance.html?tab=led|rec|pay|hist|ob opens that tab.
 const startTab = new URLSearchParams(location.search).get('tab');
-await setTab(startTab && views[startTab] && TABS.some(([k]) => k === startTab) ? startTab : 'ov');
+await instantLoad(() => setTab(startTab && views[startTab] && TABS.some(([k]) => k === startTab) ? startTab : 'ov'), { scope: `${prof.branch_id}:${prof.id}` });
 if (tab !== 'ov') loadOverview().catch(() => {});   // KPIs / bell ready when switching back

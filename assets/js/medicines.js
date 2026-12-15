@@ -3,6 +3,7 @@
 // the medicine's batches (the same rules billing uses); every change goes
 // through the existing tables/RPCs and their RLS + column grants.
 import { sb } from './supabase-client.js';
+import { instantLoad } from './instant-cache.js';
 import { mountShell } from './navigation.js';
 import { esc, inr } from './utils.js';
 import { nul, friendly, safeQ } from './ui.js';
@@ -1042,7 +1043,7 @@ const openPhotos = () => {
 };
 $('bulkPhotosBtn')?.addEventListener('click', openPhotos);
 $('photosBtn')?.addEventListener('click', openPhotos);
-$('labelsBtn').addEventListener('click', () => openLabelSheet({ medicines: list, selectedIds: picked }));
+$('labelsBtn').addEventListener('click', () => openLabelSheet({ medicines: () => list, selectedIds: picked, reload: async () => { await load(); return list; } }));
 
 $('new').onclick = () => open();
 
@@ -1052,7 +1053,7 @@ const urlParams = new URLSearchParams(location.search);
 if (urlParams.get('q')) $('q').value = urlParams.get('q');
 if (urlParams.get('status')) $('fStock').value = urlParams.get('status');
 let reqPending = 0;
-await load();
+await instantLoad(load, { scope: `${prof.branch_id}:${prof.id}` });
 if (urlParams.get('new') === '1') $('new').click();
 
 // Branch-scoped medicine photo controls (listens for [data-photos] clicks).

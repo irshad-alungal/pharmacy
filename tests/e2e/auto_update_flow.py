@@ -24,7 +24,7 @@ with sync_playwright() as p:
     # 2) stale cached app files (old APP_VERSION): refreshed once, then no loop
     c = ctx(); pg = c.new_page(); navs = []; reloads = []
     def stale(route):
-        r = route.fetch(); body = r.text().replace("'99.8'", "'95.0'")
+        r = route.fetch(); body = r.text().replace("'99.9'", "'95.0'")
         route.fulfill(response=r, body=body)
     pg.route(re.compile(r'.*/assets/js/app-settings\.js(\?.*)?$'), stale)
     pg.on('framenavigated', lambda f: navs.append(f.url) if f == pg.main_frame else None)

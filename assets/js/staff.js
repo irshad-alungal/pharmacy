@@ -6,6 +6,7 @@
 // manual marks win), leaves, attendance trend / register, roles & permissions, staff performance,
 // activity log, import (CSV) and export.
 import { sb } from './supabase-client.js';
+import { instantLoad } from './instant-cache.js';
 import { mountShell } from './navigation.js';
 import { esc } from './utils.js';
 import { friendly } from './ui.js';
@@ -914,7 +915,7 @@ async function refresh() {
   await Promise.all([loadTrend(), loadActs()]);
   notify();
 }
-await refresh();
+await instantLoad(refresh, { scope: `${prof.branch_id}:${prof.id}` });
 const show = new URLSearchParams(location.search).get('show');
 if (show === 'attendance') markAttendance(); else if (show === 'leaves') showLeaves(); else if (show === 'report') attendanceReport(); else if (show === 'roles') showRoles(); else if (show === 'perf') showPerf(); else if (show === 'add') addStaff();
 let rz;

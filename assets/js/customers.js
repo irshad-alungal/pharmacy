@@ -3,6 +3,7 @@
 // WhatsApp consent, credit limit, active), purchase statistics (customer_stats, 0025),
 // loyalty membership, credit receipts, bills with doctor's sheets, import/export.
 import { sb } from './supabase-client.js';
+import { instantLoad } from './instant-cache.js';
 import { mountShell } from './navigation.js';
 import { esc, inr } from './utils.js';
 import { nul, friendly } from './ui.js';
@@ -300,7 +301,7 @@ function drawChart() {
     ${pts.map(([px], i) => `<rect data-i="${i}" x="${px - (W - padL - padR) / N / 2}" y="${padT}" width="${(W - padL - padR) / N}" height="${H - padT - padB}" fill="transparent"/>`).join('')}
   </svg><div class="dz-tip" id="csTip"></div>`;
   const tip = $('csTip');
-  const show = i => { const [px, py] = pts[i]; tip.innerHTML = `${count(vals[i])}<small>${esc(s[i].full)} · +${s[i].added} new</small>`; tip.style.left = `${Math.min(Math.max(px / W * 100, 14), 86)}%`; tip.style.top = `${(py - 12) / H * 100}%`; el.querySelectorAll('.dz-pt').forEach(c => c.classList.toggle('hot', +c.dataset.i === i)); };
+  const show = i => { const [px, py] = pts[i]; tip.innerHTML = `${count(vals[i])}<small>${esc(s[i].full)} · +${s[i].added} new</small>`; tip.style.left = `${Math.min(Math.max(px / W * 100, 22), 78)}%`; tip.style.top = `${(py - 12) / H * 100}%`; el.querySelectorAll('.dz-pt').forEach(c => c.classList.toggle('hot', +c.dataset.i === i)); };
   show(N - 1);
   const sv = el.querySelector('svg');
   sv.addEventListener('mousemove', e => { const r = e.target.closest('[data-i]'); if (r) show(+r.dataset.i); });
@@ -820,5 +821,5 @@ $('sumMore').onclick = e => { const b = e.target.closest('[data-sum]'); if (b) g
 const params = new URLSearchParams(location.search);
 if (params.get('q')) $('q').value = params.get('q');
 if (params.get('status') && [...$('fStatus').options].some(o => o.value === params.get('status'))) $('fStatus').value = params.get('status');
-await load();
+await instantLoad(load, { scope: `${prof.branch_id}:${prof.id}` });
 if (params.get('new') === '1') $('new')?.click();

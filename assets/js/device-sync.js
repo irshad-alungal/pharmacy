@@ -320,7 +320,7 @@ function makePanel(el, { catalog, outbox, canDelete = false, admin = false, conf
         say(st.error ? `Download failed: ${st.error}` : `Downloaded ${st.medicines.toLocaleString('en-IN')} medicines and ${st.batches.toLocaleString('en-IN')} batches.`, !!st.error);
       } else if (b.dataset.do === 'clear') {
         if (!(await confirmFn('Clear the medicine list kept on this computer? Billing searches online until it downloads again.'))) return;
-        await catalog.clear(); say('Copy cleared. "Download now" makes a fresh one.');
+        await catalog.clear(); try { (await import('./instant-cache.js')).clearInstantCache(); } catch { /* ignore */ } say('Copy cleared. "Download now" makes a fresh one.');
       } else if (b.dataset.do === 'push') {
         b.disabled = true; say('Pushing…');
         const r = await outbox.push({ manual: true });

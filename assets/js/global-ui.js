@@ -453,6 +453,25 @@ function hookKeys(prof) {
   });
 }
 
+// v99.9: KPI numbers (₹1,01,000 …) shrink to fit their card instead of spilling out of it
+function fitKpis() {
+  const fit = () => {
+    for (const el of document.querySelectorAll('.dz-kpi strong, .md-kpi strong')) {
+      el.style.fontSize = '';
+      if (!el.clientWidth || el.scrollWidth <= el.clientWidth + 1) continue;
+      const base = parseFloat(getComputedStyle(el).fontSize);
+      let size = base;
+      while (el.scrollWidth > el.clientWidth + 1 && size > base * 0.6) { size -= 1; el.style.fontSize = size + 'px'; }
+    }
+  };
+  let t = null;
+  const soon = () => { clearTimeout(t); t = setTimeout(fit, 120); };
+  new MutationObserver(muts => { if (muts.some(m => (m.target.closest ? m.target : m.target.parentElement)?.closest?.('.dz-kpi, .md-kpi') || [...m.addedNodes].some(n => n.querySelector?.('.dz-kpi')))) soon(); })
+    .observe(document.body, { childList: true, subtree: true, characterData: true });
+  addEventListener('resize', soon);
+  soon();
+}
+
 export function installGlobalUi(prof, canFn) {
   if (installed) return;
   installed = true;
@@ -460,6 +479,7 @@ export function installGlobalUi(prof, canFn) {
   addCss();
   hookImages();
   hookContextMenu(prof);
+  fitKpis();
   hookKeys(prof);
   window.ppOpenImageViewer = openImageViewer;
   window.ppOpenFile = openFile;

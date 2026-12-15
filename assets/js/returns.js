@@ -4,6 +4,7 @@
 // Existing flows kept: invoice search → returnable items → process_sales_return; purchase invoice →
 // purchase_returnable → process_purchase_return. Works on older databases until 0027 is run.
 import { sb } from './supabase-client.js';
+import { instantLoad } from './instant-cache.js';
 import { mountShell } from './navigation.js';
 import { esc } from './utils.js';
 import { friendly } from './ui.js';
@@ -459,7 +460,7 @@ function drawChart() {
   const vals = s.map(x => x.v), tot = vals.reduce((a, b) => a + b, 0), n = s.reduce((a, x) => a + x.n, 0);
   $('chartSub').textContent = `${rupees0(tot)} in ${count(n)} return${n === 1 ? '' : 's'} · ${trendWindow().label}`;
   const W = Math.max(260, el.clientWidth), H = el.clientHeight || 220, padL = 54, padR = 18, padT = 34, padB = 28, steps = 6;
-  const tick = niceStep(Math.max(...vals, 1)), max = tick * steps;
+  const tick = niceStep(Math.max(...vals, 100)), max = tick * steps;
   const x = i => padL + (N === 1 ? (W - padL - padR) / 2 : i * (W - padL - padR) / (N - 1)), yv = v => padT + (H - padT - padB) * (1 - v / max);
   const pts = vals.map((v, i) => [x(i), yv(v)]);
   let d = `M${pts[0][0]},${pts[0][1]}`; for (let i = 1; i < N; i++) d += ` L${pts[i][0]},${pts[i][1]}`;
@@ -933,7 +934,7 @@ matchMedia('(max-width: 560px)').addEventListener('change', ev => { compact = ev
 var periodBar = mountPeriodBar($('periodBar'), { value: filt.period, onChange: async (k, f, t) => { filt.period = k; if (k === 'custom') { filt.from = f; filt.to = t; } page = 1; await loadList(); } });
 applyMode();
 if (canPurchaseReturn && !expiryList) await loadExpiry();
-await refresh();
+await instantLoad(refresh, { scope: `${prof.branch_id}:${prof.id}` });
 if (canCustomerReturn && params.get('invoice')) openSalesReturn(params.get('invoice'));
 else if (canCustomerReturn && params.get('q')) openSalesReturn();
 if (canPurchaseReturn && params.get('expiry') === '1') expiryDialog();

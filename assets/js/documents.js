@@ -8,6 +8,7 @@
 // reminders, folders, own categories, renewals with version history, edit, move, remove / restore, preview,
 // download, activity log, CSV / print report and WhatsApp sharing of the expiry list.
 import { sb } from './supabase-client.js';
+import { instantLoad } from './instant-cache.js';
 import { mountShell } from './navigation.js';
 import { esc } from './utils.js';
 import { friendly } from './ui.js';
@@ -917,7 +918,7 @@ try { view = localStorage.getItem('pp.docs.view') === 'grid' ? 'grid' : 'list'; 
 $('fView').value = view;
 if (['valid', 'expiring', 'expired', 'attention', 'no_expiry', 'archived', 'removed'].includes(params.get('status'))) $('fStatus').value = params.get('status');
 await loadSupplierLookups();
-await refresh();
+await instantLoad(refresh, { scope: `${prof.branch_id}:${prof.id}` });
 if (params.get('category') && cats.some(c => c.code === params.get('category'))) { $('fCat').value = params.get('category'); renderCats(); loadList(1); }
 const show = params.get('show');
 if (show === 'upload') uploadForm(); else if (show === 'reminders' && admin) reminders(); else if (show === 'folders' && admin) folders(); else if (show === 'categories' && admin) manageCats(); else if (show === 'report') reportDlg();

@@ -343,6 +343,7 @@ export async function openPurchaseEdit(sb, id, { onSaved, uploadFiles } = {}) {
     q('#bePays').innerHTML = S.pays.map((x, i) => `<div class="be-payrow" data-p="${i}">
       <label class="be-f"><span>${x.payment_no ? esc(x.payment_no) + ' · ' + esc(dateIN(x.created_at)) : 'New payment'}</span><input data-pk="amount" type="number" min="0" step="0.01" value="${x.amount || ''}" placeholder="Amount ₹"></label>
       <label class="be-f"><span>Mode</span><select data-pk="method">${opt('cash', 'Cash', x.method)}${opt('upi', 'UPI', x.method)}</select></label>
+      <label class="be-f"><span>Paid date</span><input data-pk="paid_date" type="date" max="${todayIST()}" value="${esc(x.paid_date || '')}"></label>
       <label class="be-f"><span>Reference</span><input data-pk="reference" maxlength="80" value="${esc(x.reference || '')}" placeholder="UPI ref / cheque no."></label>
       <button type="button" class="be-rm" data-prm="${i}" title="Remove this payment">${I.trash}</button></div>`).join('') || '<p class="be-hint">No payment recorded for this bill (credit purchase).</p>';
     totals();
@@ -390,7 +391,7 @@ export async function openPurchaseEdit(sb, id, { onSaved, uploadFiles } = {}) {
   q('#bePays').addEventListener('input', e => { const f = e.target.closest('[data-pk]'); if (!f) return; S.pays[+f.closest('[data-p]').dataset.p][f.dataset.pk] = f.dataset.pk === 'amount' ? num(f.value) : f.value; totals(); });
   q('#bePays').addEventListener('change', e => { const f = e.target.closest('select[data-pk]'); if (f) S.pays[+f.closest('[data-p]').dataset.p].method = f.value; });
   q('#bePays').addEventListener('click', e => { const b = e.target.closest('[data-prm]'); if (b) { S.pays.splice(+b.dataset.prm, 1); drawPays(); } });
-  q('#beAddPay').onclick = () => { S.pays.push({ amount: 0, method: 'cash', reference: '' }); drawPays(); q(`#bePays [data-p="${S.pays.length - 1}"] [data-pk="amount"]`)?.focus(); };
+  q('#beAddPay').onclick = () => { S.pays.push({ amount: 0, method: 'cash', reference: '', paid_date: todayIST() }); drawPays(); q(`#bePays [data-p="${S.pays.length - 1}"] [data-pk="amount"]`)?.focus(); };
   ['#beDisc', '#beFreight', '#beRound', '#bePrinted'].forEach(s => q(s).addEventListener('input', totals));
   q('#beFiles').onchange = e => {
     const ok = [...e.target.files].filter(f => /^(application\/pdf|image\/(jpeg|png|webp))$/.test(f.type) && f.size <= 15 * 1024 * 1024);
@@ -585,6 +586,8 @@ export async function openPurchaseEdit(sb, id, { onSaved, uploadFiles } = {}) {
     if (badD) return ui.msg(`${badD.name}: the discount is more than the line amount.`);
     const badP = S.pays.find(x => num(x.amount) < 0);
     if (badP) return ui.msg('Payment amounts cannot be negative.');
+    const badPayDate = S.pays.find(x => num(x.amount) > 0 && (!x.paid_date || x.paid_date > todayIST()));
+    if (badPayDate) return ui.msg('Choose a paid date for each payment (not in the future).');
     if (!q('#beNo').value.trim()) return ui.msg('Enter the supplier invoice number.');
     if (!reason) { q('#beReason').focus(); return ui.msg('Write why the bill is being edited.'); }
     const p = {
@@ -594,7 +597,7 @@ export async function openPurchaseEdit(sb, id, { onSaved, uploadFiles } = {}) {
       items: S.lines.map(x => ({ purchase_item_id: x.purchase_item_id || null, medicine_id: x.medicine_id, batch_no: String(x.batch_no).trim(), expiry: String(x.expiry).slice(0, 10),
         pack: num(x.pack) || 1, qty: num(x.qty), free_qty: num(x.free_qty), price: num(x.price), discount: discOf(x), tax_rate: num(x.tax_rate),
         mrp: x.mrp === '' || x.mrp == null ? null : num(x.mrp), hsn: x.hsn || null })),
-      payments: S.pays.filter(x => num(x.amount) > 0).map(x => ({ id: x.id || null, amount: r2(x.amount), method: x.method || 'cash', reference: (x.reference || '').trim() }))
+      payments: S.pays.filter(x => num(x.amount) > 0).map(x => ({ id: x.id || null, amount: r2(x.amount), method: x.method || 'cash', reference: (x.reference || '').trim(), paid_date: x.paid_date || todayIST() }))
     };
     const btn = q('#beSave'); btn.disabled = true; btn.textContent = 'Saving…';
     const { data, error: err } = await sb.rpc('purchase_edit', { p_invoice: id, p });

@@ -4,6 +4,7 @@
 // Added: KPIs, category donut, trend, monthly / yearly summary, edit draft, save & post, duplicate,
 // copy last month's regular expenses, manage categories, export / print, payment voucher, alerts.
 import { sb } from './supabase-client.js';
+import { instantLoad } from './instant-cache.js';
 import { mountShell } from './navigation.js';
 import { esc } from './utils.js';
 import { friendly } from './ui.js';
@@ -89,6 +90,8 @@ document.getElementById('ppSearchSlot').innerHTML = searchBox('ppSearch');
 
 let all = [];             // every expense since 1 Jan last year (drafts, posted, cancelled)
 let cats = [];            // active + inactive categories
+let heads = null;         // category_id → { head, set } (0058)
+const HEADS = [['staff', 'Staff / Other Payments'], ['food', 'Tea / Food'], ['transport', 'Transport'], ['shop', 'Shop Expenses'], ['other', 'Other Expenses']];
 let page = 1;
 let compact = matchMedia('(max-width: 560px)').matches;
 const filt = { period: 'month', from: '', to: '', status: '', cat: '', pay: '', receipt: '', min: '', sort: 'new' };
@@ -230,8 +233,22 @@ async function loadCategories() {
   const { data, error } = await sb.rpc('expense_category_get_list', { p_include_inactive: true });
   if (error) { $('expense-category').innerHTML = '<option value="">Unable to load categories</option>'; formMessage(friendly(error), true); return; }
   cats = data || [];
+  // Ensure the requested Tea / Food category exists for older installations.
+  if (!cats.some(c => c.active !== false && String(c.category_name || '').trim().toLowerCase() === 'tea / food')) {
+    const created = await sb.rpc('expense_standard_categories_add');
+    if (!created.error) {
+      const refreshed = await sb.rpc('expense_category_get_list', { p_include_inactive: true });
+      if (!refreshed.error) cats = refreshed.data || cats;
+    }
+  }
+  // v99.9: report line of each category (Daily Sales & Expense Report, migration 0058)
+  const hr = await sb.rpc('expense_heads_list'); heads = hr.error ? null : new Map((hr.data || []).map(h => [h.category_id, h]));
   const active = cats.filter(c => c.active !== false);
-  $('expense-category').innerHTML = active.length ? '<option value="">Select category</option>' + active.map(c => `<option value="${esc(c.category_id)}">${esc(c.category_name)}${c.is_shared ? ' (Default)' : ''}</option>`).join('') : '<option value="">No active categories — add one with +</option>';
+  const opt = c => `<option value="${esc(c.category_id)}">${esc(c.category_name)}${c.is_shared ? ' (Default)' : ''}</option>`;
+  $('expense-category').innerHTML = !active.length ? '<option value="">No active categories — add one with +</option>'
+    : '<option value="">Select category</option>' + (heads
+      ? HEADS.map(([k, l]) => { const g = active.filter(c => (heads.get(c.category_id)?.head || 'other') === k); return g.length ? `<optgroup label="${esc(l)}">${g.map(opt).join('')}</optgroup>` : ''; }).join('')
+      : active.map(opt).join(''));
   $('fCat').innerHTML = '<option value="">All categories</option>' + [...new Set([...cats.map(c => c.category_name), ...all.map(r => r.category_name)])].sort().map(n => `<option>${esc(n)}</option>`).join('');
 }
 const inWin = (rows, [a, b]) => rows.filter(r => r.expense_date >= a && r.expense_date <= b);
@@ -495,10 +512,11 @@ $('expense-form').addEventListener('submit', e => { e.preventDefault(); saveForm
 $('expense-save-post').onclick = () => saveForm(true);
 $('expense-form-clear').onclick = () => { const id = editingId; resetForm(); editingId = id; };
 $('newCat').onclick = async () => {
-  const name = prompt('New expense category name (2–60 characters):'); if (!name) return;
-  const { data, error } = await sb.rpc('expense_category_add', { p_name: name.trim() });
-  if (error) return formMessage(friendly(error), true);
-  await loadCategories(); $('expense-category').value = data; formMessage(`Category “${name.trim()}” added.`);
+  // Use the in-app category manager instead of the browser prompt (often blocked
+  // in embedded/mobile browsers). It supports adding, assigning report lines,
+  // renaming and reactivating categories.
+  try { await categoriesDialog(); }
+  catch (error) { formMessage(friendly(error), true); }
 };
 
 // ---------------------------------------------------------------------------
@@ -706,12 +724,20 @@ async function categoriesDialog() {
   const used = new Map(); for (const r of posted(all)) used.set(r.category_name, (used.get(r.category_name) || 0) + r.amount);
   dlg(`<h3 class="rt-dlg-title">${I.tag} Expense categories</h3>
     <div class="ex-cat-add"><input id="catName" maxlength="60" placeholder="New category name, e.g. Water Bill"><button type="button" class="pos-btn pos-btn-solid" id="catAdd">${I.plusC}<span>Add</span></button></div>
-    <div class="dl-table-wrap"><table class="dl-table md-plain"><thead><tr><th>Category</th><th class="c-r">Spent (2 yrs)</th><th>Status</th><th></th></tr></thead><tbody>
-    ${cats.map(c => `<tr><td><span class="ex-cat" style="--c:${catLook(c.category_name).col}">${esc(c.category_name)}</span>${c.is_shared ? ' <small class="dl-muted">(Default — shared)</small>' : ''}</td><td class="c-r">${rupees0(used.get(c.category_name) || 0)}</td><td>${c.active !== false ? '<span class="md-chip in"><i></i>Active</span>' : '<span class="md-chip off"><i></i>Inactive</span>'}</td>
+    ${heads ? `<p class="dl-muted" style="margin:6px 0 10px">The <b>Report line</b> decides where the expense appears in the Daily Sales &amp; Expense Report. <button type="button" class="pos-btn pos-btn-sm" id="catStd">Add the 5 report categories</button></p>` : ''}
+    <div class="dl-table-wrap"><table class="dl-table md-plain"><thead><tr><th>Category</th>${heads ? '<th>Report line</th>' : ''}<th class="c-r">Spent (2 yrs)</th><th>Status</th><th></th></tr></thead><tbody>
+    ${cats.map(c => `<tr><td><span class="ex-cat" style="--c:${catLook(c.category_name).col}">${esc(c.category_name)}</span>${c.is_shared ? ' <small class="dl-muted">(Default — shared)</small>' : ''}</td>${heads ? `<td><select class="ex-head" data-head="${esc(c.category_id)}" aria-label="Report line for ${esc(c.category_name)}">${HEADS.map(([k, l]) => `<option value="${k}"${(heads.get(c.category_id)?.head || 'other') === k ? ' selected' : ''}>${l}</option>`).join('')}</select>${heads.get(c.category_id)?.set ? '' : ' <small class="dl-muted">guessed</small>'}</td>` : ''}<td class="c-r">${rupees0(used.get(c.category_name) || 0)}</td><td>${c.active !== false ? '<span class="md-chip in"><i></i>Active</span>' : '<span class="md-chip off"><i></i>Inactive</span>'}</td>
       <td class="c-r ex-cat-acts">${c.is_shared ? '' : `<button type="button" class="pos-btn pos-btn-sm" data-cren="${esc(c.category_id)}">Rename</button>${c.active !== false ? `<button type="button" class="pos-btn pos-btn-sm" data-coff="${esc(c.category_id)}">Deactivate</button>` : `<button type="button" class="pos-btn pos-btn-sm" data-con="${esc(c.category_id)}">Reactivate</button>`}`}</td></tr>`).join('') || '<tr><td colspan="4" class="dl-empty">No categories yet.</td></tr>'}
     </tbody></table></div><p class="pos-form-msg" id="catMsg"></p>`);
   const done = async (error, okMsg) => { if (error) { $('catMsg').textContent = friendly(error); return; } await reloadAll(); await categoriesDialog(); toast(okMsg); };
   $('catAdd').onclick = async () => { const n = $('catName').value.trim(); if (!n) return; const { error } = await sb.rpc('expense_category_add', { p_name: n }); done(error, `Category “${n}” added.`); };
+  if ($('catStd')) $('catStd').onclick = async () => { const { data: n, error } = await sb.rpc('expense_standard_categories_add'); done(error, n ? `${n} report categor${n === 1 ? 'y' : 'ies'} added.` : 'Every report line already has a category.'); };
+  $('puPanel').onchange = async e => {
+    const h = e.target.closest('[data-head]'); if (!h) return;
+    const { error } = await sb.rpc('expense_head_set', { p_category: h.dataset.head, p_head: h.value });
+    if (error) { $('catMsg').textContent = friendly(error); return; }
+    await loadCategories(); toast('Report line saved.');
+  };
   $('puPanel').onclick = async e => {
     const ren = e.target.closest('[data-cren]'), off = e.target.closest('[data-coff]'), on = e.target.closest('[data-con]');
     if (ren) { const c = cats.find(x => x.category_id === ren.dataset.cren), n = prompt('Rename category:', c.category_name); if (!n || n.trim() === c.category_name) return; const { error } = await sb.rpc('expense_category_rename', { p_category_id: c.category_id, p_new_name: n.trim() }); return done(error, 'Category renamed.'); }
@@ -809,7 +835,7 @@ const params = new URLSearchParams(location.search);
 if (params.get('status') && STATUS[params.get('status')]) { filt.status = params.get('status'); filt.period = 'all'; }
 if (params.get('q')) { $('eq').value = params.get('q'); filt.period = 'all'; }
 $('expense-date').value = today();
-await reloadAll();
+await instantLoad(reloadAll, { scope: `${prof.branch_id}:${prof.id}` });
 // Dashboard quick action: expenses.html?new=1 jumps to the new-expense form.
 if (params.get('new') === '1') openForm();
 if (params.get('copy') === '1') copyDialog();
