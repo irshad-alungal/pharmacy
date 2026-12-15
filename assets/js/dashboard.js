@@ -26,7 +26,9 @@ backupNote = await runAutoBackup(sb, appSettings);
 // Helpers (all dates are India Standard Time calendar days)
 // ---------------------------------------------------------------------------
 const TZ = 'Asia/Kolkata';
-const istDay = d => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(d));
+const istDateFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
+const istClockFormatter = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const istDay = d => istDateFormatter.format(new Date(d));
 const addDays = (iso, n) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
 const istStartUtc = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d) - 330 * 60000).toISOString(); };
 const shortDay = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' }); };
@@ -104,12 +106,36 @@ view.innerHTML = `
   </section>
 
   <div id="periodBar"></div>
-  <section class="dz-card dz-live-compare" aria-label="Sales compared with yesterday at the same time">
-    <div class="dz-card-head"><div class="dz-card-title">${ICONS.chartTitle}<div><h2>Sales at This Time vs Yesterday</h2><p id="sameTimeLabel">Comparing the same elapsed time of day</p></div></div></div>
-    <div class="dz-live-compare-grid">
-      <div><span>Today so far</span><strong id="sameTimeToday">—</strong></div>
-      <div><span>Yesterday up to this time</span><strong id="sameTimeYesterday">—</strong></div>
-      <div><span>Change</span><strong id="sameTimeChange">—</strong></div>
+  <section class="dz-live-performance dz-live-compact" aria-label="Sales at this time compared with yesterday">
+    <div class="dz-live-top">
+      <div class="dz-live-heading">
+        <span class="dz-live-icon">${ICONS.chartTitle}</span>
+        <div><h2>Sales at This Time vs Yesterday <span class="dz-live-live"><i></i> LIVE</span></h2><p id="sameTimeLabel">Through --:-- IST · updates every minute</p></div>
+      </div>
+      <div class="dz-live-toolbar">
+        <span class="dz-live-updated-label" id="sameTimeUpdated">Updated --:--</span>
+        <button type="button" class="dz-live-refresh" id="refreshSalesCompare" aria-label="Refresh sales comparison" title="Refresh now"><svg class="pp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.4-3"/></svg></button>
+        <label class="dz-sr-only" for="salesCompareMode">Comparison mode</label>
+        <select id="salesCompareMode" class="dz-live-select"><option value="same">Same time</option><option value="full">Full day (completed days)</option></select>
+        <label class="dz-sr-only" for="salesCompareDate">Selected date</label>
+        <select id="salesCompareDate" class="dz-live-select dz-live-date"><option value="0">Today</option><option value="1">Yesterday</option><option value="2">2 days ago</option><option value="3">3 days ago</option></select>
+      </div>
+    </div>
+    <div class="dz-live-values">
+      <div class="dz-live-value dz-value-today"><span class="dz-live-label" id="sameTimeCurrentLabel">TODAY SO FAR</span><strong id="sameTimeToday">—</strong></div>
+      <div class="dz-live-value dz-value-yesterday"><span class="dz-live-label" id="sameTimePreviousLabel">YESTERDAY SAME TIME</span><strong id="sameTimeYesterday">—</strong></div>
+      <div class="dz-live-value dz-value-change"><span class="dz-live-label">CHANGE</span><div class="dz-change-line"><strong id="sameTimeChangePct">—</strong><i></i><b id="sameTimeDifference">—</b></div></div>
+    </div>
+    <div class="dz-live-bars" aria-label="Sales comparison">
+      <div class="dz-live-bar-row"><span class="dz-bar-key today-key"></span><b id="sameTimeTodayBarLabel">Today</b><div class="dz-bar-track"><i id="sameTimeTodayBar"></i></div></div>
+      <div class="dz-live-bar-row"><span class="dz-bar-key yesterday-key"></span><b id="sameTimeYesterdayBarLabel">Yesterday</b><div class="dz-bar-track"><i id="sameTimeYesterdayBar"></i></div></div>
+      <a href="sales.html" class="dz-live-details">View details ${icon('chevron')}</a>
+    </div>
+    <div class="dz-live-stats">
+      <div class="dz-live-stat"><span class="dz-live-stat-icon">${icon('receipt')}</span><span><small>Bills</small><b id="sameTimeAvgBills">—</b></span><em id="sameTimeBillsChange">—</em></div>
+      <div class="dz-live-stat"><span class="dz-live-stat-icon">${icon('wallet')}</span><span><small>Avg bill</small><b id="sameTimeAvgBill">—</b></span><em id="sameTimeAvgChange">—</em></div>
+      <div class="dz-live-stat dz-target-stat"><span class="dz-live-stat-icon">${ICONS.scale}</span><span><small>Remaining target <button type="button" id="editSalesTarget" class="dz-target-edit" title="Edit daily target"><svg class="pp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 4 4 4L9 19l-5 1 1-5Z"/><path d="m14 6 4 4"/></svg></button></small><b id="salesTargetRemaining">—</b></span><span class="dz-target-inline" id="salesTargetEditor" hidden><input id="salesDailyTarget" type="number" min="1" step="500" aria-label="Daily sales target"><button type="button" id="saveSalesTarget">Save</button></span></div>
+      <div class="dz-live-stat dz-progress-stat"><span class="dz-live-stat-icon">${ICONS.bars}</span><span><small>Target progress</small><b id="salesTargetPct">—</b></span><div class="dz-mini-progress"><i id="salesTargetFill"></i></div></div>
     </div>
   </section>
 
@@ -216,6 +242,30 @@ view.innerHTML = `
   <div class="dz-status" id="dzStatus" role="status"></div>
 </div>`;
 
+// Compact sales-comparison controls. The target is branch-local on this device.
+const salesTargetInput = document.getElementById('salesDailyTarget');
+const salesTargetStorageKey = `pp.dashboard.salesTarget.${prof.branch_id}`;
+if (salesTargetInput) salesTargetInput.value = localStorage.getItem(salesTargetStorageKey) || '30000';
+document.getElementById('editSalesTarget')?.addEventListener('click', () => {
+  const editor = document.getElementById('salesTargetEditor');
+  editor.hidden = !editor.hidden;
+  if (!editor.hidden) { salesTargetInput.value = localStorage.getItem(salesTargetStorageKey) || '30000'; salesTargetInput.focus(); }
+});
+document.getElementById('saveSalesTarget')?.addEventListener('click', () => {
+  const value = Number(salesTargetInput?.value);
+  if (!Number.isFinite(value) || value <= 0) { salesTargetInput?.focus(); return; }
+  localStorage.setItem(salesTargetStorageKey, String(value));
+  document.getElementById('salesTargetEditor').hidden = true;
+  renderSameTimeSales(invoices);
+});
+document.getElementById('refreshSalesCompare')?.addEventListener('click', async () => {
+  const button = document.getElementById('refreshSalesCompare');
+  button.disabled = true;
+  try { await refreshSalesComparison(); } finally { button.disabled = false; }
+});
+document.getElementById('salesCompareMode')?.addEventListener('change', () => renderSameTimeSales(invoices));
+document.getElementById('salesCompareDate')?.addEventListener('change', () => renderSameTimeSales(invoices));
+
 // ---------------------------------------------------------------------------
 // Data
 // ---------------------------------------------------------------------------
@@ -234,21 +284,69 @@ function renderSameTimeSales(rows) {
   const hour = Number(parts.find(p => p.type === 'hour')?.value || 0);
   const minute = Number(parts.find(p => p.type === 'minute')?.value || 0);
   const cutoff = hour * 60 + minute;
-  const todayKey = istDay(now), yesterdayKey = addDays(todayKey, -1);
+  const todayKey = istDay(now);
+  const dayOffset = Number(document.getElementById('salesCompareDate')?.value || 0);
+  const selectedDay = addDays(todayKey, -dayOffset);
+  const previousDay = addDays(selectedDay, -1);
+  const fullDay = document.getElementById('salesCompareMode')?.value === 'full' && dayOffset > 0;
+  const selectedCutoff = fullDay ? 1439 : (dayOffset === 0 ? cutoff : cutoff);
   const minuteOf = value => {
-    const p = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(value));
+    const p = istClockFormatter.formatToParts(new Date(value));
     return Number(p.find(x => x.type === 'hour')?.value || 0) * 60 + Number(p.find(x => x.type === 'minute')?.value || 0);
   };
-  const eligible = (r, day) => istDay(r.created_at) === day && minuteOf(r.created_at) <= cutoff;
-  const sum = day => (rows || []).filter(r => eligible(r, day)).reduce((n, r) => n + (Number(r.total) || 0), 0);
-  const a = sum(todayKey), b = sum(yesterdayKey);
-  const fmt = rupees2;
-  document.getElementById('sameTimeToday').textContent = fmt(a);
-  document.getElementById('sameTimeYesterday').textContent = fmt(b);
-  document.getElementById('sameTimeLabel').textContent = `Through ${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')} IST · updates every minute`;
-  document.getElementById('sameTimeChange').innerHTML = b > 0
-    ? `<span class="${a >= b ? 'dz-up' : 'dz-down'}">${a >= b ? '+' : ''}${((a-b)/b*100).toFixed(1)}%</span>`
-    : a > 0 ? '<span class="dz-up">New</span>' : '—';
+  const eligible = (r, day) => istDay(r.created_at) === day && (fullDay || minuteOf(r.created_at) <= selectedCutoff);
+  const stats = day => (rows || []).filter(r => eligible(r, day)).reduce((a, r) => { a.total += Number(r.total) || 0; a.bills++; return a; }, { total: 0, bills: 0 });
+  const a = stats(selectedDay), b = stats(previousDay), fmt = rupees2;
+  const el = id => document.getElementById(id);
+  const dayLabel = dayOffset === 0 ? 'TODAY' : dayOffset === 1 ? 'YESTERDAY' : `${dayOffset} DAYS AGO`;
+  const previousLabel = dayOffset === 0 ? 'YESTERDAY' : dayOffset === 1 ? 'DAY BEFORE' : `${dayOffset + 1} DAYS AGO`;
+  el('sameTimeCurrentLabel').textContent = `${titleCase(dayLabel)} ${fullDay ? 'TOTAL' : 'SO FAR'}`;
+  el('sameTimeToday').textContent = fmt(a.total);
+  el('sameTimeYesterday').textContent = fmt(b.total);
+  el('sameTimePreviousLabel').textContent = `${previousLabel} ${fullDay ? 'TOTAL' : 'SAME TIME'}`;
+  el('sameTimeTodayBarLabel').textContent = `${titleCase(dayLabel)} (${rupees0(a.total)})`;
+  el('sameTimeYesterdayBarLabel').textContent = `${titleCase(previousLabel)} (${rupees0(b.total)})`;
+  el('sameTimeAvgBills').textContent = `${count(a.bills)} vs ${count(b.bills)}`;
+  el('sameTimeAvgBill').textContent = `${fmt(a.bills ? a.total / a.bills : 0)} vs ${fmt(b.bills ? b.total / b.bills : 0)}`;
+  const delta = a.total - b.total;
+  el('sameTimeDifference').textContent = `${delta > 0 ? '+' : delta < 0 ? '−' : ''}${fmt(Math.abs(delta))}`;
+  const pct = b.total > 0 ? delta / b.total * 100 : (a.total > 0 ? 100 : 0);
+  const up = delta >= 0;
+  el('sameTimeChangePct').textContent = b.total > 0 ? `${up ? '+' : ''}${pct.toFixed(1)}%` : (a.total > 0 ? 'NEW' : '0.0%');
+  el('sameTimeChangePct').className = up ? 'is-positive' : 'is-negative';
+  el('sameTimeDifference').className = up ? 'is-positive' : 'is-negative';
+  const max = Math.max(a.total, b.total, 1);
+  el('sameTimeTodayBar').style.width = `${Math.max(1, a.total / max * 100)}%`;
+  el('sameTimeYesterdayBar').style.width = `${Math.max(1, b.total / max * 100)}%`;
+  el('sameTimeLabel').textContent = fullDay && dayOffset > 0
+    ? `Completed-day comparison · ${shortDay(selectedDay)} vs ${shortDay(previousDay)}`
+    : `Through ${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')} IST · updates every minute`;
+  const target = Math.max(1, Number(localStorage.getItem(salesTargetStorageKey) || 30000));
+  const pctTarget = a.total / target * 100;
+  el('salesTargetPct').textContent = `${pctTarget.toFixed(1)}%`;
+  el('salesTargetFill').style.width = `${Math.min(100, Math.max(0, pctTarget))}%`;
+  el('salesTargetRemaining').textContent = a.total >= target ? `+${fmt(a.total - target)}` : fmt(target - a.total);
+  el('salesTargetRemaining').className = a.total >= target ? 'is-positive' : '';
+  const billsPct = b.bills ? (a.bills - b.bills) / b.bills * 100 : (a.bills ? 100 : 0);
+  const avgA = a.bills ? a.total / a.bills : 0, avgB = b.bills ? b.total / b.bills : 0;
+  const avgPct = avgB ? (avgA - avgB) / avgB * 100 : (avgA ? 100 : 0);
+  const setChange = (id, value) => { const node = el(id); node.textContent = `${value >= 0 ? '+' : ''}${value.toFixed(1)}%`; node.className = value >= 0 ? 'is-positive' : 'is-negative'; };
+  setChange('sameTimeBillsChange', billsPct);
+  setChange('sameTimeAvgChange', avgPct);
+  el('sameTimeUpdated').textContent = `Updated ${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')} IST`;
+} 
+
+async function refreshSalesComparison() {
+  const now = new Date();
+  const todayKey = istDay(now);
+  const from = istStartUtc(addDays(todayKey, -4));
+  const latest = await fetchAll(() => sb.from('sales_invoices').select('id,total,created_at').eq('branch_id', prof.branch_id).eq('status', 'final').gte('created_at', from).order('created_at'));
+  if (latest) {
+    const refreshFrom = addDays(todayKey, -4);
+    const older = (invoices || []).filter(r => istDay(r.created_at) < refreshFrom);
+    invoices = [...older, ...latest];
+  }
+  renderSameTimeSales(invoices);
 }
 
 async function load() {
@@ -676,5 +774,6 @@ view.addEventListener('click', e => { const tr = e.target.closest('tr[data-href]
 
 // ---------------------------------------------------------------------------
 await instantLoad(load, { scope: `${prof.branch_id}:${prof.id}` });
-setInterval(() => { if (document.visibilityState === 'visible') { renderSameTimeSales(invoices); load(); } }, 60000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });
+let liveCompareTimer = setInterval(() => { if (document.visibilityState === 'visible') refreshSalesComparison(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshSalesComparison(); });
+window.addEventListener('beforeunload', () => clearInterval(liveCompareTimer), { once: true });
