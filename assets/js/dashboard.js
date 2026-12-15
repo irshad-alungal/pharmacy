@@ -104,12 +104,29 @@ view.innerHTML = `
   </section>
 
   <div id="periodBar"></div>
-  <section class="dz-card dz-live-compare" aria-label="Sales compared with yesterday at the same time">
-    <div class="dz-card-head"><div class="dz-card-title">${ICONS.chartTitle}<div><h2>Sales at This Time vs Yesterday</h2><p id="sameTimeLabel">Comparing the same elapsed time of day</p></div></div></div>
-    <div class="dz-live-compare-grid">
-      <div><span>Today so far</span><strong id="sameTimeToday">—</strong></div>
-      <div><span>Yesterday up to this time</span><strong id="sameTimeYesterday">—</strong></div>
-      <div><span>Change</span><strong id="sameTimeChange">—</strong></div>
+  <section class="dz-live-performance" aria-label="Live sales performance">
+    <div class="dz-live-top">
+      <div class="dz-live-heading">
+        <span class="dz-live-icon">${ICONS.chartTitle}</span>
+        <div><div class="dz-live-eyebrow">BUSINESS PULSE <span class="dz-live-dot"></span> LIVE</div><h2>Live Sales Performance</h2><p id="sameTimeLabel">Comparing today and yesterday at the same time</p></div>
+      </div>
+      <div class="dz-live-controls"><label for="salesDailyTarget">Daily target</label><div class="dz-target-input"><span>₹</span><input id="salesDailyTarget" type="number" min="1" step="500" inputmode="numeric" aria-label="Daily sales target"><button type="button" id="saveSalesTarget" title="Save daily target">Save</button></div><button type="button" class="dz-live-refresh" id="refreshSalesCompare" title="Refresh sales comparison">${icon('refresh-cw')}<span>Refresh</span></button></div>
+    </div>
+    <div class="dz-live-main">
+      <div class="dz-live-today"><span class="dz-live-label">TODAY'S SALES SO FAR</span><strong id="sameTimeToday">—</strong><div class="dz-live-growth" id="sameTimeChange">Calculating comparison…</div><span class="dz-live-sub" id="sameTimeTodayBills">— bills recorded</span></div>
+      <div class="dz-live-vs"><span>VS</span></div>
+      <div class="dz-live-yesterday"><span class="dz-live-label">YESTERDAY AT THIS TIME</span><strong id="sameTimeYesterday">—</strong><span class="dz-live-sub" id="sameTimeYesterdayBills">— bills recorded</span></div>
+    </div>
+    <div class="dz-live-target">
+      <div class="dz-live-target-head"><div><b>Daily target progress</b><span id="salesTargetCaption">Set a target to track today's progress</span></div><strong id="salesTargetPct">—</strong></div>
+      <div class="dz-live-progress" role="progressbar" aria-label="Daily sales target progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="salesTargetBar"><span id="salesTargetFill"></span></div>
+      <div class="dz-live-target-foot"><span id="salesTargetDone">Achieved: —</span><b id="salesTargetRemaining">Remaining: —</b></div>
+    </div>
+    <div class="dz-live-stats">
+      <div><span class="dz-live-stat-icon">${icon('receipt')}</span><span><small>Today's bills</small><b id="sameTimeAvgBills">—</b></span></div>
+      <div><span class="dz-live-stat-icon">${icon('wallet')}</span><span><small>Average bill value</small><b id="sameTimeAvgBill">—</b></span></div>
+      <div><span class="dz-live-stat-icon">${icon('reports')}</span><span><small>Difference vs yesterday</small><b id="sameTimeDifference">—</b></span></div>
+      <div class="dz-live-updated"><span class="dz-live-stat-icon">${icon('note')}</span><span><small>Last updated</small><b id="sameTimeUpdated">—</b></span></div>
     </div>
   </section>
 
@@ -216,6 +233,22 @@ view.innerHTML = `
   <div class="dz-status" id="dzStatus" role="status"></div>
 </div>`;
 
+// Sales performance controls: the daily goal is saved per branch on this device.
+const salesTargetInput = document.getElementById('salesDailyTarget');
+const salesTargetStorageKey = `pp.dashboard.salesTarget.${prof.branch_id}`;
+if (salesTargetInput) salesTargetInput.value = localStorage.getItem(salesTargetStorageKey) || '30000';
+document.getElementById('saveSalesTarget')?.addEventListener('click', () => {
+  const value = Number(salesTargetInput?.value);
+  if (!Number.isFinite(value) || value <= 0) { salesTargetInput?.focus(); return; }
+  localStorage.setItem(salesTargetStorageKey, String(value));
+  renderSameTimeSales(invoices);
+});
+document.getElementById('refreshSalesCompare')?.addEventListener('click', async () => {
+  const button = document.getElementById('refreshSalesCompare');
+  button.disabled = true;
+  try { await load(); } finally { button.disabled = false; }
+});
+
 // ---------------------------------------------------------------------------
 // Data
 // ---------------------------------------------------------------------------
@@ -240,15 +273,40 @@ function renderSameTimeSales(rows) {
     return Number(p.find(x => x.type === 'hour')?.value || 0) * 60 + Number(p.find(x => x.type === 'minute')?.value || 0);
   };
   const eligible = (r, day) => istDay(r.created_at) === day && minuteOf(r.created_at) <= cutoff;
-  const sum = day => (rows || []).filter(r => eligible(r, day)).reduce((n, r) => n + (Number(r.total) || 0), 0);
-  const a = sum(todayKey), b = sum(yesterdayKey);
-  const fmt = rupees2;
-  document.getElementById('sameTimeToday').textContent = fmt(a);
-  document.getElementById('sameTimeYesterday').textContent = fmt(b);
-  document.getElementById('sameTimeLabel').textContent = `Through ${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')} IST · updates every minute`;
-  document.getElementById('sameTimeChange').innerHTML = b > 0
-    ? `<span class="${a >= b ? 'dz-up' : 'dz-down'}">${a >= b ? '+' : ''}${((a-b)/b*100).toFixed(1)}%</span>`
-    : a > 0 ? '<span class="dz-up">New</span>' : '—';
+  const stats = day => (rows || []).filter(r => eligible(r, day)).reduce((a, r) => { a.total += Number(r.total) || 0; a.bills++; return a; }, { total: 0, bills: 0 });
+  const a = stats(todayKey), b = stats(yesterdayKey), fmt = rupees2;
+  const el = id => document.getElementById(id);
+  el('sameTimeToday').textContent = fmt(a.total);
+  el('sameTimeYesterday').textContent = fmt(b.total);
+  el('sameTimeTodayBills').textContent = `${count(a.bills)} ${a.bills === 1 ? 'bill' : 'bills'} recorded`;
+  el('sameTimeYesterdayBills').textContent = `${count(b.bills)} ${b.bills === 1 ? 'bill' : 'bills'} recorded`;
+  el('sameTimeAvgBills').textContent = count(a.bills);
+  el('sameTimeAvgBill').textContent = fmt(a.bills ? a.total / a.bills : 0);
+  const delta = a.total - b.total;
+  el('sameTimeDifference').textContent = `${delta > 0 ? '+' : delta < 0 ? '−' : ''}${fmt(Math.abs(delta))}`;
+  el('sameTimeDifference').className = delta > 0 ? 'is-positive' : delta < 0 ? 'is-negative' : '';
+  el('sameTimeLabel').textContent = `Matched by time · through ${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')} IST`;
+  if (b.total > 0) {
+    const pct = (delta / b.total) * 100, up = pct >= 0;
+    el('sameTimeChange').innerHTML = `<span class="dz-live-change ${up ? 'is-positive' : 'is-negative'}">${up ? '↑' : '↓'} ${up ? '+' : ''}${pct.toFixed(1)}%</span><span>${up ? 'ahead of' : 'behind'} yesterday</span>`;
+  } else {
+    el('sameTimeChange').innerHTML = a.total > 0 ? '<span class="dz-live-change is-positive">New sales</span><span>No sales recorded yesterday by this time</span>' : '<span class="dz-live-change">No sales yet</span><span>Comparison will appear after the first bill</span>';
+  }
+  const targetInput = el('salesDailyTarget');
+  const storageKey = `pp.dashboard.salesTarget.${prof.branch_id}`;
+  let target = Number(targetInput?.value || localStorage.getItem(storageKey) || 30000);
+  if (!Number.isFinite(target) || target <= 0) target = 30000;
+  if (targetInput && document.activeElement !== targetInput) targetInput.value = String(target);
+  const pctTarget = target ? a.total / target * 100 : 0;
+  const capped = Math.min(100, Math.max(0, pctTarget));
+  el('salesTargetPct').textContent = `${pctTarget.toFixed(1)}%`;
+  el('salesTargetFill').style.width = `${capped}%`;
+  el('salesTargetBar').setAttribute('aria-valuenow', String(Math.round(capped)));
+  el('salesTargetCaption').textContent = `${fmt(target)} daily goal`;
+  el('salesTargetDone').textContent = `Achieved: ${fmt(a.total)}`;
+  el('salesTargetRemaining').textContent = a.total >= target ? `Target exceeded by ${fmt(a.total - target)}` : `Remaining: ${fmt(target - a.total)}`;
+  el('salesTargetRemaining').className = a.total >= target ? 'is-positive' : '';
+  el('sameTimeUpdated').textContent = new Intl.DateTimeFormat('en-IN', { timeZone: TZ, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }).format(now);
 }
 
 async function load() {
