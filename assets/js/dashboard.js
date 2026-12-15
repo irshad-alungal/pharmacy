@@ -134,7 +134,7 @@ view.innerHTML = `
     <div class="dz-live-stats">
       <div class="dz-live-stat"><span class="dz-live-stat-icon">${icon('receipt')}</span><span><small>Bills</small><b id="sameTimeAvgBills">—</b></span><em id="sameTimeBillsChange">—</em></div>
       <div class="dz-live-stat"><span class="dz-live-stat-icon">${icon('wallet')}</span><span><small>Avg bill</small><b id="sameTimeAvgBill">—</b></span><em id="sameTimeAvgChange">—</em></div>
-      <div class="dz-live-stat dz-target-stat"><span class="dz-live-stat-icon">${ICONS.scale}</span><span><small>Remaining target <button type="button" id="editSalesTarget" class="dz-target-edit" title="Edit daily target"><svg class="pp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 4 4 4L9 19l-5 1 1-5Z"/><path d="m14 6 4 4"/></svg></button></small><b id="salesTargetRemaining">—</b></span><span class="dz-target-inline" id="salesTargetEditor" hidden><input id="salesDailyTarget" type="number" min="1" step="500" aria-label="Daily sales target"><button type="button" id="saveSalesTarget">Save</button></span></div>
+      <div class="dz-live-stat dz-target-stat"><span class="dz-live-stat-icon">${ICONS.scale}</span><span class="dz-target-content"><small>Remaining target <button type="button" id="editSalesTarget" class="dz-target-edit" title="Edit daily target" aria-label="Edit daily sales target"><svg class="pp-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 4 4 4L9 19l-5 1 1-5Z"/><path d="m14 6 4 4"/></svg></button></small><span class="dz-target-value-row"><b id="salesTargetRemaining">—</b><span class="dz-target-inline" id="salesTargetEditor" hidden><input id="salesDailyTarget" type="number" min="1" step="500" aria-label="Daily sales target"><button type="button" id="saveSalesTarget">Save</button><button type="button" id="cancelSalesTarget" class="dz-target-cancel" aria-label="Cancel target edit">Cancel</button></span></span></span></div>
       <div class="dz-live-stat dz-progress-stat"><span class="dz-live-stat-icon">${ICONS.bars}</span><span><small>Target progress</small><b id="salesTargetPct">—</b></span><div class="dz-mini-progress"><i id="salesTargetFill"></i></div></div>
     </div>
   </section>
@@ -246,17 +246,33 @@ view.innerHTML = `
 const salesTargetInput = document.getElementById('salesDailyTarget');
 const salesTargetStorageKey = `pp.dashboard.salesTarget.${prof.branch_id}`;
 if (salesTargetInput) salesTargetInput.value = localStorage.getItem(salesTargetStorageKey) || '30000';
-document.getElementById('editSalesTarget')?.addEventListener('click', () => {
-  const editor = document.getElementById('salesTargetEditor');
-  editor.hidden = !editor.hidden;
-  if (!editor.hidden) { salesTargetInput.value = localStorage.getItem(salesTargetStorageKey) || '30000'; salesTargetInput.focus(); }
-});
-document.getElementById('saveSalesTarget')?.addEventListener('click', () => {
+const salesTargetEditor = document.getElementById('salesTargetEditor');
+const salesTargetRemaining = document.getElementById('salesTargetRemaining');
+const openSalesTargetEditor = () => {
+  if (!salesTargetEditor || !salesTargetInput) return;
+  salesTargetInput.value = localStorage.getItem(salesTargetStorageKey) || '30000';
+  salesTargetEditor.hidden = false;
+  if (salesTargetRemaining) salesTargetRemaining.hidden = true;
+  salesTargetInput.focus();
+  salesTargetInput.select();
+};
+const closeSalesTargetEditor = () => {
+  if (salesTargetEditor) salesTargetEditor.hidden = true;
+  if (salesTargetRemaining) salesTargetRemaining.hidden = false;
+};
+document.getElementById('editSalesTarget')?.addEventListener('click', openSalesTargetEditor);
+document.getElementById('cancelSalesTarget')?.addEventListener('click', closeSalesTargetEditor);
+const saveSalesTarget = () => {
   const value = Number(salesTargetInput?.value);
   if (!Number.isFinite(value) || value <= 0) { salesTargetInput?.focus(); return; }
   localStorage.setItem(salesTargetStorageKey, String(value));
-  document.getElementById('salesTargetEditor').hidden = true;
+  closeSalesTargetEditor();
   renderSameTimeSales(invoices);
+};
+document.getElementById('saveSalesTarget')?.addEventListener('click', saveSalesTarget);
+salesTargetInput?.addEventListener('keydown', event => {
+  if (event.key === 'Enter') { event.preventDefault(); saveSalesTarget(); }
+  if (event.key === 'Escape') { event.preventDefault(); closeSalesTargetEditor(); }
 });
 document.getElementById('refreshSalesCompare')?.addEventListener('click', async () => {
   const button = document.getElementById('refreshSalesCompare');

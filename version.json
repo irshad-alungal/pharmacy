@@ -1,7 +1,8 @@
 {
-  "version": "99.13",
+  "version": "99.14",
   "build": "2026-12-15",
   "notes": [
+    "Dashboard: Remaining target editor is now inline within the metric row; removed the absolute-positioned popover that was clipped by the card. Added Save/Cancel controls and Enter/Escape keyboard support with responsive sizing.",
     "Dashboard: screenshot-matched compact Sales at This Time vs Yesterday card with live IST time label, minute refresh, same-time and completed-day comparison modes, selectable comparison date, manual refresh, sales variance bars, bills and average-bill comparisons, editable daily target and progress.",
     "Dashboard: responsive layouts for desktop, laptop, tablet and mobile; preserve existing navigation and dashboard modules.",
     "Finance: net profit and margin exclude expenses by default.",
