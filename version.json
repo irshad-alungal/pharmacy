@@ -1,5 +1,5 @@
 {
-  "version": "100.1",
+  "version": "100.2",
   "build": "2026-12-17",
   "notes": [
     "Sales Summary and Payment Methods use the active Sales date filter; removed fixed This Month labels.",
@@ -8,6 +8,8 @@
     "End Of Day Report includes Summary, Detail, Invoice, and POS Sale Return with date, cashier, and payment-mode filters; insurance and credit-company filters remain unavailable until source data supports them.",
     "Google Sheets: configured the supplied Apps Script URL; new purchase bills are submitted automatically.",
     "Google Sheets: admin-only Sync Existing Bills submits all numbered purchase bills to their PO No N worksheets; repeated sync updates the same tabs.",
-    "Historical and new bill exports use the purchase_edit_load database record for header, item, batch, GST, totals, and payment details."
+    "Historical and new bill exports use the purchase_edit_load database record for header, item, batch, GST, totals, and payment details.",
+    "Google Sheets sync now verifies each write through an Apps Script request-ID acknowledgement endpoint and reports per-bill errors instead of treating opaque no-CORS submission as success.",
+    "Historical sync selects confirmed purchase invoices and displays progress based on confirmed worksheet writes."
   ]
 }

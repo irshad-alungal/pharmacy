@@ -1026,19 +1026,73 @@ async function buildPurchaseSheetPayload(invoiceId, purchaseNo) {
     }
   };
 }
+// Apps Script's POST response is opaque to browsers because Google redirects
+// ContentService responses. Each POST therefore carries a requestId; Apps
+// Script stores the result briefly and the app reads it back using JSONP.
+function ppSheetRequestId() {
+  return 'pp_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+}
+function ppSheetReadAck(endpoint, requestId, timeoutMs = 30000) {
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+    let finished = false;
+    const callbackName = '__ppGoogleSheetsAck';
+    const cleanup = () => {
+      if (finished) return;
+      finished = true;
+      try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
+      if (script?.parentNode) script.parentNode.removeChild(script);
+      clearTimeout(timer);
+    };
+    let script = null;
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error('Google Apps Script did not return a write confirmation within 30 seconds. Check Apps Script → Executions.'));
+    }, timeoutMs);
+    const poll = () => {
+      if (finished) return;
+      const url = new URL(endpoint);
+      url.searchParams.set('action', 'status');
+      url.searchParams.set('requestId', requestId);
+      url.searchParams.set('callback', callbackName);
+      url.searchParams.set('_', String(Date.now()));
+      script = document.createElement('script');
+      script.async = true;
+      script.src = url.toString();
+      script.onerror = () => {
+        cleanup();
+        reject(new Error('Could not read the Google Sheets write confirmation. Check the Web App deployment and access setting.'));
+      };
+      window[callbackName] = (result) => {
+        if (result?.pending && Date.now() - started < timeoutMs - 1000) {
+          if (script?.parentNode) script.parentNode.removeChild(script);
+          script = null;
+          setTimeout(poll, 900);
+          return;
+        }
+        cleanup();
+        if (result?.ok) resolve(result);
+        else reject(new Error(result?.error || 'Google Apps Script did not confirm the worksheet write.'));
+      };
+      document.head.appendChild(script);
+    };
+    poll();
+  });
+}
 async function postPurchaseToGoogleSheets(invoiceId, purchaseNo) {
   const endpoint = sheetsEndpoint();
   if (!endpoint) throw new Error('Google Sheets URL is not configured in assets/js/google-sheets-config.js.');
   const payload = await buildPurchaseSheetPayload(invoiceId, purchaseNo);
-  // Apps Script Web Apps do not expose CORS response headers reliably. A
-  // no-cors POST is therefore used; a resolved fetch means submitted, not
-  // independently verified by the browser.
+  payload.requestId = ppSheetRequestId();
+  // text/plain is a CORS-safelisted content type. The write result is verified
+  // separately via the Apps Script JSONP status endpoint.
   await fetch(endpoint, {
     method: 'POST',
     mode: 'no-cors',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify(payload)
   });
+  return await ppSheetReadAck(endpoint, payload.requestId);
 }
 if (isAdmin) {
   $('syncExistingPurchases')?.addEventListener('click', async () => {
@@ -1055,6 +1109,7 @@ if (isAdmin) {
         .select('id,purchase_no')
         .eq('branch_id', prof.branch_id)
         .not('purchase_no', 'is', null)
+        .eq('status', 'confirmed')
         .order('purchase_no', { ascending: true });
       if (error) throw error;
       const list = bills || [];
@@ -1068,12 +1123,12 @@ if (isAdmin) {
           failed.push(`PO No ${bill.purchase_no}: ${err.message || err}`);
         }
         btn.innerHTML = `${I.share}<span>Syncing ${i + 1}/${list.length}</span>`;
-        setMsg(`Google Sheets sync submitted for ${done} of ${list.length} purchase bills${failed.length ? ` · ${failed.length} failed` : ''}.`);
+        setMsg(`Google Sheets confirmed ${done} of ${list.length} purchase bills${failed.length ? ` · ${failed.length} failed` : ''}.`);
       }
       if (failed.length) {
-        setMsg(`Sync submitted: ${done}/${list.length}. Failed: ${failed.slice(0, 8).join(' | ')}${failed.length > 8 ? ` · and ${failed.length - 8} more` : ''}`, 'error');
+        setMsg(`Sync confirmed: ${done}/${list.length}. Failed: ${failed.slice(0, 8).join(' | ')}${failed.length > 8 ? ` · and ${failed.length - 8} more` : ''}`, 'error');
       } else {
-        flash(`Submitted ${done} purchase bills to Google Sheets. Check PO No 1–${list[list.length - 1].purchase_no} worksheets.`);
+        flash(`Google Sheets confirmed ${done} purchase bills. Check PO No 1–${list[list.length - 1].purchase_no} worksheets.`);
       }
     } catch (err) {
       flash(`Google Sheets sync could not finish: ${friendly(err)}`, true);
