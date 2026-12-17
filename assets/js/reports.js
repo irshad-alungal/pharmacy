@@ -9,6 +9,7 @@ import { sb } from './supabase-client.js';
 import { instantLoad } from './instant-cache.js';
 import { mountShell } from './navigation.js';
 import { openDailyReport } from './daily-report.js';
+import { openEndOfDay } from './eod-report.js';
 import { esc } from './utils.js';
 import { friendly } from './ui.js';
 import { printHTML } from './invoice.js';
@@ -123,6 +124,7 @@ const periodText = (def, a) => !def.params.includes('range') ? (def.params.inclu
 
 const KPI = (cls, ic, label, id) => `<button type="button" class="dz-kpi ${cls} md-kpi" data-kpi="${id}"><span class="dz-kpi-icon">${ic}</span><span class="dz-kpi-body"><span class="dz-kpi-label">${label}</span><strong id="${id}"><span class="dz-skel"></span></strong><small id="${id}Note"></small></span></button>`;
 const QUICK = [
+  { k: 'eodrep', ic: I.doc, col: 'b', t: 'End Of Day Report', d: 'Summary · Detail · Invoice · POS sale return — screen, Excel, PDF', open: () => openEndOfDay({ sb, prof }) },
   { k: 'dailyrep', ic: I.doc, col: 'g', t: 'Daily Sales & Expense Report', d: 'Sales, expenses, cash, purchases — one A4 PDF', open: () => openDailyReport({ sb, prof }) },
   { k: 'today', ic: I.today, col: 'g', t: "Today's Sales Report", d: 'Invoice-wise sales for today', run: () => ({ id: 'sales', from: todayIso(), to: todayIso() }) },
   { k: 'month', ic: I.month, col: 'b', t: "This Month's Summary", d: 'Day-wise sales, purchases & expenses', run: () => ({ id: 'period', from: monthStart(todayIso()), to: todayIso(), bucket: 'day' }) },
@@ -222,33 +224,12 @@ $('view').innerHTML = `
     </section>
 
     <section class="pos-card rp-quick">
-      <div class="dl-card-head"><h2>End Of Day Report</h2><button type="button" class="pos-btn pos-btn-solid" id="openEod">${I.play}<span>Generate EOD Report</span></button></div>
-      <p class="dl-muted">Daily sales summary, transaction detail, invoice register, and POS sales returns.</p>
-    </section>
-    <section class="pos-card rp-quick">
       <div class="dl-card-head"><h2>Quick Reports</h2></div>
       <div class="rp-qlist" id="quick">${QUICK.map(q => `<button type="button" data-quick="${q.k}"><span class="rp-q-ic ${q.col}">${q.ic}</span><span class="rp-q-t"><b>${q.t}</b><small>${q.d}</small></span>${I.chev}</button>`).join('')}</div>
     </section>
   </div>
 </div>
 
-<dialog id="eodDlg" class="pos-dialog dl-dialog md-wide sl-dlg rp-dlg">
-  <button type="button" class="pos-icon-btn dl-x" data-close aria-label="Close">${I.xs}</button>
-  <div class="rp-gen">
-    <h3 class="rt-dlg-title">${I.report} End Of Day Report</h3>
-    <div class="rp-gen-grid">
-      <div class="pos-field"><label for="eodFrom">From</label><input id="eodFrom" type="date"></div>
-      <div class="pos-field"><label for="eodTo">To</label><input id="eodTo" type="date"></div>
-      <div class="pos-field"><label for="eodType">Report Type</label><select id="eodType"><option value="summary">Summary</option><option value="detail">Detail</option><option value="invoice">Invoice</option><option value="return">POS Sale Return</option></select></div>
-      <div class="pos-field"><label for="eodCashier">Cashier</label><select id="eodCashier"><option value="">All</option></select></div>
-      <div class="pos-field"><label for="eodPayment">Payment Mode</label><select id="eodPayment"><option value="">All</option><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="credit">Credit</option></select></div>
-      <div class="pos-field"><label for="eodInsurance">Insurance Company</label><input id="eodInsurance" disabled placeholder="Not available in current sales report data"></div>
-      <div class="pos-field"><label for="eodCredit">Credit Company</label><input id="eodCredit" disabled placeholder="Not available in current sales report data"></div>
-    </div>
-    <div class="pos-dialog-foot"><button type="button" class="pos-btn pos-btn-solid" id="eodGenerate">${I.play}<span>Generate</span></button><button type="button" class="pos-btn" id="eodPrint" disabled>${I.print}<span>Print</span></button><button type="button" class="pos-btn" id="eodExport" disabled>${I.download}<span>Export CSV</span></button></div>
-    <div id="eodResult" class="rp-result"><p class="dl-muted">Choose a date range and report type.</p></div>
-  </div>
-</dialog>
 <dialog id="genDlg" class="pos-dialog dl-dialog md-wide sl-dlg rp-dlg"><button type="button" class="pos-icon-btn dl-x" data-close aria-label="Close">${I.xs}</button>
   <div class="rp-gen">
     <h3 class="rt-dlg-title" id="genTitle">${I.play} Generate Report</h3>
@@ -281,59 +262,8 @@ mountGlobalSearch({ sb, prof });
 let toastT;
 const toast = (m, bad = false) => { const el = $('toast'); el.textContent = m; el.className = `dl-toast show${bad ? ' bad' : ''}`; clearTimeout(toastT); toastT = setTimeout(() => { el.className = 'dl-toast'; }, bad ? 7000 : 4500); };
 const note = (m, bad) => { $('pmsg').textContent = m; $('pmsg').className = m ? `md-msg purchase-flash ${bad ? 'purchase-warning' : 'purchase-notice'}` : 'md-msg'; };
-for (const d of ['genDlg', 'puDlg', 'eodDlg']) $(d).addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target === $(d)) $(d).close(); });
+for (const d of ['genDlg', 'puDlg']) $(d).addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target === $(d)) $(d).close(); });
 const dlg = html => { $('puPanel').innerHTML = html; if (!$('puDlg').open) $('puDlg').showModal(); };
-// End Of Day report: uses the same secured RPCs as the Sales and Returns modules.
-let eodRows = [], eodTitle = 'End Of Day Report';
-$('openEod').onclick = () => {
-  const d = todayIso(); $('eodFrom').value = d; $('eodTo').value = d;
-  $('eodDlg').showModal();
-};
-$('eodGenerate').onclick = async () => {
-  const from = $('eodFrom').value, to = $('eodTo').value, kind = $('eodType').value;
-  if (!from || !to || to < from) return toast('Choose a valid date range.', true);
-  if (daysBetween(from, to) > 400) return toast('Choose a range of 400 days or less.', true);
-  const out = $('eodResult'); out.innerHTML = '<p class="dl-muted">Generating report…</p>';
-  $('eodGenerate').disabled = true;
-  try {
-    if (kind === 'return') {
-      const { data, error } = await sb.rpc('sales_returns_list', { p_from: from, p_to: to });
-      if (error) throw error;
-      eodRows = data || [];
-    } else {
-      const { data, error } = await sb.rpc('sales_list', { p_from: from, p_to: to });
-      if (error) throw error;
-      eodRows = (data || []).filter(r => r.status === 'final');
-      const cashierNames = [...new Set(eodRows.map(r => r.billed_by).filter(Boolean))].sort();
-      $('eodCashier').innerHTML = '<option value="">All</option>' + cashierNames.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
-      if ($('eodCashier').value) eodRows = eodRows.filter(r => r.billed_by === $('eodCashier').value);
-      if ($('eodPayment').value) eodRows = eodRows.filter(r => num(r['paid_' + $('eodPayment').value]) > 0);
-    }
-    eodTitle = ({summary:'End Of Day Summary',detail:'End Of Day Detail Report',invoice:'End Of Day Invoice Report',return:'POS Sale Return Report'})[kind];
-    if (kind === 'summary') {
-      const rows = eodRows;
-      const total = k => rows.reduce((a,r)=>a+num(r[k]),0);
-      eodRows = [{ Metric:'Gross Sales', Amount:total('total') },{Metric:'Invoices',Amount:rows.length},{Metric:'Registered Customers',Amount:new Set(rows.map(r=>r.customer_id).filter(Boolean)).size},{Metric:'Walk-in Bills',Amount:rows.filter(r=>!r.customer_id).length},{Metric:'Cash',Amount:total('paid_cash')},{Metric:'UPI',Amount:total('paid_upi')},{Metric:'Card',Amount:total('paid_card')},{Metric:'Credit',Amount:total('paid_credit')},{Metric:'Discount',Amount:total('discount')},{Metric:'GST',Amount:total('tax')},{Metric:'Sales Returns',Amount:total('returned')},{Metric:'Cancelled Bills',Amount:0}];
-    }
-    const cols = eodRows.length ? Object.keys(eodRows[0]) : [];
-    out.innerHTML = `<h3>${esc(eodTitle)}</h3><p>${dmy(from)} – ${dmy(to)} · ${eodRows.length} row(s)</p>` +
-      (eodRows.length ? `<div class="dl-table-wrap"><table class="dl-table"><thead><tr>${cols.map(c=>`<th>${esc(c.replaceAll('_',' '))}</th>`).join('')}</tr></thead><tbody>${eodRows.map(r=>`<tr>${cols.map(c=>`<td>${esc(r[c] == null ? '' : (typeof r[c] === 'number' ? (/(amount|total|sales|cash|upi|card|credit|tax|discount)/i.test(c) ? fmtMoney(r[c]) : String(r[c])) : String(r[c])))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="dl-empty">No records found.</p>');
-    $('eodPrint').disabled = !eodRows.length; $('eodExport').disabled = !eodRows.length;
-  } catch (e) { out.innerHTML = `<p class="purchase-warning">${esc(friendly(e))}</p>`; toast(friendly(e), true); }
-  finally { $('eodGenerate').disabled = false; }
-};
-$('eodPrint').onclick = () => {
-  if (!eodRows.length) return;
-  const cols = Object.keys(eodRows[0]);
-  printHTML(`<h1>${esc(eodTitle)}</h1><p>${esc($('eodFrom').value)} to ${esc($('eodTo').value)}</p><table><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${eodRows.map(r=>`<tr>${cols.map(c=>`<td>${esc(r[c] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`, eodTitle, 'a4');
-};
-$('eodExport').onclick = () => {
-  if (!eodRows.length) return;
-  const cols = Object.keys(eodRows[0]), csv = [cols.join(','), ...eodRows.map(r=>cols.map(c=>`"${String(r[c] ?? '').replace(/"/g,'""')}"`).join(','))].join('\r\n');
-  const blob = new Blob([csv], {type:'text/csv;charset=utf-8'}), a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = `EOD-${$('eodFrom').value}-${$('eodTo').value}.csv`; a.click(); URL.revokeObjectURL(a.href);
-};
-
 const missing = e => /reports_overview|reports_sales_by_category|report_run|function|schema cache|does not exist|Could not find/i.test(e?.message || '');
 async function rpc(fn, args) { const { data, error } = await sb.rpc(fn, args); if (error) throw error; return data; }
 

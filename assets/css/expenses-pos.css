@@ -122,5 +122,11 @@
   .ex .md-kpi .dz-kpi-label { font-size: .76rem; }
 }
 
-/* v100.0: Expenses by Category custom date range */
-.ex-cat-custom{display:inline-flex;gap:6px;align-items:center;margin-left:8px;flex-wrap:wrap}.ex-cat-custom input{width:132px;min-width:0;padding:7px 8px;border:1px solid var(--line,#d0d5dd);border-radius:8px;background:var(--surface,#fff);color:inherit;font:inherit;font-size:12px}
+/* v99.15 · Expenses by Category period filter */
+.ex-catbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:flex-end}
+.ex-catcustom{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ex-catcustom[hidden]{display:none}
+.ex-catcustom input{height:36px;border:1px solid #cfd8d3;border-radius:9px;padding:0 8px;font:500 13px Inter,system-ui,sans-serif;color:#13261b;background:#fff;min-width:0;width:140px}
+.ex-catcustom>span{color:#5b6f63;font-size:12.5px}
+.ex-catrange{margin:-4px 0 8px;font-size:12.5px}
+@media (max-width:560px){.ex-catbar{justify-content:flex-start;width:100%}.ex-catcustom input{width:calc(50% - 16px)}}

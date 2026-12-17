@@ -1,15 +1,18 @@
 {
-  "version": "100.2",
-  "build": "2026-12-17",
+  "version": "99.15",
+  "build": "2026-12-18",
   "notes": [
-    "Sales Summary and Payment Methods use the active Sales date filter; removed fixed This Month labels.",
-    "Purchase Summary uses the active Purchase date filter.",
-    "Expenses by Category supports Today, This Week, This Month, This Year, All Time, and Custom date.",
-    "End Of Day Report includes Summary, Detail, Invoice, and POS Sale Return with date, cashier, and payment-mode filters; insurance and credit-company filters remain unavailable until source data supports them.",
-    "Google Sheets: configured the supplied Apps Script URL; new purchase bills are submitted automatically.",
-    "Google Sheets: admin-only Sync Existing Bills submits all numbered purchase bills to their PO No N worksheets; repeated sync updates the same tabs.",
-    "Historical and new bill exports use the purchase_edit_load database record for header, item, batch, GST, totals, and payment details.",
-    "Google Sheets sync now verifies each write through an Apps Script request-ID acknowledgement endpoint and reports per-bill errors instead of treating opaque no-CORS submission as success.",
-    "Historical sync selects confirmed purchase invoices and displays progress based on confirmed worksheet writes."
+    "Sales: Sales Summary and Payment Methods follow the selected period / dates (the \"(This Month)\" labels are removed).",
+    "Purchases: Purchase Summary follows the selected period and custom dates.",
+    "Expenses: Expenses by Category has its own filter - Today, This Week, This Month, This Year, All Time, Custom date.",
+    "Purchases: every purchase bill is copied to Google Sheet as tab \"PO No <number>\" (Apps Script in integrations/google-sheet; run migration none).",
+    "Reports: new End Of Day Report - Summary, Detail, Invoice and POS Sale Return; screen, Excel, PDF and print (run migration 0060).",
+    "Dashboard: Remaining target editor is now inline within the metric row; removed the absolute-positioned popover that was clipped by the card. Added Save/Cancel controls and Enter/Escape keyboard support with responsive sizing.",
+    "Dashboard: screenshot-matched compact Sales at This Time vs Yesterday card with live IST time label, minute refresh, same-time and completed-day comparison modes, selectable comparison date, manual refresh, sales variance bars, bills and average-bill comparisons, editable daily target and progress.",
+    "Dashboard: responsive layouts for desktop, laptop, tablet and mobile; preserve existing navigation and dashboard modules.",
+    "Finance: net profit and margin exclude expenses by default.",
+    "Expenses: Tea / Food category and category manager fix.",
+    "Daily report: posted expenses shown by individual category.",
+    "Preserve existing application workflows and database structure."
   ]
 }
