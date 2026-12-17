@@ -121,3 +121,6 @@
   .ex .rt-trend .dz-tip { white-space: normal; max-width: 170px; }
   .ex .md-kpi .dz-kpi-label { font-size: .76rem; }
 }
+
+/* v100.0: Expenses by Category custom date range */
+.ex-cat-custom{display:inline-flex;gap:6px;align-items:center;margin-left:8px;flex-wrap:wrap}.ex-cat-custom input{width:132px;min-width:0;padding:7px 8px;border:1px solid var(--line,#d0d5dd);border-radius:8px;background:var(--surface,#fff);color:inherit;font:inherit;font-size:12px}

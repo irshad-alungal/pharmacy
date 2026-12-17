@@ -172,13 +172,13 @@ view.innerHTML = `
     </section>
 
     <section class="pos-card pur-sum sl-sum">
-      <div class="dl-card-head"><h2>${I.cal}Sales Summary <small>(This Month)</small></h2></div>
+      <div class="dl-card-head"><h2>${I.cal}Sales Summary</h2></div>
       <div class="pur-sum-tiles sl-tiles" id="sumTiles"></div>
       <div class="pur-sum-more" id="sumMore"></div>
     </section>
 
     <section class="pos-card sl-pay">
-      <div class="dl-card-head"><h2>${I.card}Payment Methods <small>(This Month)</small></h2></div>
+      <div class="dl-card-head"><h2>${I.card}Payment Methods</h2></div>
       <div class="dl-sum sl-paybox">
         <div class="dl-donut sl-donut"><svg viewBox="0 0 220 220" id="donut" aria-hidden="true"></svg><div class="dl-donut-c"><strong id="payTotal">₹0</strong><span>Total Sales</span></div></div>
         <div class="sl-legend" id="payLegend"></div>
@@ -451,8 +451,11 @@ async function loadTop() {
     || '<tr><td colspan="4" class="dl-empty">No medicines sold in this period.</td></tr>';
 }
 async function loadMonth() {
-  const t = today(), ms = t.slice(0, 8) + '01';
-  try { monthSum = (await rpc('sales_summary', { p_from: ms, p_to: t }))[0] || {}; } catch (e) { $('sumTiles').innerHTML = `<p class="dl-empty">${esc(friendly(e))}</p>`; return; }
+  let [ms, me] = rangeDates(filt.range);
+  if (filt.range === 'all') ms = await firstDataDay(sb, branchId);
+  if (!ms) ms = today();
+  if (!me) me = today();
+  try { monthSum = (await rpc('sales_summary', { p_from: ms, p_to: me }))[0] || {}; } catch (e) { $('sumTiles').innerHTML = `<p class="dl-empty">${esc(friendly(e))}</p>`; return; }
   const s = monthSum, aov = num(s.orders) ? num(s.sales) / num(s.orders) : 0;
   const uniq = served(s);
   $('sumTiles').innerHTML = `
@@ -714,7 +717,10 @@ async function setRange(r, from, to) {
   const changed = r !== filt.range || (r === 'custom' && (from !== filt.from || to !== filt.to));
   filt.range = r; if (r === 'custom') { filt.from = from; filt.to = to; }
   page = 1;
-  if (changed) await loadList(); else draw();
+  if (changed) {
+    await loadList();
+    if (isAdminView) await loadMonth().catch(e => note(friendly(e), true));
+  } else draw();
 }
 $('fApply').onclick = async () => {
   let from = $('from').value, to = $('to').value;

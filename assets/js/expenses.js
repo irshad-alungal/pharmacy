@@ -88,7 +88,7 @@ const KPI = (cls, ic, label, id) => `<button type="button" class="dz-kpi ${cls} 
 const PERIODS = { today: 'Today', week: 'This Week', month: 'This Month', lastmonth: 'Last Month', '3m': 'Last 3 Months', year: 'This Year', lastyear: 'Last Year', all: 'All Time' };
 document.getElementById('ppSearchSlot').innerHTML = searchBox('ppSearch');
 
-let all = [];             // every expense since 1 Jan last year (drafts, posted, cancelled)
+let all = [];             // all expense records returned by the report RPC
 let cats = [];            // active + inactive categories
 let heads = null;         // category_id → { head, set } (0058)
 const HEADS = [['staff', 'Staff / Other Payments'], ['food', 'Tea / Food'], ['transport', 'Transport'], ['shop', 'Shop Expenses'], ['other', 'Other Expenses']];
@@ -160,7 +160,7 @@ $('view').innerHTML = `
 
     <section class="pos-card rt-reason ex-cats">
       <div class="dl-card-head"><h2>${I.pie}Expenses by Category</h2>
-        <label class="dl-select pur-mini"><select id="catPeriod" aria-label="Period"><option value="month">This Month</option><option value="lastmonth">Last Month</option><option value="3m">Last 3 Months</option><option value="year">This Year</option></select></label></div>
+        <label class="dl-select pur-mini"><select id="catPeriod" aria-label="Period"><option value="today">Today</option><option value="week">This Week</option><option value="month">This Month</option><option value="year">This Year</option><option value="all">All Time</option><option value="custom">Custom date</option></select></label><span id="catCustomDates" class="ex-cat-custom" hidden><input id="catFrom" type="date" aria-label="Category from date"><input id="catTo" type="date" aria-label="Category to date"></span></div>
       <div class="rt-reason-box ex-cat-box">
         <div class="dl-donut rt-donut ex-donut"><svg viewBox="0 0 220 220" id="donut" aria-hidden="true"></svg><div class="dl-donut-c"><strong id="donutTotal">₹0</strong><span>Total Expenses</span></div></div>
         <div class="rt-legend ex-legend" id="catLegend"></div>
@@ -222,7 +222,7 @@ const dlg = html => { $('puPanel').innerHTML = html; if (!$('puDlg').open) $('pu
 // ---------------------------------------------------------------------------
 // Data
 // ---------------------------------------------------------------------------
-const loadFrom = () => `${Number(today().slice(0, 4)) - 1}-01-01`;
+const loadFrom = () => '2000-01-01';
 async function loadAll() {
   const { data, error } = await sb.rpc('expense_get_list', { p_from: loadFrom(), p_to: null, p_status: null });
   if (error) { $('expense-rows').innerHTML = '<tr><td colspan="8" class="dl-empty">Unable to load expenses.</td></tr>'; message(friendly(error), true); return false; }
@@ -294,8 +294,15 @@ function renderKpis() {
   const drafts = all.filter(r => r.status === 'draft');
   $('kCountNote').insertAdjacentHTML('beforeend', drafts.length ? ` · <b class="ex-drafts">${drafts.length} draft${drafts.length === 1 ? '' : 's'}</b>` : '');
 }
+function categoryWindow() {
+  const p = $('catPeriod').value, t = today();
+  if (p === 'all') return [null, null];
+  if (p === 'custom') return [$('catFrom')?.value || t, $('catTo')?.value || t];
+  return windowFor(p);
+}
 function renderCategories() {
-  const rows = posted(inWin(all, windowFor($('catPeriod').value))), total = sum(rows);
+  const [cf, ct] = categoryWindow();
+  const rows = posted(all.filter(x => (!cf || x.expense_date >= cf) && (!ct || x.expense_date <= ct))), total = sum(rows);
   const g = new Map(); for (const r of rows) g.set(r.category_name, (g.get(r.category_name) || 0) + num(r.amount));
   let parts = [...g.entries()].sort((a, b) => b[1] - a[1]).map(([n, v]) => ({ n, v, ...catLook(n) }));
   if (parts.length > 6) { const rest = parts.slice(5); parts = [...parts.slice(0, 5), { n: 'Others', v: rest.reduce((a, p) => a + p.v, 0), col: '#c3cad5', others: rest.map(p => p.n) }]; }
@@ -818,7 +825,14 @@ $('expense-apply').onclick = async () => {
 $('expense-clear').onclick = async () => { Object.assign(filt, { period: 'month', status: '', cat: '', pay: '', receipt: '', min: '', sort: 'new' }); $('eq').value = ''; $('filterPop').hidden = true; page = 1; await loadExpenses(); };
 const goList = async (patch, period) => { Object.assign(filt, { status: '', cat: '', pay: '', receipt: '' }, patch); if (period) filt.period = period; page = 1; await loadExpenses(); $('expense-rows').closest('.rt-list').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 $('catLegend').onclick = e => { const b = e.target.closest('[data-cat]'); if (b && b.dataset.cat) goList({ cat: b.dataset.cat, status: 'posted' }, $('catPeriod').value); };
-$('catPeriod').onchange = renderCategories;
+$('catPeriod').onchange = () => {
+  const custom = $('catPeriod').value === 'custom';
+  $('catCustomDates').hidden = !custom;
+  if (custom) { $('catFrom').value ||= today(); $('catTo').value ||= today(); }
+  renderCategories();
+};
+$('catFrom').onchange = renderCategories;
+$('catTo').onchange = renderCategories;
 $('trendRange').onchange = drawChart;
 $('sumTiles').onclick = e => { const b = e.target.closest('[data-goto]'); if (b) goList({ status: 'posted' }, b.dataset.goto); };
 $('sumMore').onclick = e => { const b = e.target.closest('[data-goto]'); if (!b) return; b.dataset.goto === 'draft' ? goList({ status: 'draft' }, 'all') : goList({ status: 'posted', receipt: 'no' }, 'month'); };

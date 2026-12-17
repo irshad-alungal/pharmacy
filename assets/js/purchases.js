@@ -109,6 +109,7 @@ $('view').innerHTML = `
         </div>
       </div>
       ${isAdmin ? `<button type="button" class="pos-btn" id="returnBtn">${I.ret}<span><i class="pur-long">Purchase Return</i><i class="pur-short">Return</i></span></button>` : ''}
+      ${isAdmin ? `<button type="button" class="pos-btn" id="syncExistingPurchases" title="Sync all posted purchase bills to Google Sheets">${I.share}<span>Sync Existing Bills</span></button>` : ''}
       <button type="button" class="pos-btn" id="importBtn">${I.upload}<span>Import</span></button>
       <button type="button" class="pos-btn" id="exportBtn">${I.download}<span>Export</span></button>
     </div>
@@ -177,7 +178,7 @@ $('view').innerHTML = `
         <div class="dl-table-wrap"><table class="dl-table md-plain pur-top-table"><thead><tr><th>Distributor</th><th class="c-r" id="topValHead">${isAdmin ? 'Purchase Value (₹)' : 'Units'}</th><th class="c-r">Orders</th></tr></thead><tbody id="topRows"><tr><td colspan="3" class="dl-empty">Loading…</td></tr></tbody></table></div>
       </section>
       <section class="pos-card pur-sum">
-        <div class="dl-card-head"><h2>${I.summary}Purchase Summary <small>(This Month)</small></h2>${isAdmin ? `<a class="dl-link" href="reports.html">Details ${I.chev}</a>` : ''}</div>
+        <div class="dl-card-head"><h2>${I.summary}Purchase Summary</h2>${isAdmin ? `<a class="dl-link" href="reports.html">Details ${I.chev}</a>` : ''}</div>
         <div class="pur-sum-tiles" id="sumTiles"></div>
         <div class="pur-sum-more" id="sumMore"></div>
       </section>
@@ -959,6 +960,130 @@ $('confirmPurchase').onclick = async () => {
 };
 $('backToEdit').onclick = () => $('confirmDialog').close();
 
+
+// ---------------------------------------------------------------------------
+// Google Sheets mirror. Uses purchase_edit_load so historical and new bills
+// are exported from the same authoritative database record, including lines,
+// batches, GST, invoice totals and payments. Re-running is safe: the Apps Script
+// overwrites the same "PO No N" worksheet.
+const sheetsEndpoint = () => String(window.PP_GOOGLE_SHEETS_WEBAPP_URL || '').trim();
+async function buildPurchaseSheetPayload(invoiceId, purchaseNo) {
+  const { data, error } = await sb.rpc('purchase_edit_load', { p_invoice: invoiceId });
+  if (error) throw new Error(`PO No ${purchaseNo}: ${friendly(error)}`);
+  const inv = data?.invoice || {};
+  const items = Array.isArray(data?.items) ? data.items : [];
+  const payments = Array.isArray(data?.payments) ? data.payments : [];
+  if (!items.length) throw new Error(`PO No ${purchaseNo}: no purchase line details returned.`);
+  const distributorName = inv.distributor || allDists.find(d => d.id === inv.distributor_id)?.name || '';
+  return {
+    secret: window.PP_GOOGLE_SHEETS_SECRET || '',
+    purchaseNo: Number(purchaseNo),
+    invoiceId,
+    header: {
+      supplier_invoice_no: inv.supplier_invoice_no || '',
+      invoice_no: inv.supplier_invoice_no || '',
+      invoice_date: inv.invoice_date || '',
+      due_date: inv.due_date || '',
+      order_no: inv.order_no || '',
+      order_date: inv.order_date || '',
+      payment_terms: inv.payment_terms || '',
+      distributor_name: distributorName,
+      supplier_gstin: inv.gstin || '',
+      notes: inv.notes || '',
+      discount: num(inv.discount),
+      freight: num(inv.freight),
+      round_off: num(inv.round_off),
+      printed_total: inv.printed_total ?? ''
+    },
+    items: items.map(it => ({
+      medicine_name: [it.name || it.medicine || '', it.strength || ''].filter(Boolean).join(' '),
+      batch_no: it.batch_no || '',
+      expiry: it.expiry || '',
+      qty: num(it.qty),
+      free_qty: num(it.free_qty),
+      pack: num(it.pack) || 1,
+      mrp: num(it.mrp),
+      price: num(it.price ?? it.unit_price),
+      discount: num(it.discount ?? it.line_discount),
+      tax_rate: num(it.tax_rate),
+      line_net: num(it.line_net),
+      hsn: it.hsn || ''
+    })),
+    payments: payments.map(p => ({
+      payment_no: p.payment_no || '',
+      amount: num(p.amount),
+      method: p.method || '',
+      reference: p.reference || '',
+      created_at: p.created_at || ''
+    })),
+    totals: {
+      subtotal: num(inv.subtotal),
+      gst: num(inv.tax),
+      discount: num(inv.discount),
+      freight: num(inv.freight),
+      roundOff: num(inv.round_off),
+      total: num(inv.total ?? inv.printed_total)
+    }
+  };
+}
+async function postPurchaseToGoogleSheets(invoiceId, purchaseNo) {
+  const endpoint = sheetsEndpoint();
+  if (!endpoint) throw new Error('Google Sheets URL is not configured in assets/js/google-sheets-config.js.');
+  const payload = await buildPurchaseSheetPayload(invoiceId, purchaseNo);
+  // Apps Script Web Apps do not expose CORS response headers reliably. A
+  // no-cors POST is therefore used; a resolved fetch means submitted, not
+  // independently verified by the browser.
+  await fetch(endpoint, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload)
+  });
+}
+if (isAdmin) {
+  $('syncExistingPurchases')?.addEventListener('click', async () => {
+    const btn = $('syncExistingPurchases');
+    const endpoint = sheetsEndpoint();
+    if (!endpoint) return flash('Add your Google Apps Script Web App URL in google-sheets-config.js first.', true);
+    const confirmed = window.confirm('Sync every posted purchase bill in this branch to Google Sheets? Existing PO tabs will be overwritten with the latest database details. This does not change Supabase data.');
+    if (!confirmed) return;
+    btn.disabled = true;
+    const oldLabel = btn.innerHTML;
+    let done = 0, failed = [];
+    try {
+      const { data: bills, error } = await sb.from('purchase_invoices')
+        .select('id,purchase_no')
+        .eq('branch_id', prof.branch_id)
+        .not('purchase_no', 'is', null)
+        .order('purchase_no', { ascending: true });
+      if (error) throw error;
+      const list = bills || [];
+      if (!list.length) { flash('No posted purchase bills were found for this branch.'); return; }
+      for (let i = 0; i < list.length; i++) {
+        const bill = list[i];
+        try {
+          await postPurchaseToGoogleSheets(bill.id, bill.purchase_no);
+          done++;
+        } catch (err) {
+          failed.push(`PO No ${bill.purchase_no}: ${err.message || err}`);
+        }
+        btn.innerHTML = `${I.share}<span>Syncing ${i + 1}/${list.length}</span>`;
+        setMsg(`Google Sheets sync submitted for ${done} of ${list.length} purchase bills${failed.length ? ` · ${failed.length} failed` : ''}.`);
+      }
+      if (failed.length) {
+        setMsg(`Sync submitted: ${done}/${list.length}. Failed: ${failed.slice(0, 8).join(' | ')}${failed.length > 8 ? ` · and ${failed.length - 8} more` : ''}`, 'error');
+      } else {
+        flash(`Submitted ${done} purchase bills to Google Sheets. Check PO No 1–${list[list.length - 1].purchase_no} worksheets.`);
+      }
+    } catch (err) {
+      flash(`Google Sheets sync could not finish: ${friendly(err)}`, true);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = oldLabel;
+    }
+  });
+}
+
 $('postNow').onclick = async () => {
   $('confirmDialog').close();
   $('postNow').disabled = true;
@@ -973,12 +1098,16 @@ $('postNow').onclick = async () => {
   const items = [...$('itemRows').children].map(tr => {
     const c = calcLine(tr);
     return {
-      medicine_id: tr.dataset.medicineId, batch_no: tr.querySelector('.batch').value.trim(), expiry: expISO(tr),
+      medicine_id: tr.dataset.medicineId, medicine_name: tr.querySelector('.med-name')?.value?.trim() || '', batch_no: tr.querySelector('.batch').value.trim(), expiry: expISO(tr),
       qty: c.qty, free_qty: c.free, pack: c.pack, price: Math.round(c.priceEx * 10000) / 10000,
       discount: Math.round(c.discEx * 100) / 100, tax_rate: c.gst, mrp: c.mrp || null,
       hsn: null, rate_mode: c.mode
     };
   });
+  header.distributor_name = $('supplierName')?.value?.trim() || '';
+  header.supplier_invoice_no = $('invoiceNo')?.value?.trim() || '';
+  header.payment_terms = $('paymentTerms')?.value || '';
+  header.notes = $('notes')?.value?.trim() || '';
   const payment = isAdmin && num($('amountPaid').value) > 0
     ? { amount: num($('amountPaid').value), method: $('paymentMode').value, reference: $('paymentRef').value.trim() || null, paid_date: $('paidDate').value || today() } : null;
   const { data: invoiceId, error } = currentOrderId
@@ -989,6 +1118,17 @@ $('postNow').onclick = async () => {
 
   const { data: pnRow } = await sb.from('purchase_invoices').select('purchase_no').eq('id', invoiceId).maybeSingle();
   let note = pnRow?.purchase_no != null ? `Purchase order no. ${pnRow.purchase_no} posted and stock updated.` : 'Purchase posted and stock updated.';
+  // Sync the posted bill from its saved database record. A Sheets failure must
+  // never roll back or misreport a successfully posted purchase.
+  try {
+    if (pnRow?.purchase_no != null && sheetsEndpoint()) {
+      await postPurchaseToGoogleSheets(invoiceId, pnRow.purchase_no);
+      note += ' Google Sheets sync submitted.';
+    }
+  } catch (sheetError) {
+    console.warn('Google Sheets sync failed; purchase is already saved.', sheetError);
+    note += ' Google Sheets sync failed; use Sync Existing Bills to retry.';
+  }
   if (attachments.length) {
     setMsg('Purchase posted. Uploading bill files…');
     const failed = await uploadAttachments(invoiceId, header.distributor_id, header.invoice_date);
@@ -1301,7 +1441,9 @@ function renderTop() {
     || '<tr><td colspan="3" class="dl-empty">No purchases in this period.</td></tr>';
 }
 function renderSummary() {
-  const cur = monthStats(0);
+  const [periodFrom, periodTo] = periodRange();
+  const periodBills = billsLive().filter(p => (!periodFrom || p.invoice_date >= periodFrom) && (!periodTo || p.invoice_date <= periodTo));
+  const cur = { n: periodBills.length, value: periodBills.reduce((a,p)=>a+num(p.total),0), packs: periodBills.reduce((a,p)=>a+num(p.pack_qty),0), dists: new Set(periodBills.map(p=>p.distributor_id).filter(Boolean)).size };
   const open = orderRows.filter(o => o.status === 'ordered' || o.status === 'partial');
   $('sumTiles').innerHTML = `
     <div class="g"><b>${isAdmin ? rupees0(cur.value) : count(cur.n)}</b><span>${isAdmin ? 'Total Purchases' : 'Purchase Bills'}</span></div>
@@ -1867,7 +2009,7 @@ $('fStatus').onchange = () => { tab = $('fStatus').value || 'all'; page = 1; doc
 let st;
 $('searchPurchase').addEventListener('input', () => { clearTimeout(st); st = setTimeout(() => { page = 1; renderList(); clearTimeout(medT); medT = setTimeout(medicineSearch, 300); }, 200); });
 ['fDist', 'perPage'].forEach(id => $(id).onchange = () => { page = 1; renderList(); });
-$('period').onchange = () => { if ($('period').value === 'custom') { $('filterPop').hidden = false; $('fromDate').focus(); } page = 1; renderList(); renderTop(); };
+$('period').onchange = () => { if ($('period').value === 'custom') { $('filterPop').hidden = false; $('fromDate').focus(); } page = 1; renderList(); renderTop(); renderSummary(); };
 $('pager').onclick = e => { const b = e.target.closest('[data-page]'); if (b && !b.disabled) { page = Number(b.dataset.page); renderList(); } };
 $('filterBtn').onclick = e => { e.stopPropagation(); $('filterPop').hidden = !$('filterPop').hidden; };
 $('filterPop').onclick = e => e.stopPropagation();
@@ -1875,14 +2017,14 @@ document.addEventListener('click', () => { $('filterPop').hidden = true; });
 $('applyFilters').onclick = () => {
   if ($('fromDate').value || $('toDate').value) $('period').value = 'custom';
   filt.min = $('fMin')?.value ?? ''; filt.max = $('fMax')?.value ?? ''; filt.unpaid = !!$('fUnpaid')?.checked; filt.nodoc = $('fNoDoc').checked;
-  $('filterPop').hidden = true; page = 1; renderList(); renderTop();
+  $('filterPop').hidden = true; page = 1; renderList(); renderTop(); renderSummary();
 };
 $('clearFilters').onclick = () => {
   ['searchPurchase', 'fromDate', 'toDate', 'fMin', 'fMax'].forEach(id => { if ($(id)) $(id).value = ''; });
   if ($('fUnpaid')) $('fUnpaid').checked = false; $('fNoDoc').checked = false;
   Object.assign(filt, { min: '', max: '', unpaid: false, nodoc: false });
   $('fDist').value = ''; $('period').value = '30'; medHits = new Set();
-  $('filterPop').hidden = true; setTab('all'); renderTop();
+  $('filterPop').hidden = true; setTab('all'); renderTop(); renderSummary();
 };
 $('trendRange').onchange = drawChart;
 let rz; new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(drawChart, 120); }).observe($('chart'));
@@ -1908,7 +2050,7 @@ if (!canWrite) { $('newPurchase').disabled = true; $('newPurchase').title = 'You
 var periodBar = mountPeriodBar($('periodBar'), { value: $('period').value, onChange: (k, f, t) => {
   $('period').value = k;
   if (k === 'custom') { $('fromDate').value = f; $('toDate').value = t; }
-  page = 1; renderList(); renderTop();
+  page = 1; renderList(); renderTop(); renderSummary();
 } });
 $('listSort').value = listSort;
 $('listSort').onchange = () => { listSort = $('listSort').value; try { localStorage.setItem('pp_purchase_sort', listSort); } catch { /* private mode */ } page = 1; renderList(); };
