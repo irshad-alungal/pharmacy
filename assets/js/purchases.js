@@ -82,6 +82,8 @@ const [distRes] = await Promise.all([
 const allDists = distRes.data || [];
 const dists = allDists.filter(d => d.active !== false);
 const medicineMap = new Map();
+// Per-medicine purchase history used for batch suggestions and non-blocking mismatch notices.
+const batchHistoryMap = new Map();
 let purchaseRows = [];
 let draftRows = [];
 let orderRows = [];
@@ -327,14 +329,14 @@ function makeItemRow(seed = {}, focus = false) {
     ['#', '<span class="pb-n"></span>', 'c-n'],
     ['Medicine *', `<input class="med-name" placeholder="Type medicine name…" autocomplete="off" value="${esc(seed.medicine_label || '')}"><small class="pb-medinfo"></small><button type="button" class="purchase-link create-med" hidden>+ Create “<span></span>”</button>`, 'c-med'],
     ['Pack', `<input class="pack" type="number" min="1" step="1" value="${seed.pack ?? 1}" title="Units in one pack (15'S = 15)">`, 'c-pack'],
-    ['Batch *', `<input class="batch" placeholder="Batch" maxlength="40" value="${esc(seed.batch_no || '')}">`, 'c-batch'],
-    ['Expiry *', `<input class="expiry" placeholder="MM/YY" maxlength="10" value="${esc(expShow(seed.expiry || ''))}" inputmode="numeric"><small class="pb-exp"></small>`, 'c-exp'],
+    ['Batch *', `<input class="batch" placeholder="Batch" maxlength="40" value="${esc(seed.batch_no || '')}"><small class="pb-batch-alert"></small>`, 'c-batch'],
+    ['Expiry *', `<input class="expiry" placeholder="MM/YY" maxlength="10" value="${esc(expShow(seed.expiry || ''))}" inputmode="numeric"><small class="pb-exp"></small><small class="pb-batch-alert" data-batch-field="expiry"></small>`, 'c-exp'],
     ['Qty *', `<input class="qty" type="number" min="1" step="1" value="${seed.qty ?? 1}"><small class="pb-units">= <output class="stock-units">0</output> units</small>`, 'c-qty'],
     ['Free', `<input class="free" type="number" min="0" step="1" value="${seed.free_qty ?? 0}">`, 'c-free'],
-    ['MRP / pack', `<input class="mrp" type="number" min="0" step=".01" value="${seed.mrp ?? 0}"><small class="pb-units"><output class="billing-rate">₹0.00</output>/unit</small>`, 'c-mrp'],
-    ['Rate / pack *', `<input class="rate" type="number" min="0" step=".01" value="${seed.rate ?? 0}"><select class="rate-mode" aria-label="Rate mode"><option value="exclusive">+GST</option><option value="inclusive">incl. GST</option></select>`, 'c-rate'],
-    ['Discount', `<input class="disc" maxlength="12" placeholder="3% or 10" value="${esc(discText)}" title="3% = percentage · 10 = fixed ₹ amount"><small class="pb-units pb-disc-hint"></small>`, 'c-sch'],
-    ['GST %', `<input class="gst" type="number" min="0" max="40" step=".01" inputmode="decimal" aria-label="GST %" title="Type the GST % (0 allowed)">`, 'c-gst'],
+    ['MRP / pack', `<input class="mrp" type="number" min="0" step=".01" value="${seed.mrp ?? 0}"><small class="pb-units"><output class="billing-rate">₹0.00</output>/unit</small><small class="pb-batch-alert" data-batch-field="mrp"></small>`, 'c-mrp'],
+    ['Rate / pack *', `<input class="rate" type="number" min="0" step=".01" value="${seed.rate ?? 0}"><select class="rate-mode" aria-label="Rate mode"><option value="exclusive">+GST</option><option value="inclusive">incl. GST</option></select><small class="pb-batch-alert" data-batch-field="rate"></small>`, 'c-rate'],
+    ['Discount', `<input class="disc" maxlength="12" placeholder="3% or 10" value="${esc(discText)}" title="3% = percentage · 10 = fixed ₹ amount"><small class="pb-units pb-disc-hint"></small><small class="pb-batch-alert" data-batch-field="disc"></small>`, 'c-sch'],
+    ['GST %', `<input class="gst" type="number" min="0" max="40" step=".01" inputmode="decimal" aria-label="GST %" title="Type the GST % (0 allowed)"><small class="pb-batch-alert" data-batch-field="gst"></small>`, 'c-gst'],
     ['Taxable', '<output class="line-taxable">₹0.00</output>', 'c-r c-tx'],
     ['Net', '<output class="line-total">₹0.00</output>', 'c-r c-net'],
     ['', `<div class="pb-row-acts"><button class="dl-act dup-line" type="button" title="Same medicine, another batch" aria-label="Duplicate line">${I.layers}</button><button class="dl-act remove-line" type="button" title="Remove line" aria-label="Remove medicine row">${I.xs}</button></div>`, 'c-act']
@@ -446,6 +448,95 @@ async function searchMedicines(text) {
   return data || [];
 }
 
+
+async function loadBatchHistory(medicineId) {
+  if (!medicineId) return [];
+  if (batchHistoryMap.has(medicineId)) return batchHistoryMap.get(medicineId);
+  // Reuse the branch-secured purchase-history RPC so we don't expose other branches' batches.
+  const { data, error } = await sb.rpc('billing_purchase_history', { p_medicine: medicineId, p_batch: null });
+  if (error) {
+    console.warn('Could not load batch history for purchase suggestions:', error);
+    batchHistoryMap.set(medicineId, []);
+    return [];
+  }
+  const entries = Array.isArray(data?.entries) ? data.entries : [];
+  // The RPC orders the newest entries first. Keep a normalized, safe client-side snapshot.
+  const normalized = entries.filter(x => x && x.batch_no).map(x => ({
+    ...x,
+    batch_no: String(x.batch_no).trim(),
+    expiry: x.expiry ? String(x.expiry).slice(0, 10) : '',
+    mrp_pack: num(x.mrp_pack),
+    rate: num(x.rate),
+    disc_amt: num(x.disc_amt),
+    disc_pct: x.disc_pct == null ? null : num(x.disc_pct),
+    gst: num(x.gst),
+    pack: Math.max(1, num(x.pack) || 1),
+    qty_packs: Math.max(1, num(x.qty_packs) || 1)
+  }));
+  batchHistoryMap.set(medicineId, normalized);
+  return normalized;
+}
+function batchEntriesFor(tr) {
+  const list = batchHistoryMap.get(tr.dataset.medicineId) || [];
+  const batch = tr.querySelector('.batch').value.trim().toLowerCase();
+  return batch ? list.filter(x => x.batch_no.toLowerCase() === batch) : [];
+}
+function batchDiscText(entry) {
+  if (entry.disc_pct != null && entry.disc_pct > 0) return `${entry.disc_pct}%`;
+  const perPack = entry.disc_amt > 0 ? entry.disc_amt / Math.max(1, entry.qty_packs || 1) : 0;
+  return perPack > 0 ? String(r2(perPack)) : '';
+}
+function applyExistingBatch(tr, entry) {
+  if (!entry) return;
+  tr.dataset.batchReference = JSON.stringify({
+    batch_no: entry.batch_no, expiry: entry.expiry, mrp: entry.mrp_pack,
+    rate: entry.rate, disc: batchDiscText(entry), gst: entry.gst, pack: entry.pack
+  });
+  tr.querySelector('.batch').value = entry.batch_no;
+  if (entry.expiry) tr.querySelector('.expiry').value = expShow(entry.expiry);
+  tr.querySelector('.pack').value = String(entry.pack || 1);
+  tr.querySelector('.mrp').value = String(entry.mrp_pack || 0);
+  tr.querySelector('.rate').value = String(entry.rate || 0);
+  tr.querySelector('.disc').value = batchDiscText(entry);
+  tr.querySelector('.gst').value = String(entry.gst ?? 0);
+  tr.dataset.gstTouched = '1';
+  updateBatchAlerts(tr);
+  calcTotals();
+}
+function updateBatchAlerts(tr) {
+  if (!tr) return;
+  const refs = (() => { try { return JSON.parse(tr.dataset.batchReference || 'null'); } catch { return null; } })();
+  const matching = batchEntriesFor(tr);
+  const latest = refs || matching[0] || null;
+  const fields = {
+    expiry: { selector: '.expiry', current: () => parseExp(tr.querySelector('.expiry').value) || '', ref: x => x.expiry || '', show: v => v ? expShow(v) : '' },
+    mrp: { selector: '.mrp', current: () => r2(num(tr.querySelector('.mrp').value)), ref: x => r2(num(x.mrp_pack)), show: v => fmt(v) },
+    rate: { selector: '.rate', current: () => r2(num(tr.querySelector('.rate').value)), ref: x => r2(num(x.rate)), show: v => fmt(v) },
+    disc: { selector: '.disc', current: () => tr.querySelector('.disc').value.trim(), ref: x => String(batchDiscText(x) || ''), show: v => v || '0' },
+    gst: { selector: '.gst', current: () => r2(num(tr.querySelector('.gst').value)), ref: x => r2(num(x.gst)), show: v => `${v}%` }
+  };
+  for (const [key, cfg] of Object.entries(fields)) {
+    const node = tr.querySelector(`[data-batch-field="${key}"]`);
+    if (!node) continue;
+    const distinct = new Set(matching.map(x => String(cfg.ref(x))));
+    const changed = latest && String(cfg.current()) !== String(cfg.ref(latest));
+    if (distinct.size > 1) {
+      const vals = [...distinct].slice(0, 3).map(v => cfg.show(v)).join(' / ');
+      node.textContent = `Saved records for this batch differ (${vals}). Verify the supplier bill.`;
+    } else if (changed) {
+      node.textContent = `Differs from saved batch detail (${cfg.show(cfg.ref(latest))}). Verify if correct.`;
+    } else node.textContent = '';
+  }
+  const batchNode = tr.querySelector('.pb-batch-alert');
+  if (batchNode) {
+    const variants = new Set(matching.map(x => `${x.expiry}|${x.mrp_pack}|${x.rate}|${x.gst}`));
+    batchNode.textContent = variants.size > 1 ? 'This batch has differing saved details. Check the fields; saving is still allowed.' : '';
+  }
+}
+function pickBatchForRow(tr, entry) {
+  applyExistingBatch(tr, entry);
+}
+
 async function resolveMedicine(tr) {
   const input = tr.querySelector('.med-name');
   const label = input.value.trim();
@@ -464,6 +555,13 @@ async function resolveMedicine(tr) {
     createBtn.hidden = true;
     if (!tr.dataset.gstTouched && m.tax_rate != null) setGst(tr, m.tax_rate);
     tr.querySelector('.pb-medinfo').textContent = [m.tax_rate != null ? `GST ${num(m.tax_rate)}%` : '', num(m.mrp) > 0 ? `master MRP ₹${money2(m.mrp)}/unit` : ''].filter(Boolean).join(' · ');
+    await loadBatchHistory(m.id);
+    const enteredBatch = tr.querySelector('.batch').value.trim().toLowerCase();
+    if (enteredBatch) {
+      const existing = batchEntriesFor(tr)[0];
+      if (existing && !tr.dataset.batchReference) applyExistingBatch(tr, existing);
+      else updateBatchAlerts(tr);
+    }
   } else {
     delete tr.dataset.medicineId;
     tr.classList.add('unknown');
@@ -481,15 +579,40 @@ attachSuggest($('itemRows'), '.med-name', async q => {
   const list = await searchMedicines(q);
   return list.map(m => ({ label: medLabel(m), value: medLabel(m), sub: [m.tax_rate != null ? `GST ${num(m.tax_rate)}%` : '', num(m.mrp) > 0 ? `MRP ₹${money2(m.mrp)}/unit` : ''].filter(Boolean).join(' · '), data: m }));
 }, (input, it) => { medicineMap.set(it.value.toLowerCase(), it.data); const tr = input.closest('tr'); if (tr) resolveMedicine(tr); }, { min: 2, limit: 10 });
+attachSuggest($('itemRows'), '.batch', async (q, input) => {
+  const tr = input.closest('tr');
+  const history = tr?.dataset.medicineId ? await loadBatchHistory(tr.dataset.medicineId) : [];
+  const term = String(q || '').trim().toLowerCase();
+  const unique = new Map();
+  for (const entry of history) {
+    if (term && !entry.batch_no.toLowerCase().includes(term)) continue;
+    if (!unique.has(entry.batch_no.toLowerCase())) unique.set(entry.batch_no.toLowerCase(), entry);
+  }
+  return [...unique.values()].slice(0, 12).map(entry => ({
+    label: entry.batch_no,
+    value: entry.batch_no,
+    sub: [`Exp ${expShow(entry.expiry)}`, `MRP ${fmt(entry.mrp_pack)}`, `Rate ${fmt(entry.rate)}`, `GST ${entry.gst}%`].join(' · '),
+    data: entry
+  }));
+}, (input, item) => {
+  const tr = input.closest('tr');
+  if (tr) pickBatchForRow(tr, item.data);
+}, { min: 0, limit: 12, showOnEmpty: true });
 $('itemRows').addEventListener('input', e => {
   const tr = e.target.closest('tr');
   if (!tr) return;
   if (e.target.classList.contains('gst')) tr.dataset.gstTouched = '1';
+  if (e.target.matches('.expiry,.mrp,.rate,.disc,.gst,.batch')) updateBatchAlerts(tr);
   calcTotals();
 });
 $('itemRows').addEventListener('change', e => {
   const tr = e.target.closest('tr');
   if (tr && e.target.classList.contains('med-name')) resolveMedicine(tr);
+  if (tr && e.target.classList.contains('batch')) {
+    const match = batchEntriesFor(tr)[0];
+    if (match) applyExistingBatch(tr, match);
+    else { delete tr.dataset.batchReference; updateBatchAlerts(tr); }
+  }
   calcTotals();
 });
 $('itemRows').addEventListener('click', e => {

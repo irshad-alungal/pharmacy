@@ -1,7 +1,8 @@
 {
-  "version": "100.4.0",
+  "version": "100.4.1",
   "build": "2026-12-18",
   "notes": [
+    "Purchase batch history: selecting an existing medicine now enables batch-number suggestions from branch-scoped purchase history; selecting a batch prefills expiry, pack, MRP/pack, rate/pack, discount and GST. Field differences and inconsistent historical values show small informational warnings only and do not block purchase submission.",
     "Unified selected-period filtering across Sales, Returns, Purchases, and Expenses summary KPI cards.",
     "Sales KPI cards now use the active date range; Sales Summary and Payment Methods continue to use that same range.",
     "Purchase KPI cards now recalculate from the selected period, and the purchase trend/list summaries refresh when the period changes.",

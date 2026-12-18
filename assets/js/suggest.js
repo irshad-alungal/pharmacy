@@ -60,7 +60,7 @@ export function attachSuggest(root, selector, source, onPick, opts = {}) {
     box.hidden = false; place(); paint();
   };
   root.addEventListener('input', e => { if (e.target.matches?.(selector) && e.isTrusted !== false) show(e.target); });
-  root.addEventListener('focusin', e => { if (e.target.matches?.(selector) && e.target.value.trim()) show(e.target); });
+  root.addEventListener('focusin', e => { if (e.target.matches?.(selector) && (e.target.value.trim() || opts.showOnEmpty)) show(e.target); });
   root.addEventListener('focusout', e => { if (e.target === cur) setTimeout(() => { if (document.activeElement !== cur) close(); }, 120); });
   root.addEventListener('keydown', e => {
     if (!e.target.matches?.(selector) || !box || box.hidden || e.target !== cur) return;

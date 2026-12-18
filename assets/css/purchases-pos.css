@@ -485,3 +485,30 @@ dialog.pb-dlg { width: min(97vw, 1560px) !important; max-width: calc(100vw - 20p
 .pb-auto { background: #f2f7f2 !important; font-weight: 700 !important; color: #0b7a14 !important; cursor: default; }
 .pur-pno { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 999px; background: #e8f6ea; color: #0b7a14; font-size: .72rem; font-weight: 700; }
 @media (max-width: 760px) { .pb-conf-head { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+
+/* Purchase batch history: suggestions and informational mismatch notices. */
+.purchase-page .pb-batch-alert {
+  display:block;
+  min-height:0;
+  margin-top:3px;
+  color:#9a5b00;
+  font-size:10px;
+  line-height:1.25;
+  font-weight:500;
+  white-space:normal;
+}
+.purchase-page .pb-batch-alert:empty { display:none; }
+.purchase-page .pb-batch-alert:not(:empty) {
+  padding:2px 4px;
+  border-radius:4px;
+  background:#fff7e6;
+}
+.purchase-page .pb-exp-alert { color:#9a5b00; }
+.purchase-page .c-batch input:focus {
+  border-color:#16a34a;
+  box-shadow:0 0 0 2px rgba(22,163,74,.12);
+}
+@media(max-width:760px) {
+  .purchase-page .pb-batch-alert { font-size:10px; max-width:100%; }
+}
