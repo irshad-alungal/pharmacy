@@ -9,7 +9,6 @@ import { sb } from './supabase-client.js';
 import { instantLoad } from './instant-cache.js';
 import { mountShell } from './navigation.js';
 import { openDailyReport } from './daily-report.js';
-import { openEndOfDay } from './eod-report.js';
 import { esc } from './utils.js';
 import { friendly } from './ui.js';
 import { printHTML } from './invoice.js';
@@ -124,7 +123,6 @@ const periodText = (def, a) => !def.params.includes('range') ? (def.params.inclu
 
 const KPI = (cls, ic, label, id) => `<button type="button" class="dz-kpi ${cls} md-kpi" data-kpi="${id}"><span class="dz-kpi-icon">${ic}</span><span class="dz-kpi-body"><span class="dz-kpi-label">${label}</span><strong id="${id}"><span class="dz-skel"></span></strong><small id="${id}Note"></small></span></button>`;
 const QUICK = [
-  { k: 'eodrep', ic: I.doc, col: 'b', t: 'End Of Day Report', d: 'Summary · Detail · Invoice · POS sale return — screen, Excel, PDF', open: () => openEndOfDay({ sb, prof }) },
   { k: 'dailyrep', ic: I.doc, col: 'g', t: 'Daily Sales & Expense Report', d: 'Sales, expenses, cash, purchases — one A4 PDF', open: () => openDailyReport({ sb, prof }) },
   { k: 'today', ic: I.today, col: 'g', t: "Today's Sales Report", d: 'Invoice-wise sales for today', run: () => ({ id: 'sales', from: todayIso(), to: todayIso() }) },
   { k: 'month', ic: I.month, col: 'b', t: "This Month's Summary", d: 'Day-wise sales, purchases & expenses', run: () => ({ id: 'period', from: monthStart(todayIso()), to: todayIso(), bucket: 'day' }) },
@@ -224,12 +222,43 @@ $('view').innerHTML = `
     </section>
 
     <section class="pos-card rp-quick">
+      <div class="dl-card-head"><h2>End Of Day Report</h2><button type="button" class="pos-btn pos-btn-solid" id="openEod">${I.play}<span>Generate EOD Report</span></button></div>
+      <p class="dl-muted">Summary, cashier-wise transaction detail, invoice register, POS sale returns, payment reconciliation, medicine cost and margin.</p>
+    </section>
+    <section class="pos-card rp-quick">
       <div class="dl-card-head"><h2>Quick Reports</h2></div>
       <div class="rp-qlist" id="quick">${QUICK.map(q => `<button type="button" data-quick="${q.k}"><span class="rp-q-ic ${q.col}">${q.ic}</span><span class="rp-q-t"><b>${q.t}</b><small>${q.d}</small></span>${I.chev}</button>`).join('')}</div>
     </section>
   </div>
 </div>
 
+<dialog id="eodDlg" class="pos-dialog dl-dialog md-wide sl-dlg rp-dlg rp-eod-dialog">
+  <button type="button" class="pos-icon-btn dl-x" data-close aria-label="Close">${I.xs}</button>
+  <div class="rp-gen rp-eod">
+    <h3 class="rt-dlg-title">${I.report} End Of Day Report</h3>
+    <p class="rp-eod-subtitle">Generate cashier-wise, payment-wise and daily sales reconciliation reports.</p>
+    <div class="rp-eod-grid">
+      <div class="pos-field"><label for="eodFrom">From date &amp; time</label><input id="eodFrom" type="datetime-local"></div>
+      <div class="pos-field"><label for="eodTo">To date &amp; time</label><input id="eodTo" type="datetime-local"></div>
+      <div class="pos-field"><label for="eodCashier">Cashier Name</label><select id="eodCashier"><option value="">All</option></select></div>
+      <div class="pos-field"><label for="eodPayment">Payment Mode</label><select id="eodPayment"><option value="">All</option><option value="cash">Cash</option><option value="card">Card</option><option value="upi">UPI</option><option value="credit">Credit</option></select></div>
+      <div class="pos-field"><label for="eodCardType">Card Type</label><select id="eodCardType"><option value="">All</option></select></div>
+      <div class="pos-field"><label for="eodInsurance">Insurance Company</label><select id="eodInsurance"><option value="">All</option></select></div>
+      <div class="pos-field"><label for="eodPlan">Insurance Plan</label><select id="eodPlan"><option value="">All</option></select></div>
+      <div class="pos-field"><label for="eodCredit">Credit Company</label><select id="eodCredit"><option value="">All</option></select></div>
+      <div class="pos-field"><label for="eodType">Report Type</label><select id="eodType"><option value="summary">Summary</option><option value="detail">Detail</option><option value="invoice">Invoice</option><option value="return">POS Sale Return</option></select></div>
+      <label class="rp-eod-check"><input type="checkbox" id="eodIncludeVoid"> Include cancelled / refunded bills</label>
+    </div>
+    <div class="pos-dialog-foot rp-eod-actions">
+      <button type="button" class="pos-btn pos-btn-solid" id="eodGenerate">${I.play}<span>Generate EOD Report</span></button>
+      <button type="button" class="pos-btn" id="eodPrint" disabled>${I.print}<span>Print</span></button>
+      <button type="button" class="pos-btn" id="eodExport" disabled>${I.download}<span>Export CSV</span></button>
+      <button type="button" class="pos-btn" data-close>Close</button>
+    </div>
+    <p id="eodStatus" class="rp-eod-status" role="status" aria-live="polite"></p>
+    <div id="eodResult" class="rp-result"><p class="dl-muted">Choose a date range and report type, then select Generate.</p></div>
+  </div>
+</dialog>
 <dialog id="genDlg" class="pos-dialog dl-dialog md-wide sl-dlg rp-dlg"><button type="button" class="pos-icon-btn dl-x" data-close aria-label="Close">${I.xs}</button>
   <div class="rp-gen">
     <h3 class="rt-dlg-title" id="genTitle">${I.play} Generate Report</h3>
@@ -262,8 +291,169 @@ mountGlobalSearch({ sb, prof });
 let toastT;
 const toast = (m, bad = false) => { const el = $('toast'); el.textContent = m; el.className = `dl-toast show${bad ? ' bad' : ''}`; clearTimeout(toastT); toastT = setTimeout(() => { el.className = 'dl-toast'; }, bad ? 7000 : 4500); };
 const note = (m, bad) => { $('pmsg').textContent = m; $('pmsg').className = m ? `md-msg purchase-flash ${bad ? 'purchase-warning' : 'purchase-notice'}` : 'md-msg'; };
-for (const d of ['genDlg', 'puDlg']) $(d).addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target === $(d)) $(d).close(); });
+for (const d of ['genDlg', 'puDlg', 'eodDlg']) $(d).addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target === $(d)) $(d).close(); });
 const dlg = html => { $('puPanel').innerHTML = html; if (!$('puDlg').open) $('puDlg').showModal(); };
+// End Of Day Report — database-backed, branch-scoped report rows (migration 0060).
+let eodRows = [], eodDisplayRows = [], eodTitle = 'End Of Day Report', eodCols = [];
+const eodN = v => Number.isFinite(Number(v)) ? Number(v) : 0;
+const eodMoney = v => fmtMoney(eodN(v));
+const eodText = v => v == null || v === '' ? '—' : String(v);
+const eodDateLabel = v => {
+  if (!v) return '—';
+  const d = new Date(`${String(v).slice(0,10)}T00:00:00+05:30`);
+  return Number.isNaN(d.getTime()) ? String(v) : d.toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'2-digit',year:'numeric'});
+};
+const eodLocalInput = (date, end=false) => `${date}T${end?'23:59':'00:00'}`;
+const eodIso = (value, end=false) => new Date(`${value}:${end?'59.999':'00'}+05:30`).toISOString();
+const eodSelectOptions = (id, values, selected='') => {
+  const el = $(id), clean = [...new Set(values.map(v=>String(v||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  el.innerHTML = '<option value="">All</option>' + clean.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
+  if (clean.includes(selected)) el.value = selected;
+};
+const eodFiltered = () => {
+  let rows = [...eodRows];
+  const cashier=$('eodCashier').value, payment=$('eodPayment').value, card=$('eodCardType').value,
+    insurance=$('eodInsurance').value, plan=$('eodPlan').value, credit=$('eodCredit').value;
+  if (!$('eodIncludeVoid').checked) rows=rows.filter(r=>r.status==='final');
+  if (cashier) rows=rows.filter(r=>r.cashier===cashier);
+  if (payment) rows=rows.filter(r=>eodN(r[payment])>0);
+  if (card) rows=rows.filter(r=>(r.card_type||'')===card);
+  if (insurance) rows=rows.filter(r=>(r.insurance_company||'')===insurance);
+  if (plan) rows=rows.filter(r=>(r.insurance_plan||'')===plan);
+  if (credit) rows=rows.filter(r=>(r.credit_company||'')===credit);
+  return rows;
+};
+function eodSummary(rows) {
+  const map=new Map();
+  for (const r of rows) {
+    const day=String(r.sale_date||'').slice(0,10);
+    if(!map.has(day)) map.set(day,{date:day,bills:0,gross_sale:0,discount:0,net_sale:0,cash:0,card:0,upi:0,credit:0,insurance:0,cost:0,margin:0,sale_vat:0,net_vat:0,returned:0,cost_complete:true});
+    const x=map.get(day); x.bills++;
+    x.cost_complete = x.cost_complete !== false && r.cost_complete === true;
+    for(const k of ['gross_sale','discount','net_sale','cash','card','upi','credit','insurance','sale_vat','net_vat','returned']) x[k]+=eodN(r[k]);
+    if(r.cost_complete === true) { x.cost+=eodN(r.cost); x.margin+=eodN(r.margin); }
+  }
+  return [...map.values()].sort((a,b)=>a.date.localeCompare(b.date)).map(x=>({...x,
+    cost:x.cost_complete?x.cost:null, margin:x.cost_complete?x.margin:null,
+    margin_pct:x.cost_complete&&x.net_sale>0?x.margin/x.net_sale*100:null}));
+}
+const EOD_DETAIL_COLS=[
+  ['invoice_no','Bill No.'],['member_id','Member ID'],['rx_no','Rx No.'],['created_at','Bill Date'],['cashier','Cashier'],
+  ['gross_sale','Gross Sale'],['discount','Discount'],['net_sale','Net'],['cash','Cash'],['card','Card'],['card_type','Card Type'],['card_last4','Card No.'],
+  ['insurance_company','Insurance Name'],['insurance','Insurance'],['insurance_plan','Insurance Plan'],['credit_company','Credit Company'],
+  ['credit','Credit'],['cost','Cost'],['cost_complete','Cost Complete'],['margin','Margin'],['margin_pct','Margin %'],['sale_vat','Sale VAT'],['net_vat','Net + VAT']
+];
+const EOD_INVOICE_COLS=[
+  ['invoice_no','Invoice No.'],['member_id','Member ID'],['rx_no','Rx No.'],['created_at','Date / Time'],['customer','Customer'],['cashier','Cashier'],['items','Items'],['qty','Qty'],
+  ['gross_sale','Gross Sale'],['discount','Discount'],['net_sale','Net Total'],['cash','Cash'],['upi','UPI'],['card','Card'],['credit','Credit'],
+  ['sale_vat','VAT'],['card_type','Card Type'],['card_last4','Card No.'],['insurance_company','Insurance Company'],['insurance_plan','Insurance Plan'],['insurance','Insurance Amount'],['credit_company','Credit Company'],['cost','Cost'],['cost_complete','Cost Complete'],['margin','Margin'],['status','Status']
+];
+const EOD_SUMMARY_COLS=[
+  ['date','Date'],['bills','Bills'],['gross_sale','Gross Sale'],['discount','Disc.'],['net_sale','Net'],
+  ['cash','Cash'],['card','Card'],['upi','UPI'],['credit','Credit'],['insurance','Insurance'],['cost','Cost'],['margin','Margin'],
+  ['margin_pct','Margin %'],['sale_vat','Sale VAT'],['net_vat','Net + VAT']
+];
+function eodCell(value,key) {
+  if(value==null || value==='') return '—';
+  if(['gross_sale','discount','net_sale','cash','card','upi','credit','insurance','cost','margin','sale_vat','net_vat','returned','total','tax'].includes(key)) return eodMoney(value);
+  if(key==='margin_pct') return `${eodN(value).toFixed(2)}%`;
+  if(key==='cost_complete') return value===true?'Yes':'No';
+  if(key==='sale_at'||key==='created_at') return new Date(value).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  if(key==='sale_date' || key==='date') return eodDateLabel(value);
+  return eodText(value);
+}
+function eodTable(rows, columns) {
+  if(!rows.length) return '<div class="rp-empty"><strong>No records found</strong><span>Try another date range or remove one or more filters.</span></div>';
+  return `<div class="rp-eod-table-wrap"><table class="dl-table rp-table rp-eod-table"><thead><tr>${columns.map(c=>`<th>${esc(c[1])}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${columns.map(([k])=>`<td>${esc(eodCell(r[k],k))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+function eodStats(rows) {
+  const sum=k=>rows.reduce((a,r)=>a+eodN(r[k]),0), creditReceived=eodN(rows[0]?.credit_received);
+  const items=[
+    ['No. of Bills',rows.length],['Cash',sum('cash')],['Card',sum('card')],['Insurance',sum('insurance')],
+    ['Credit',sum('credit')],['Rebate / Discount',sum('discount')],['Credit Received',creditReceived],
+    ['Recorded Cash',sum('cash')],['Recorded Card',sum('card')],['Recorded UPI',sum('upi')],['Recorded Insurance',sum('insurance')],
+    ['Recorded Credit',sum('credit')],['Sale VAT',sum('sale_vat')],['Grand Total',sum('net_vat')]
+  ];
+  return `<div class="rp-eod-stats">${items.map(([k,v])=>`<div class="rp-eod-stat"><span>${esc(k)}</span><b>${typeof v==='number'&&k!=='No. of Bills'?eodMoney(v):esc(v)}</b></div>`).join('')}</div>`;
+}
+function eodRender(kind, rows, from, to) {
+  let title='', display=[], cols=[];
+  if(kind==='summary') { title='End Of Day Summary Report'; display=eodSummary(rows); cols=EOD_SUMMARY_COLS; }
+  else if(kind==='detail') { title='End Of Day Detail Report'; display=rows; cols=EOD_DETAIL_COLS; }
+  else if(kind==='invoice') { title='End Of Day Invoice Report'; display=rows; cols=EOD_INVOICE_COLS; }
+  else { title='POS Sale Return Report'; display=rows; cols=[
+    ['return_no','Return No.'],['invoice_no','Invoice No.'],['created_at','Return Date'],['customer_name','Customer'],
+    ['created_by_name','Cashier'],['items','Items'],['qty','Qty'],['total','Return Amount'],['tax','VAT'],
+    ['refund_method','Refund Method'],['refund_type','Type'],['reason','Reason'],['medicines','Medicines']
+  ]; }
+  eodTitle=title; eodDisplayRows=display; eodCols=cols;
+  const total=kind==='summary'?rows.length:display.length;
+  $('eodResult').innerHTML=`<div class="rp-eod-report-head"><div><h3>${esc(title)}</h3><p>${esc(from.replace('T',' '))} to ${esc(to.replace('T',' '))} · ${total} record(s) · ${esc(shop||'PALLIKKAL PHARMACY')}</p></div><span class="rp-eod-print-date">Generated ${new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}</span></div>${kind!=='return'?eodStats(rows):''}${eodTable(display,cols)}`;
+  $('eodPrint').disabled=!display.length; $('eodExport').disabled=!display.length;
+}
+$('openEod').onclick = () => {
+  const d=todayIso(); $('eodFrom').value=eodLocalInput(d,false); $('eodTo').value=eodLocalInput(d,true);
+  $('eodStatus').textContent=''; $('eodResult').innerHTML='<p class="dl-muted">Choose the report filters and select Generate.</p>';
+  $('eodDlg').showModal();
+};
+$('eodGenerate').onclick = async () => {
+  const from=$('eodFrom').value,to=$('eodTo').value,kind=$('eodType').value;
+  if(!from||!to||to<from) return toast('Choose a valid From and To date/time.',true);
+  const fromDay=from.slice(0,10),toDay=to.slice(0,10);
+  if(daysBetween(fromDay,toDay)>400) return toast('Choose a range of 400 days or less.',true);
+  const out=$('eodResult'), status=$('eodStatus'), btn=$('eodGenerate');
+  out.innerHTML='<p class="dl-muted">Generating End Of Day Report from Supabase…</p>'; status.textContent='Loading actual transaction records…'; btn.disabled=true;
+  try {
+    if(kind==='return') {
+      const {data,error}=await sb.rpc('sales_returns_list',{p_from:fromDay,p_to:toDay});
+      if(error) throw error;
+      let rows=data||[];
+      const keepCashier=$('eodCashier').value;
+      eodSelectOptions('eodCashier',rows.map(r=>r.created_by_name),keepCashier);
+      const cashier=$('eodCashier').value, refundMethod=$('eodPayment').value;
+      if(cashier) rows=rows.filter(r=>r.created_by_name===cashier);
+      if(refundMethod) rows=rows.filter(r=>r.refund_method===refundMethod);
+      eodRows=rows;
+      eodRender(kind,rows,from,to);
+    } else {
+      const {data,error}=await sb.rpc('eod_report_rows',{p_from:eodIso(from),p_to:eodIso(to,true)});
+      if(error) throw error;
+      eodRows=data||[];
+      const keep={eodCashier:$('eodCashier').value,eodCardType:$('eodCardType').value,eodInsurance:$('eodInsurance').value,eodPlan:$('eodPlan').value,eodCredit:$('eodCredit').value};
+      eodSelectOptions('eodCashier',eodRows.map(r=>r.cashier),keep.eodCashier);
+      eodSelectOptions('eodCardType',eodRows.map(r=>r.card_type),keep.eodCardType);
+      eodSelectOptions('eodInsurance',eodRows.map(r=>r.insurance_company),keep.eodInsurance);
+      eodSelectOptions('eodPlan',eodRows.map(r=>r.insurance_plan),keep.eodPlan);
+      eodSelectOptions('eodCredit',eodRows.map(r=>r.credit_company),keep.eodCredit);
+      const rows=eodFiltered();
+      eodRender(kind,rows,from,to);
+    }
+    status.textContent=`Report generated from ${eodRows.length} source record(s).`;
+    if(kind!=='return' && eodRows.some(r=>r.cost_complete===false)) status.textContent+=' Some bills do not have complete FIFO cost allocations; cost and margin are blank for those records.';
+    if(kind!=='return' && !eodRows.some(r=>r.insurance_company||r.insurance_plan||r.credit_company||r.card_type)) {
+      status.textContent+=' Note: insurance, plan, credit-company, card type and member/Rx fields are optional metadata; existing bills will show blanks until those details are captured. Cash/card/UPI/credit values are recorded payment allocations, not a physical till count.';
+    }
+  } catch(err) {
+    const message=friendly(err);
+    out.innerHTML=`<div class="rp-eod-error"><b>Could not generate report</b><p>${esc(message)}</p><small>Check that Supabase migration 0060_eod_reporting.sql has been applied, then reload Reports.</small></div>`;
+    status.textContent='Report generation failed.';
+    toast(message,true);
+  } finally { btn.disabled=false; }
+};
+$('eodPrint').onclick=()=>{
+  if(!eodDisplayRows.length)return;
+  const table=eodTable(eodDisplayRows,eodCols);
+  const html=`<style>body{font:11px Arial;color:#172033}h1{font-size:18px;margin:0 0 6px}p{margin:4px 0 12px}.rp-eod-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}.rp-eod-stat{border:1px solid #aaa;padding:6px}.rp-eod-stat span,.rp-eod-stat b{display:block}.rp-eod-table{width:100%;border-collapse:collapse}.rp-eod-table th,.rp-eod-table td{border:1px solid #aaa;padding:5px;text-align:left}.rp-eod-table th{background:#e9eef5}</style><h1>${esc(eodTitle)}</h1><p>${esc($('eodFrom').value)} to ${esc($('eodTo').value)}</p>${$('eodResult').querySelector('.rp-eod-stats')?.outerHTML||''}${table}`;
+  printHTML(html,eodTitle,'a4');
+};
+$('eodExport').onclick=()=>{
+  if(!eodDisplayRows.length)return;
+  const cols=eodCols.map(c=>c[0]), headers=eodCols.map(c=>c[1]);
+  const csv=[headers.join(','),...eodDisplayRows.map(r=>cols.map(k=>`"${String(r[k]??'').replace(/"/g,'""')}"`).join(','))].join('\r\n');
+  const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=`EOD-${$('eodType').value}-${$('eodFrom').value.slice(0,10)}-${$('eodTo').value.slice(0,10)}.csv`;a.click();URL.revokeObjectURL(a.href);
+};
+
 const missing = e => /reports_overview|reports_sales_by_category|report_run|function|schema cache|does not exist|Could not find/i.test(e?.message || '');
 async function rpc(fn, args) { const { data, error } = await sb.rpc(fn, args); if (error) throw error; return data; }
 

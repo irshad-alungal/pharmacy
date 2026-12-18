@@ -88,7 +88,7 @@ const KPI = (cls, ic, label, id) => `<button type="button" class="dz-kpi ${cls} 
 const PERIODS = { today: 'Today', week: 'This Week', month: 'This Month', lastmonth: 'Last Month', '3m': 'Last 3 Months', year: 'This Year', lastyear: 'Last Year', all: 'All Time' };
 document.getElementById('ppSearchSlot').innerHTML = searchBox('ppSearch');
 
-let all = [];             // every expense since 1 Jan last year (drafts, posted, cancelled)
+let all = [];             // all expense records returned by the report RPC
 let cats = [];            // active + inactive categories
 let heads = null;         // category_id → { head, set } (0058)
 const HEADS = [['staff', 'Staff / Other Payments'], ['food', 'Tea / Food'], ['transport', 'Transport'], ['shop', 'Shop Expenses'], ['other', 'Other Expenses']];
@@ -160,9 +160,7 @@ $('view').innerHTML = `
 
     <section class="pos-card rt-reason ex-cats">
       <div class="dl-card-head"><h2>${I.pie}Expenses by Category</h2>
-        <div class="ex-catbar"><label class="dl-select pur-mini"><select id="catPeriod" aria-label="Period"><option value="today">Today</option><option value="week">This Week</option><option value="month" selected>This Month</option><option value="year">This Year</option><option value="all">All Time</option><option value="custom">Custom date</option></select></label>
-        <span class="ex-catcustom" id="catCustom" hidden><input type="date" id="catFrom" aria-label="From date"><span>to</span><input type="date" id="catTo" aria-label="To date"><button type="button" class="pos-btn pos-btn-sm pos-btn-solid" id="catGo">Apply</button></span></div></div>
-      <p class="dl-muted ex-catrange" id="catRange"></p>
+        <label class="dl-select pur-mini"><select id="catPeriod" aria-label="Period"><option value="today">Today</option><option value="week">This Week</option><option value="month">This Month</option><option value="year">This Year</option><option value="all">All Time</option><option value="custom">Custom date</option></select></label><span id="catCustomDates" class="ex-cat-custom" hidden><input id="catFrom" type="date" aria-label="Category from date"><input id="catTo" type="date" aria-label="Category to date"></span></div>
       <div class="rt-reason-box ex-cat-box">
         <div class="dl-donut rt-donut ex-donut"><svg viewBox="0 0 220 220" id="donut" aria-hidden="true"></svg><div class="dl-donut-c"><strong id="donutTotal">₹0</strong><span>Total Expenses</span></div></div>
         <div class="rt-legend ex-legend" id="catLegend"></div>
@@ -224,7 +222,7 @@ const dlg = html => { $('puPanel').innerHTML = html; if (!$('puDlg').open) $('pu
 // ---------------------------------------------------------------------------
 // Data
 // ---------------------------------------------------------------------------
-const loadFrom = () => `${Number(today().slice(0, 4)) - 1}-01-01`;
+const loadFrom = () => '2000-01-01';
 async function loadAll() {
   const { data, error } = await sb.rpc('expense_get_list', { p_from: loadFrom(), p_to: null, p_status: null });
   if (error) { $('expense-rows').innerHTML = '<tr><td colspan="8" class="dl-empty">Unable to load expenses.</td></tr>'; message(friendly(error), true); return false; }
@@ -296,22 +294,15 @@ function renderKpis() {
   const drafts = all.filter(r => r.status === 'draft');
   $('kCountNote').insertAdjacentHTML('beforeend', drafts.length ? ` · <b class="ex-drafts">${drafts.length} draft${drafts.length === 1 ? '' : 's'}</b>` : '');
 }
-// v99.15: Today · This Week · This Month · This Year · All Time · Custom date (own filter of this card)
-const catCustom = { from: '', to: '' };
-let catSeq = 0;
-function catWindow() {
+function categoryWindow() {
   const p = $('catPeriod').value, t = today();
-  if (p === 'custom') { let f = catCustom.from || t, to = catCustom.to || f; if (to < f) [f, to] = [to, f]; return [f, to]; }
-  if (p === 'all') return [ALL_FROM, t];
+  if (p === 'all') return [null, null];
+  if (p === 'custom') return [$('catFrom')?.value || t, $('catTo')?.value || t];
   return windowFor(p);
 }
-async function renderCategories() {
-  const seq = ++catSeq, p = $('catPeriod').value, [from, to] = catWindow();
-  $('catRange').textContent = p === 'all' ? 'All records' : from === to ? dmy(from) : `${dmy(from)} – ${dmy(to)}`;
-  let rows;
-  try { rows = posted(await rangeRows(from, to)); } catch (e) { if (seq === catSeq) $('catLegend').innerHTML = `<p class="dl-muted">${esc(friendly(e))}</p>`; return; }
-  if (seq !== catSeq) return;       // a newer period was chosen meanwhile
-  const total = sum(rows);
+function renderCategories() {
+  const [cf, ct] = categoryWindow();
+  const rows = posted(all.filter(x => (!cf || x.expense_date >= cf) && (!ct || x.expense_date <= ct))), total = sum(rows);
   const g = new Map(); for (const r of rows) g.set(r.category_name, (g.get(r.category_name) || 0) + num(r.amount));
   let parts = [...g.entries()].sort((a, b) => b[1] - a[1]).map(([n, v]) => ({ n, v, ...catLook(n) }));
   if (parts.length > 6) { const rest = parts.slice(5); parts = [...parts.slice(0, 5), { n: 'Others', v: rest.reduce((a, p) => a + p.v, 0), col: '#c3cad5', others: rest.map(p => p.n) }]; }
@@ -832,20 +823,16 @@ $('expense-apply').onclick = async () => {
   await loadExpenses();
 };
 $('expense-clear').onclick = async () => { Object.assign(filt, { period: 'month', status: '', cat: '', pay: '', receipt: '', min: '', sort: 'new' }); $('eq').value = ''; $('filterPop').hidden = true; page = 1; await loadExpenses(); };
-const goList = async (patch, period, dates) => { Object.assign(filt, { status: '', cat: '', pay: '', receipt: '' }, patch); if (period) filt.period = period; if (period === 'custom' && dates) { filt.from = dates[0]; filt.to = dates[1]; } page = 1; await loadExpenses(); $('expense-rows').closest('.rt-list').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-$('catLegend').onclick = e => { const b = e.target.closest('[data-cat]'); if (b && b.dataset.cat) goList({ cat: b.dataset.cat, status: 'posted' }, $('catPeriod').value, catWindow()); };
+const goList = async (patch, period) => { Object.assign(filt, { status: '', cat: '', pay: '', receipt: '' }, patch); if (period) filt.period = period; page = 1; await loadExpenses(); $('expense-rows').closest('.rt-list').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+$('catLegend').onclick = e => { const b = e.target.closest('[data-cat]'); if (b && b.dataset.cat) goList({ cat: b.dataset.cat, status: 'posted' }, $('catPeriod').value); };
 $('catPeriod').onchange = () => {
-  const c = $('catPeriod').value === 'custom';
-  $('catCustom').hidden = !c;
-  if (c) { const [f, t] = windowFor('month'); $('catFrom').value ||= f; $('catTo').value ||= t; $('catFrom').max = $('catTo').max = today(); $('catFrom').focus(); return; }   // choose dates, then Apply
+  const custom = $('catPeriod').value === 'custom';
+  $('catCustomDates').hidden = !custom;
+  if (custom) { $('catFrom').value ||= today(); $('catTo').value ||= today(); }
   renderCategories();
 };
-$('catGo').onclick = () => {
-  let f = $('catFrom').value, t = $('catTo').value;
-  if (!f || !t) return toast('Choose both dates.', true);
-  if (t < f) [f, t] = [t, f];
-  catCustom.from = f; catCustom.to = t; renderCategories();
-};
+$('catFrom').onchange = renderCategories;
+$('catTo').onchange = renderCategories;
 $('trendRange').onchange = drawChart;
 $('sumTiles').onclick = e => { const b = e.target.closest('[data-goto]'); if (b) goList({ status: 'posted' }, b.dataset.goto); };
 $('sumMore').onclick = e => { const b = e.target.closest('[data-goto]'); if (!b) return; b.dataset.goto === 'draft' ? goList({ status: 'draft' }, 'all') : goList({ status: 'posted', receipt: 'no' }, 'month'); };

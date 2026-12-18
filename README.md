@@ -33,3 +33,7 @@ SQL verified by `tests/sql-phase2.test.mjs` (20 checks pass on a local Postgres)
 Run `database/migrations/0006_inventory.sql` after 0005. Inventory page: Batch stock, Alerts, Physical count, Valuation (admin), Movements. Medicines form now has a Reorder level (drives low-stock alerts).
 Also fixed: medicines.js used `select *`, which the purchase-price column lock would reject; it now lists columns explicitly.
 SQL verified by tests/sql-phase3.test.mjs (22 checks). Screens NOT verified in a browser.
+
+
+## v100.3 · End Of Day Report
+For the End Of Day Report feature, apply `database/migrations/0060_eod_reporting.sql` in Supabase SQL Editor **after all earlier migrations through 0059**. Then deploy the complete `v52` folder to the same GitHub Pages repository and hard-refresh Reports. See `END_OF_DAY_REPORT_V1003.md` for the exact steps and field limitations.

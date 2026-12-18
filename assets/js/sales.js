@@ -265,7 +265,7 @@ const delta = (a, b) => {
   const p = (a - b) / b * 100;
   return `<span class="${p >= 0 ? 'dz-up' : 'dz-down'}">${p >= 0 ? I.up : I.down}${p >= 0 ? '+' : ''}${p.toFixed(1)}%</span> vs. yesterday`;
 };
-let kToday = null, kYest = null, periodSum = null;
+let kToday = null, kYest = null, monthSum = null;
 async function loadKpis() {
   if (!isAdminView) {
     // Staff: counts only, from today's bills.
@@ -320,7 +320,6 @@ async function loadList() {
   const staff = [...new Set(rows.map(r => r.billed_by).filter(Boolean))].sort();
   $('fStaff').innerHTML = '<option value="">Anyone</option>' + staff.map(s => `<option ${s === filt.staff ? 'selected' : ''}>${esc(s)}</option>`).join('');
   draw();
-  loadSummary();
 }
 const paidMethods = r => Object.keys(PAY).filter(k => num(r[`paid_${k}`]) > 0.004);
 function payChip(r) {
@@ -451,34 +450,19 @@ async function loadTop() {
   $('topRows').innerHTML = top.map((m, i) => `<tr data-med="${esc(medName(m))}" title="Show bills with ${esc(medName(m))}"><td class="c-no"><span class="pur-rank r${i + 1}">${i + 1}</span></td><td>${esc(medName(m))}</td><td class="c-r">${count(m.qty)}</td><td class="c-r sl-val">${fmtMoney(m.sales)}</td></tr>`).join('')
     || '<tr><td colspan="4" class="dl-empty">No medicines sold in this period.</td></tr>';
 }
-// v99.15: Sales Summary + Payment Methods follow the same period / dates as the sales list (the period bar and Filter).
-const SUM_KEYS = ['sales', 'orders', 'customers', 'walkins', 'discount', 'tax', 'returns', 'return_count', 'cash', 'upi', 'card', 'credit', 'cancelled'];
-function mergeSummary(parts) {
-  const out = {}; for (const k of SUM_KEYS) out[k] = parts.reduce((a, p) => a + num(p?.[k]), 0);
-  return out;
-}
-let sumSeq = 0;
-async function loadSummary() {
-  if (!isAdminView || !$('sumTiles')) return;
-  const seq = ++sumSeq, from = filt.from, to = filt.to;
-  $('sumTiles').innerHTML = '<p class="dl-muted">Loading…</p>';
-  try {
-    const parts = await fetchInPieces((f, t) => rpc('sales_summary', { p_from: f, p_to: t }), from, to);
-    if (seq !== sumSeq) return;            // a newer period was chosen meanwhile
-    periodSum = mergeSummary(parts);
-    if (parts.length > 1) {                // a long period was read in pieces: count each customer once across the whole period
-      const fin = rows.filter(r => r.status === 'final');
-      periodSum.customers = new Set(fin.map(r => r.customer_id).filter(Boolean)).size;
-      periodSum.walkins = fin.filter(r => !r.customer_id).length;
-    }
-  } catch (e) { if (seq === sumSeq) $('sumTiles').innerHTML = `<p class="dl-empty">${esc(friendly(e))}</p>`; return; }
-  const s = periodSum, aov = num(s.orders) ? num(s.sales) / num(s.orders) : 0;
+async function loadMonth() {
+  let [ms, me] = rangeDates(filt.range);
+  if (filt.range === 'all') ms = await firstDataDay(sb, branchId);
+  if (!ms) ms = today();
+  if (!me) me = today();
+  try { monthSum = (await rpc('sales_summary', { p_from: ms, p_to: me }))[0] || {}; } catch (e) { $('sumTiles').innerHTML = `<p class="dl-empty">${esc(friendly(e))}</p>`; return; }
+  const s = monthSum, aov = num(s.orders) ? num(s.sales) / num(s.orders) : 0;
   const uniq = served(s);
   $('sumTiles').innerHTML = `
-    <button type="button" class="g" data-goto="range"><b>${rupees0(s.sales)}</b><span>Total Sales</span></button>
-    <button type="button" class="b" data-goto="range"><b>${count(s.orders)}</b><span>Total Orders</span></button>
-    <button type="button" class="a" data-goto="range" title="${count(s.customers)} registered customer(s) + ${count(s.walkins)} walk-in bill(s)"><b>${count(uniq)}</b><span>Unique Customers</span></button>
-    <button type="button" class="p" data-goto="range"><b>${fmtMoney(aov)}</b><span>Avg. Order Value</span></button>`;
+    <button type="button" class="g" data-goto="month"><b>${rupees0(s.sales)}</b><span>Total Sales</span></button>
+    <button type="button" class="b" data-goto="month"><b>${count(s.orders)}</b><span>Total Orders</span></button>
+    <button type="button" class="a" data-goto="month" title="${count(s.customers)} registered customer(s) + ${count(s.walkins)} walk-in bill(s)"><b>${count(uniq)}</b><span>Unique Customers</span></button>
+    <button type="button" class="p" data-goto="month"><b>${fmtMoney(aov)}</b><span>Avg. Order Value</span></button>`;
   $('sumMore').innerHTML = [
     num(s.returns) ? `<button type="button" data-goto="returned">${I.undo}<span>Returns <b>${rupees0(s.returns)}</b> · ${s.return_count}</span></button>` : '',
     num(s.returns) ? `<span class="ds-adv">${I.bars}<span>Net sales <b>${rupees0(num(s.sales) - num(s.returns))}</b></span></span>` : '',
@@ -491,7 +475,7 @@ async function loadSummary() {
   drawPay();
 }
 function drawPay() {
-  const s = periodSum || {};
+  const s = monthSum || {};
   if (!rpcOk) { $('donut').innerHTML = '<circle cx="110" cy="110" r="84" fill="none" stroke="#eef1f5" stroke-width="30"/>'; $('payTotal').textContent = rupees0(s.sales); $('payLegend').innerHTML = '<p class="dl-muted">Payment split needs migration 0026.</p>'; return; }
   const parts = Object.entries(PAY).map(([k, [l, col]]) => ({ k, l, col, v: num(s[k]) })).filter(p => p.v > 0 || p.k !== 'credit');
   const total = parts.reduce((a, p) => a + p.v, 0), C = 2 * Math.PI * 84, gap = total ? 2 : 0;
@@ -730,11 +714,13 @@ $('filterPop').onclick = e => e.stopPropagation();
 document.addEventListener('click', () => { $('filterPop').hidden = true; });
 $('fRange').onchange = () => { $('fDates').hidden = $('fRange').value !== 'custom'; if ($('fRange').value === 'custom') { $('from').value ||= today(); $('to').value ||= today(); } };
 async function setRange(r, from, to) {
-  if (r === 'custom') { from ??= filt.from; to ??= filt.to; }   // keep the chosen dates when only the period name is passed
   const changed = r !== filt.range || (r === 'custom' && (from !== filt.from || to !== filt.to));
   filt.range = r; if (r === 'custom') { filt.from = from; filt.to = to; }
   page = 1;
-  if (changed) await loadList(); else draw();
+  if (changed) {
+    await loadList();
+    if (isAdminView) await loadMonth().catch(e => note(friendly(e), true));
+  } else draw();
 }
 $('fApply').onclick = async () => {
   let from = $('from').value, to = $('to').value;
@@ -757,9 +743,9 @@ const openMove = () => openMedicineMovement({ sb, preset: $('trendRange').value 
 $('topAll').onclick = openMove;
 $('moveBtn').onclick = openMove;
 $('topRows').onclick = async e => { const tr = e.target.closest('tr[data-med]'); if (!tr) return; $('sq').value = tr.dataset.med; const r = $('trendRange').value; await goList('', r === '7' ? '7d' : r === 'month' ? 'month' : '30d'); };
-$('sumTiles').onclick = e => { if (e.target.closest('[data-goto]')) goList('', filt.range); };
-$('sumMore').onclick = e => { const b = e.target.closest('[data-goto]'); if (b) goList(b.dataset.goto === 'range' ? '' : b.dataset.goto, filt.range); };
-$('payLegend').onclick = async e => { const b = e.target.closest('[data-paygo]'); if (!b) return; filt.pay = b.dataset.paygo; await goList('', filt.range); };
+$('sumTiles').onclick = e => { if (e.target.closest('[data-goto]')) goList('', 'month'); };
+$('sumMore').onclick = e => { const b = e.target.closest('[data-goto]'); if (b) goList(b.dataset.goto, 'month'); };
+$('payLegend').onclick = async e => { const b = e.target.closest('[data-paygo]'); if (!b) return; filt.pay = b.dataset.paygo; await goList('', 'month'); };
 $('trendRange').onchange = loadTrend;
 let rz; new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(drawChart, 120); }).observe($('chart'));
 }
@@ -781,7 +767,7 @@ if (params.get('q')) {
 if (RANGES[params.get('range')] && params.get('range') !== 'custom') filt.range = params.get('range');
 await instantLoad(async () => { await loadKpis().catch(e => note(friendly(e), true)); await loadList(); }, { scope: `${prof.branch_id}:${prof.id}` });
 if (params.get('q') && !filtered().length && filt.range === '30d') { filt.range = 'custom'; filt.from = addDays(today(), -365); filt.to = today(); await loadList(); }
-if (isAdminView) await loadTrend().catch(e => note(friendly(e), true));
+if (isAdminView) await Promise.all([loadTrend(), loadMonth()]).catch(e => note(friendly(e), true));
 notify();
 if (params.get('invoice')) openBill(params.get('invoice'));
 $('allBillsBtn').onclick = () => openAllBills(sb, prof);
