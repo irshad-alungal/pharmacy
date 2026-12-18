@@ -1408,17 +1408,26 @@ const trend = (now, before) => {
   return `<span class="${pct >= 0 ? 'dz-up' : 'dz-down'}">${pct >= 0 ? I.up : I.down}${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%</span> vs. last month`;
 };
 function renderKpis() {
-  const cur = monthStats(0), prev = monthStats(-1, true);
-  if (isAdmin) { $('kTotal').textContent = rupees0(cur.value); $('kTotalNote').innerHTML = trend(cur.value, prev.value); }
-  else { $('kTotal').textContent = `${count(cur.n)} bills`; $('kTotalNote').textContent = 'Amounts are visible to administrators'; }
-  $('kOrders').textContent = count(cur.n);
-  $('kOrdersNote').innerHTML = trend(cur.n, prev.n);
-  $('kOrders').closest('.dz-kpi').title = 'Purchase bills received this month' + (orderRows.length ? `; ${orderRows.filter(o => ['ordered', 'partial'].includes(o.status)).length} order(s) still open` : '');
-  $('kItems').textContent = count(cur.packs);
-  $('kItemsNote').innerHTML = trend(cur.packs, prev.packs);
-  $('kItems').closest('.dz-kpi').title = 'Packs received this month (paid + free)';
-  $('kDists').textContent = count(dists.length);
-  $('kDistsNote').textContent = `${cur.dists} supplied this month`;
+  const [from, to] = periodRange();
+  const list = billsLive().filter(x => (!from || x.invoice_date >= from) && (!to || x.invoice_date <= to));
+  const cur = {
+    n: list.length,
+    value: list.reduce((a, x) => a + num(x.total), 0),
+    packs: list.reduce((a, x) => a + num(x.pack_qty), 0),
+    dists: new Set(list.map(x => x.distributor_id).filter(Boolean)).size
+  };
+  const periodLabel = $('period')?.selectedOptions?.[0]?.textContent?.replace('…', '') || 'Selected period';
+  const setLabel = (id, label) => { const el = $(id)?.closest('.dz-kpi')?.querySelector('.dz-kpi-label'); if (el) el.textContent = label; };
+  setLabel('kTotal', 'Total Purchases'); setLabel('kOrders', 'Purchase Bills');
+  setLabel('kItems', 'Items Purchased'); setLabel('kDists', 'Distributors Supplied');
+  if (isAdmin) $('kTotal').textContent = rupees0(cur.value);
+  else $('kTotal').textContent = `${count(cur.n)} bills`;
+  $('kTotalNote').textContent = isAdmin ? periodLabel : 'Amounts are visible to administrators';
+  $('kOrders').textContent = count(cur.n); $('kOrdersNote').textContent = periodLabel;
+  $('kItems').textContent = count(cur.packs); $('kItemsNote').textContent = periodLabel;
+  $('kDists').textContent = count(cur.dists); $('kDistsNote').textContent = `${periodLabel} · ${cur.dists} supplied`;
+  $('kOrders').closest('.dz-kpi').title = `Purchase bills in ${periodLabel}`;
+  $('kItems').closest('.dz-kpi').title = `Packs received (paid + free) in ${periodLabel}`;
 }
 function niceStep(v) {
   if (v <= 0) return 1;
@@ -2064,7 +2073,7 @@ $('fStatus').onchange = () => { tab = $('fStatus').value || 'all'; page = 1; doc
 let st;
 $('searchPurchase').addEventListener('input', () => { clearTimeout(st); st = setTimeout(() => { page = 1; renderList(); clearTimeout(medT); medT = setTimeout(medicineSearch, 300); }, 200); });
 ['fDist', 'perPage'].forEach(id => $(id).onchange = () => { page = 1; renderList(); });
-$('period').onchange = () => { if ($('period').value === 'custom') { $('filterPop').hidden = false; $('fromDate').focus(); } page = 1; renderList(); renderTop(); renderSummary(); };
+$('period').onchange = () => { if ($('period').value === 'custom') { $('filterPop').hidden = false; $('fromDate').focus(); } page = 1; renderList(); renderTop(); renderSummary(); renderKpis(); drawChart(); };
 $('pager').onclick = e => { const b = e.target.closest('[data-page]'); if (b && !b.disabled) { page = Number(b.dataset.page); renderList(); } };
 $('filterBtn').onclick = e => { e.stopPropagation(); $('filterPop').hidden = !$('filterPop').hidden; };
 $('filterPop').onclick = e => e.stopPropagation();
@@ -2072,14 +2081,14 @@ document.addEventListener('click', () => { $('filterPop').hidden = true; });
 $('applyFilters').onclick = () => {
   if ($('fromDate').value || $('toDate').value) $('period').value = 'custom';
   filt.min = $('fMin')?.value ?? ''; filt.max = $('fMax')?.value ?? ''; filt.unpaid = !!$('fUnpaid')?.checked; filt.nodoc = $('fNoDoc').checked;
-  $('filterPop').hidden = true; page = 1; renderList(); renderTop(); renderSummary();
+  $('filterPop').hidden = true; page = 1; renderList(); renderTop(); renderSummary(); renderKpis(); drawChart();
 };
 $('clearFilters').onclick = () => {
   ['searchPurchase', 'fromDate', 'toDate', 'fMin', 'fMax'].forEach(id => { if ($(id)) $(id).value = ''; });
   if ($('fUnpaid')) $('fUnpaid').checked = false; $('fNoDoc').checked = false;
   Object.assign(filt, { min: '', max: '', unpaid: false, nodoc: false });
   $('fDist').value = ''; $('period').value = '30'; medHits = new Set();
-  $('filterPop').hidden = true; setTab('all'); renderTop(); renderSummary();
+  $('filterPop').hidden = true; setTab('all'); renderTop(); renderSummary(); renderKpis(); drawChart();
 };
 $('trendRange').onchange = drawChart;
 let rz; new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(drawChart, 120); }).observe($('chart'));
@@ -2105,7 +2114,7 @@ if (!canWrite) { $('newPurchase').disabled = true; $('newPurchase').title = 'You
 var periodBar = mountPeriodBar($('periodBar'), { value: $('period').value, onChange: (k, f, t) => {
   $('period').value = k;
   if (k === 'custom') { $('fromDate').value = f; $('toDate').value = t; }
-  page = 1; renderList(); renderTop(); renderSummary();
+  page = 1; renderList(); renderTop(); renderSummary(); renderKpis(); drawChart();
 } });
 $('listSort').value = listSort;
 $('listSort').onchange = () => { listSort = $('listSort').value; try { localStorage.setItem('pp_purchase_sort', listSort); } catch { /* private mode */ } page = 1; renderList(); };

@@ -282,16 +282,19 @@ const vs = (a, b, label) => {
   return `<span class="${p <= 0 ? 'dz-up' : 'dz-down'}">${p >= 0 ? I.up : I.down}${p >= 0 ? '+' : ''}${p.toFixed(1)}%</span> ${label}`;
 };
 function renderKpis() {
-  const t = today(), d = Number(t.slice(8)), le = monthEnd(t, 1);
-  const cur = posted(inWin(all, [monthStart(t), t])), prev = posted(inWin(all, [monthStart(t, 1), monthStart(t, 1).slice(0, 8) + String(Math.min(d, Number(le.slice(8)))).padStart(2, '0')]));
-  const y = Number(t.slice(0, 4)), ytd = posted(inWin(all, [`${y}-01-01`, t])), lytd = posted(inWin(all, [`${y - 1}-01-01`, `${y - 1}${t.slice(4)}`]));
-  $('kMonth').textContent = rupees0(sum(cur)); $('kMonthNote').innerHTML = vs(sum(cur), sum(prev), 'vs. last month');
-  $('kCount').textContent = count(cur.length); $('kCountNote').innerHTML = vs(cur.length, prev.length, 'vs. last month');
-  const avg = r => r.length ? sum(r) / r.length : 0;
-  $('kAvg').textContent = rupees0(avg(cur)); $('kAvgNote').innerHTML = vs(avg(cur), avg(prev), 'vs. last month');
-  $('kYear').textContent = rupees0(sum(ytd)); $('kYearNote').innerHTML = vs(sum(ytd), sum(lytd), 'vs. last year');
-  for (const [id, tip] of [['kMonth', `Posted expenses this month, compared with last month up to day ${d}`], ['kCount', 'Posted expenses this month'], ['kAvg', 'Average posted expense this month'], ['kYear', 'Posted expenses since 1 January, compared with the same dates last year']]) $(id).closest('.dz-kpi').title = tip;
-  const drafts = all.filter(r => r.status === 'draft');
+  const [from, to] = windowFor(filt.period);
+  const cur = posted(inWin(all, [from, to]));
+  const label = filt.period === 'custom' ? (from === to ? dmy(from) : `${dmy(from)} – ${dmy(to)}`) : (PERIODS[filt.period] || 'Selected period');
+  const avg = rows => rows.length ? sum(rows) / rows.length : 0;
+  const setLabel = (id, value) => { const el = $(id)?.closest('.dz-kpi')?.querySelector('.dz-kpi-label'); if (el) el.textContent = value; };
+  setLabel('kMonth', 'Total Expenses'); setLabel('kCount', 'Expense Entries');
+  setLabel('kAvg', 'Average Expense'); setLabel('kYear', 'Selected Period');
+  $('kMonth').textContent = rupees0(sum(cur)); $('kMonthNote').textContent = label;
+  $('kCount').textContent = count(cur.length); $('kCountNote').textContent = label;
+  $('kAvg').textContent = rupees0(avg(cur)); $('kAvgNote').textContent = label;
+  $('kYear').textContent = rupees0(sum(cur)); $('kYearNote').textContent = label;
+  for (const id of ['kMonth', 'kCount', 'kAvg', 'kYear']) $(id).closest('.dz-kpi').title = `${label}: ${id === 'kCount' ? count(cur.length) + ' posted expense entries' : rupees0(sum(cur))}`;
+  const drafts = all.filter(r => r.status === 'draft' && (!from || r.expense_date >= from) && (!to || r.expense_date <= to));
   $('kCountNote').insertAdjacentHTML('beforeend', drafts.length ? ` · <b class="ex-drafts">${drafts.length} draft${drafts.length === 1 ? '' : 's'}</b>` : '');
 }
 function categoryWindow() {
@@ -844,7 +847,7 @@ matchMedia('(max-width: 560px)').addEventListener('change', ev => { compact = ev
 // Start — ?new=1 (dashboard: Add Expense), ?status=draft, ?copy=1, ?q=
 // ---------------------------------------------------------------------------
 // v98: Today · This Week · This Month · This Year · All Time · Custom date
-var periodBar = mountPeriodBar($('periodBar'), { value: filt.period, onChange: async (k, f, t) => { filt.period = k; if (k === 'custom') { filt.from = f; filt.to = t; } page = 1; await loadExpenses(); } });
+var periodBar = mountPeriodBar($('periodBar'), { value: filt.period, onChange: async (k, f, t) => { filt.period = k; if (k === 'custom') { filt.from = f; filt.to = t; } page = 1; await loadExpenses(); renderKpis(); if ($('catPeriod')) { $('catPeriod').value = k; if (k === 'custom') { $('catFrom').value = f; $('catTo').value = t; $('catCustomDates').hidden = false; } else $('catCustomDates').hidden = true; } renderCategories(); drawChart(); renderSummary(); } });
 const params = new URLSearchParams(location.search);
 if (params.get('status') && STATUS[params.get('status')]) { filt.status = params.get('status'); filt.period = 'all'; }
 if (params.get('q')) { $('eq').value = params.get('q'); filt.period = 'all'; }

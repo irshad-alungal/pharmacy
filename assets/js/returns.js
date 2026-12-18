@@ -305,38 +305,40 @@ const vsLast = (a, b, label = 'vs. last month') => {
   return `<span class="${p <= 0 ? 'dz-up' : 'dz-down'}">${p >= 0 ? I.up : I.down}${p >= 0 ? '+' : ''}${p.toFixed(1)}%</span> ${label}`;
 };
 async function renderKpis() {
-  const t = today(), cur = [monthStart(t), t], dayN = Number(t.slice(8)), lastEnd = monthEnd(t, 1);
-  const prev = [monthStart(t, 1), (monthStart(t, 1).slice(0, 8) + String(Math.min(dayN, Number(lastEnd.slice(8)))).padStart(2, '0'))];
-  const all = store[kind]?.rows || [], a = inWin(all, cur), b = inWin(all, prev);
-  $('kCount').textContent = count(a.length);
-  $('kCountNote').innerHTML = vsLast(a.length, b.length);
+  const [from, to] = windowFor(filt.period);
+  const allRows = listRows.length ? listRows : (store[kind]?.rows || []);
+  const a = inWin(allRows, [from, to]);
+  const label = filt.period === 'custom' ? (from === to ? dmy(from) : `${dmy(from)} – ${dmy(to)}`) : (PERIODS[filt.period] || 'Selected period');
+  const setLabel = (id, value) => { const el = $(id)?.closest('.dz-kpi')?.querySelector('.dz-kpi-label'); if (el) el.textContent = value; };
+  setLabel('kCount', 'Return Bills'); setLabel('kValue', 'Return Value');
+  $('kCount').textContent = count(a.length); $('kCountNote').textContent = label;
   if (!isAdmin) {
-    // Staff: counts only — no money totals.
-    const t0 = today(), td = all.filter(r => String(r.created_at || '').length && new Date(r.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) === t0);
-    const lbl = (id, l) => { $(id).closest('.dz-kpi').querySelector('.dz-kpi-label').textContent = l; };
-    lbl('kValue', 'Returns Today'); $('kValue').textContent = count(td.length); $('kValueNote').textContent = 'credit notes today';
-    lbl('kRate', 'Exchanges'); $('kRate').textContent = count(a.filter(r => r.refund_type === 'exchange').length); $('kRateNote').textContent = 'this month';
-    lbl('kFourth', 'Refunds'); $('kFourth').textContent = count(a.filter(r => r.refund_type !== 'exchange').length); $('kFourthNote').textContent = 'this month';
+    setLabel('kValue', 'Return Bills');
+    $('kValue').textContent = count(a.length); $('kValueNote').textContent = label;
+    setLabel('kRate', 'Exchanges'); $('kRate').textContent = count(a.filter(r => r.refund_type === 'exchange').length); $('kRateNote').textContent = label;
+    setLabel('kFourth', 'Refunds'); $('kFourth').textContent = count(a.filter(r => r.refund_type !== 'exchange').length); $('kFourthNote').textContent = label;
     return;
   }
-  $('kValue').textContent = rupees0(sum(a));
-  $('kValueNote').innerHTML = vsLast(sum(a), sum(b));
-  for (const id of ['kCount', 'kValue']) $(id).closest('.dz-kpi').title = `This month, compared with last month up to day ${dayN}`;
-  const base = await baseTotal(kind, ...cur);
-  $('kRate').textContent = base ? `${(sum(a) / base * 100).toFixed(1)}%` : '—';
-  $('kRateNote').textContent = kind === 'sales' ? 'of total sales this month' : 'of purchases this month';
-  $('kRate').closest('.dz-kpi').title = base === null ? '' : `${rupees0(sum(a))} returned of ${rupees0(base)} ${kind === 'sales' ? 'sold' : 'purchased'} this month`;
+  const returned = sum(a);
+  $('kValue').textContent = rupees0(returned); $('kValueNote').textContent = label;
+  const base = await baseTotal(kind, from, to);
+  setLabel('kRate', 'Return Rate');
+  $('kRate').textContent = base ? `${(returned / base * 100).toFixed(1)}%` : '—';
+  $('kRateNote').textContent = base === null ? 'Base total unavailable' : label;
+  $('kRate').closest('.dz-kpi').title = base === null ? '' : `${rupees0(returned)} returned of ${rupees0(base)} ${kind === 'sales' ? 'sold' : 'purchased'} · ${label}`;
   if (kind === 'sales') {
     const refunded = sum(a.filter(r => r.refund_type !== 'exchange'));
+    setLabel('kFourth', 'Refunded Amount');
     $('kFourth').textContent = rupees0(refunded);
-    $('kFourthNote').textContent = `(${sum(a) ? (refunded / sum(a) * 100).toFixed(1) : '0.0'}% of returns)`;
-    $('kFourth').closest('.dz-kpi').title = 'Money paid back by Cash or UPI this month (exchanges excluded)';
+    $('kFourthNote').textContent = `${label} · ${returned ? (refunded / returned * 100).toFixed(1) : '0.0'}% of returns`;
+    $('kFourth').closest('.dz-kpi').title = `Money paid back by Cash or UPI · ${label}`;
   } else {
     if (!expiryList) await loadExpiry();
     const val = (expiryList || []).reduce((s, r) => s + num(r.returnable) * num(r.unit_price) * 1.12, 0);
+    setLabel('kFourth', 'Expiring Batches');
     $('kFourth').textContent = expiryList ? count(expiryList.filter(r => num(r.returnable) > 0).length) : '—';
-    $('kFourthNote').textContent = expiryList ? `batch(es) · about ${rupees0(val)} within 90 days` : 'Needs migration 0027';
-    $('kFourth').closest('.dz-kpi').title = 'Expired or expiring in 90 days, bought from a distributor — click to return';
+    $('kFourthNote').textContent = expiryList ? `about ${rupees0(val)} within 90 days` : 'Needs migration 0027';
+    $('kFourth').closest('.dz-kpi').title = 'Expired or expiring in 90 days — separate from the selected return period';
   }
 }
 
@@ -931,7 +933,7 @@ matchMedia('(max-width: 560px)').addEventListener('change', ev => { compact = ev
 // Start — ?tab=purchase (dashboard), ?invoice=<id> / ?q=<invoice no.> (Sales page), ?expiry=1
 // ---------------------------------------------------------------------------
 // v98: Today · This Week · This Month · This Year · All Time · Custom date
-var periodBar = mountPeriodBar($('periodBar'), { value: filt.period, onChange: async (k, f, t) => { filt.period = k; if (k === 'custom') { filt.from = f; filt.to = t; } page = 1; await loadList(); } });
+var periodBar = mountPeriodBar($('periodBar'), { value: filt.period, onChange: async (k, f, t) => { filt.period = k; if (k === 'custom') { filt.from = f; filt.to = t; } page = 1; await loadList(); await renderKpis().catch(e => note(friendly(e), true)); renderReasons(); if (isAdmin) { drawChart(); await renderTop(); } } });
 applyMode();
 if (canPurchaseReturn && !expiryList) await loadExpiry();
 await instantLoad(refresh, { scope: `${prof.branch_id}:${prof.id}` });

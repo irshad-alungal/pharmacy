@@ -1,14 +1,12 @@
 {
-  "version": "100.3.3",
+  "version": "100.4.0",
   "build": "2026-12-18",
   "notes": [
-    "EOD readability update: increased on-screen report table, headings, and summary metric font sizes; removed duplicate report heading; added Download PDF button using the browser print dialog with landscape A4 print styling and Save as PDF destination.",
-    "Reports UX: all six header actions are kept in one compact row on desktop; End Of Day Report now opens the generated report in a separate full-width tab with print and CSV actions, wrapped table cells, no horizontal scrolling, and stacked record cards on small screens.",
-    "End Of Day Report dialog updated to match the supplied reference workflow with date/time, cashier, payment mode, card type, insurance company, insurance plan, credit company, and cancelled/refunded filters.",
-    "End Of Day Summary, Detail, Invoice, and POS Sale Return reports now render from real branch-scoped Supabase records with daily totals, payment allocations, VAT, FIFO cost, margin, print, and CSV export.",
-    "Added migration 0060_eod_reporting.sql with optional EOD metadata columns and a secured eod_report_rows RPC.",
-    "Card numbers are limited to last four digits in the EOD data model; full card numbers are not stored or displayed.",
-    "Insurance, insurance plan, member/Rx, credit-company and card-type fields are optional metadata; historical records remain blank unless those details were previously captured or entered.",
-    "Cash/card/UPI/credit totals show recorded payment allocations; they are not a physical cash-drawer count."
+    "Unified selected-period filtering across Sales, Returns, Purchases, and Expenses summary KPI cards.",
+    "Sales KPI cards now use the active date range; Sales Summary and Payment Methods continue to use that same range.",
+    "Purchase KPI cards now recalculate from the selected period, and the purchase trend/list summaries refresh when the period changes.",
+    "Returns KPI cards now recalculate from the selected period; return rate uses the matching sales or purchase base period.",
+    "Expenses KPI cards and Expenses by Category synchronize with the selected period, including custom dates.",
+    "Preserved Google Sheets purchase sync and End Of Day reports. No SQL migration required."
   ]
 }

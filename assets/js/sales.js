@@ -265,32 +265,42 @@ const delta = (a, b) => {
   const p = (a - b) / b * 100;
   return `<span class="${p >= 0 ? 'dz-up' : 'dz-down'}">${p >= 0 ? I.up : I.down}${p >= 0 ? '+' : ''}${p.toFixed(1)}%</span> vs. yesterday`;
 };
-let kToday = null, kYest = null, monthSum = null;
+let kToday = null, kYest = null, kSelected = null, monthSum = null;
 async function loadKpis() {
+  let [from, to] = rangeDates(filt.range);
+  if (filt.range === 'all') from = await firstDataDay(sb, branchId);
+  from ||= today(); to ||= today();
+  const label = filt.range === 'custom' ? (from === to ? dmy(from) : `${dmy(from)} – ${dmy(to)}`) : (RANGES[filt.range] || 'Selected period');
+  const setLabel = (id, value) => { const el = $(id)?.closest('.dz-kpi')?.querySelector('.dz-kpi-label'); if (el) el.textContent = value; };
+  setLabel('kSales', 'Sales'); setLabel('kOrders', 'Total Orders'); setLabel('kCust', 'Unique Customers'); setLabel('kAov', 'Average Order Value');
   if (!isAdminView) {
-    // Staff: counts only, from today's bills.
-    const t = today(), list = await rpc('sales_list', { p_from: t, p_to: t }).catch(() => []);
+    const list = await rpc('sales_list', { p_from: from, p_to: to }).catch(() => []);
     const fin = list.filter(r => r.status === 'final');
-    kToday = { orders: fin.length, customers: new Set(fin.filter(r => r.customer_id).map(r => r.customer_id)).size, walkins: fin.filter(r => !r.customer_id).length, cancelled: list.filter(r => r.status !== 'final').length };
-    $('kOrders').textContent = count(kToday.orders); $('kOrdersNote').textContent = 'final bills';
-    $('kCust').textContent = count(served(kToday)); $('kCustNote').textContent = `${count(kToday.walkins)} walk-in`;
+    kSelected = { orders: fin.length, customers: new Set(fin.filter(r => r.customer_id).map(r => r.customer_id)).size, walkins: fin.filter(r => !r.customer_id).length, cancelled: list.filter(r => r.status !== 'final').length };
+    const daily = from === today() && to === today() ? list : await rpc('sales_list', { p_from: today(), p_to: today() }).catch(() => []);
+    const dailyFinal = daily.filter(r => r.status === 'final');
+    kToday = { orders: dailyFinal.length, customers: new Set(dailyFinal.filter(r => r.customer_id).map(r => r.customer_id)).size, walkins: dailyFinal.filter(r => !r.customer_id).length, cancelled: daily.filter(r => r.status !== 'final').length };
+    $('kOrders').textContent = count(kSelected.orders); $('kOrdersNote').textContent = label;
+    $('kCust').textContent = count(served(kSelected)); $('kCustNote').textContent = `${count(kSelected.walkins)} walk-in · ${label}`;
     return;
   }
-  const t = today(), y = addDays(t, -1), sameTime = new Date(Date.now() - 864e5).toISOString();
-  const [a, b] = await Promise.all([rpc('sales_summary', { p_from: t, p_to: t }), rpc('sales_summary', { p_from: y, p_to: y, p_until: sameTime })]);
-  kToday = a[0] || {}; kYest = b[0] || {};
-  const uniq = served;
-  const aov = s => num(s.orders) ? num(s.sales) / num(s.orders) : 0;
-  $('kSales').textContent = fmtMoney(kToday.sales).replace(/\.00$/, '');
-  $('kSalesNote').innerHTML = delta(num(kToday.sales), num(kYest.sales));
-  $('kOrders').textContent = count(kToday.orders);
-  $('kOrdersNote').innerHTML = delta(num(kToday.orders), num(kYest.orders));
-  $('kCust').textContent = count(uniq(kToday));
-  $('kCustNote').innerHTML = delta(uniq(kToday), uniq(kYest));
-  $('kCust').closest('.dz-kpi').title = `${count(kToday.customers)} registered customer(s) + ${count(kToday.walkins)} walk-in bill(s) today`;
-  $('kAov').textContent = fmtMoney(aov(kToday));
-  $('kAovNote').innerHTML = delta(aov(kToday), aov(kYest));
-  $('kSales').closest('.dz-kpi').title = 'Final bills today. Compared with yesterday up to the same time.';
+  const [a, daily] = await Promise.all([
+    rpc('sales_summary', { p_from: from, p_to: to }),
+    rpc('sales_summary', { p_from: today(), p_to: today() })
+  ]);
+  kSelected = a[0] || {};
+  kToday = daily[0] || {};
+  const aov = num(kSelected.orders) ? num(kSelected.sales) / num(kSelected.orders) : 0;
+  $('kSales').textContent = fmtMoney(kSelected.sales).replace(/\.00$/, '');
+  $('kSalesNote').textContent = label;
+  $('kOrders').textContent = count(kSelected.orders);
+  $('kOrdersNote').textContent = label;
+  $('kCust').textContent = count(served(kSelected));
+  $('kCustNote').textContent = `${count(kSelected.customers)} registered · ${count(kSelected.walkins)} walk-in`;
+  $('kCust').closest('.dz-kpi').title = `${count(kSelected.customers)} registered customer(s) + ${count(kSelected.walkins)} walk-in bill(s) · ${label}`;
+  $('kAov').textContent = fmtMoney(aov);
+  $('kAovNote').textContent = label;
+  $('kSales').closest('.dz-kpi').title = `Final sales for ${label}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -719,6 +729,7 @@ async function setRange(r, from, to) {
   page = 1;
   if (changed) {
     await loadList();
+    await loadKpis().catch(e => note(friendly(e), true));
     if (isAdminView) await loadMonth().catch(e => note(friendly(e), true));
   } else draw();
 }
