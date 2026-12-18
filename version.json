@@ -1,8 +1,8 @@
 {
-  "version": "100.3.1",
+  "version": "100.3.2",
   "build": "2026-12-18",
   "notes": [
-    "Moved the existing End Of Day Report action into the Reports & Analytics header, inline with Daily Report, Generate Report, Download full report, and Export. The existing dialog, filters, report generation, print, and CSV export handlers are retained.",
+    "Reports UX: all six header actions are kept in one compact row on desktop; End Of Day Report now opens the generated report in a separate full-width tab with print and CSV actions, wrapped table cells, no horizontal scrolling, and stacked record cards on small screens.",
     "End Of Day Report dialog updated to match the supplied reference workflow with date/time, cashier, payment mode, card type, insurance company, insurance plan, credit company, and cancelled/refunded filters.",
     "End Of Day Summary, Detail, Invoice, and POS Sale Return reports now render from real branch-scoped Supabase records with daily totals, payment allocations, VAT, FIFO cost, margin, print, and CSV export.",
     "Added migration 0060_eod_reporting.sql with optional EOD metadata columns and a secured eod_report_rows RPC.",

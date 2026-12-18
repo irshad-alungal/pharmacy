@@ -309,20 +309,60 @@ button.rp-in:hover { background: #f8fbf9; }
 }
 
 
-/* v100.3.1 — place End Of Day Report beside the Reports page header actions */
-.rp-head-actions > .rp-eod-head-btn {
-  min-width: 160px;
-  white-space: nowrap;
-  border-color: #12a01b;
-  color: #12801f;
-  font-weight: 700;
+/* v100.3.2 UX: keep all Reports header actions on one compact row. */
+.rp .pos-head { min-width:0; }
+.rp-head-actions {
+  width:100%;
+  min-width:0;
+  display:flex;
+  flex-wrap:nowrap;
+  align-items:center;
+  gap:7px;
 }
-.rp-head-actions > .rp-eod-head-btn .pp-ic { color: #12a01b; }
-@media (max-width: 560px) {
-  .rp-head-actions > .rp-eod-head-btn {
-    min-width: 0;
-    width: 100%;
-    min-height: 44px;
-    font-size: .84rem !important;
-  }
+.rp-head-actions > .rp-range-anchor { flex:1 1 245px; min-width:220px; }
+.rp-head-actions > .rp-range-anchor > .rp-range-btn { width:100%; min-width:0; padding:0 10px!important; font-size:.82rem!important; }
+.rp-head-actions > .pos-btn,
+.rp-head-actions > .dl-pop-anchor { flex:0 0 auto; min-width:0!important; }
+.rp-head-actions > .pos-btn,
+.rp-head-actions > .dl-pop-anchor > .pos-btn {
+  min-height:44px;
+  padding:0 10px!important;
+  gap:6px;
+  font-size:.80rem!important;
+  white-space:nowrap;
+}
+.rp-head-actions > .pos-btn-solid { min-width:0!important; }
+.rp-head-actions .pp-ic { width:17px; height:17px; flex:0 0 17px; }
+.rp-eod-head-btn { border-color:#12a01b!important; color:#12801f!important; font-weight:700!important; }
+.rp-eod-head-btn .pp-ic { color:#12a01b!important; }
+.rp-eod-opened { padding:18px; border:1px solid #b9e2c0; border-radius:10px; background:#f2fbf3; color:#145b20; }
+.rp-eod-opened p { margin:6px 0 0; color:#426b49; font-size:.86rem; }
+.rp-eod-table-wrap { max-height:none!important; overflow-x:hidden!important; overflow-y:visible!important; }
+.rp-eod-table { min-width:0!important; width:100%!important; table-layout:fixed!important; }
+.rp-eod-table th,.rp-eod-table td {
+  white-space:normal!important;
+  overflow-wrap:anywhere;
+  word-break:break-word;
+  padding:5px 4px!important;
+  font-size:clamp(8px,.62vw,10px)!important;
+  line-height:1.25;
+}
+.rp-eod-table th { position:static!important; }
+@media(max-width:1250px) {
+  .rp-head-actions { gap:5px; }
+  .rp-head-actions > .pos-btn,.rp-head-actions > .dl-pop-anchor > .pos-btn { padding:0 7px!important; font-size:.73rem!important; }
+  .rp-head-actions > .rp-range-anchor { flex-basis:205px; min-width:190px; }
+}
+@media(max-width:900px) {
+  .rp-head-actions { flex-wrap:wrap; }
+  .rp-head-actions > .rp-range-anchor { flex:1 1 100%; }
+  .rp-head-actions > .pos-btn,.rp-head-actions > .dl-pop-anchor { flex:1 1 auto; }
+}
+@media(max-width:600px) {
+  .rp-eod-table-wrap { overflow:visible!important; border:0!important; }
+  .rp-eod-table,.rp-eod-table tbody,.rp-eod-table tr,.rp-eod-table td { display:block; width:100%!important; }
+  .rp-eod-table thead { display:none; }
+  .rp-eod-table tbody tr { margin:0 0 10px; border:1px solid var(--pp-line); border-radius:9px; overflow:hidden; background:#fff; }
+  .rp-eod-table td { display:grid; grid-template-columns:minmax(105px,36%) minmax(0,1fr); gap:8px; font-size:.78rem!important; padding:7px 9px!important; border:0; border-bottom:1px solid #edf0f4; }
+  .rp-eod-table td:before { content:attr(data-label); font-weight:700; color:var(--pp-muted); }
 }

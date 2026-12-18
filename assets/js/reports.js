@@ -292,6 +292,7 @@ for (const d of ['genDlg', 'puDlg', 'eodDlg']) $(d).addEventListener('click', e 
 const dlg = html => { $('puPanel').innerHTML = html; if (!$('puDlg').open) $('puDlg').showModal(); };
 // End Of Day Report — database-backed, branch-scoped report rows (migration 0060).
 let eodRows = [], eodDisplayRows = [], eodTitle = 'End Of Day Report', eodCols = [];
+let eodReportWindow = null;
 const eodN = v => Number.isFinite(Number(v)) ? Number(v) : 0;
 const eodMoney = v => fmtMoney(eodN(v));
 const eodText = v => v == null || v === '' ? '—' : String(v);
@@ -361,7 +362,7 @@ function eodCell(value,key) {
 }
 function eodTable(rows, columns) {
   if(!rows.length) return '<div class="rp-empty"><strong>No records found</strong><span>Try another date range or remove one or more filters.</span></div>';
-  return `<div class="rp-eod-table-wrap"><table class="dl-table rp-table rp-eod-table"><thead><tr>${columns.map(c=>`<th>${esc(c[1])}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${columns.map(([k])=>`<td>${esc(eodCell(r[k],k))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  return `<div class="rp-eod-table-wrap"><table class="dl-table rp-table rp-eod-table" style="--eod-cols:${columns.length}"><thead><tr>${columns.map(c=>`<th>${esc(c[1])}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${columns.map(([k,label])=>`<td data-label="${esc(label)}">${esc(eodCell(r[k],k))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 function eodStats(rows) {
   const sum=k=>rows.reduce((a,r)=>a+eodN(r[k]),0), creditReceived=eodN(rows[0]?.credit_received);
@@ -393,12 +394,83 @@ $('openEod').onclick = () => {
   $('eodStatus').textContent=''; $('eodResult').innerHTML='<p class="dl-muted">Choose the report filters and select Generate.</p>';
   $('eodDlg').showModal();
 };
+
+function eodOpenReportTab(from, to, kind) {
+  const w = eodReportWindow;
+  if (!w || w.closed) return false;
+  const resultHtml = $('eodResult').innerHTML;
+  const generated = new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata'});
+  const cols = Math.max(1, eodCols.length);
+  const title = eodTitle;
+  w.document.open();
+  w.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
+  <style>
+    *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#f3f6fa;color:#172033;font-family:Arial,Helvetica,sans-serif}
+    .eod-page{width:100%;min-height:100vh;padding:16px 22px 28px}
+    .eod-toolbar{position:sticky;top:0;z-index:10;display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;padding:8px 0 14px;background:rgba(243,246,250,.96)}
+    .eod-toolbar button{border:1px solid #d5dce6;background:#fff;color:#172033;border-radius:8px;padding:9px 15px;font-weight:700;cursor:pointer}
+    .eod-toolbar .primary{background:#12a01b;border-color:#12a01b;color:#fff}
+    .eod-heading{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin:4px 0 14px}
+    .eod-heading h1{font-size:22px;margin:0 0 6px}.eod-heading p{margin:0;color:#5f6b7a;font-size:13px}
+    .eod-generated{color:#697586;font-size:12px;white-space:nowrap}
+    .rp-eod-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 16px}
+    .rp-eod-stat{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0;padding:9px 11px;border:1px solid #dfe5ec;border-radius:9px;background:#fff}
+    .rp-eod-stat span{color:#667085;font-size:12px}.rp-eod-stat b{font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+    .rp-eod-table-wrap{width:100%;max-width:100%;overflow-x:hidden;overflow-y:visible;border:1px solid #dfe5ec;border-radius:10px;background:#fff}
+    .rp-eod-table{width:100%!important;min-width:0!important;table-layout:fixed;border-collapse:collapse;border-spacing:0}
+    .rp-eod-table th,.rp-eod-table td{width:calc(100% / ${cols});padding:5px 3px;border:1px solid #e1e6ed;text-align:left;vertical-align:top;white-space:normal!important;overflow-wrap:anywhere;word-break:break-word;line-height:1.25;font-size:clamp(7px,calc(12px - ${cols} * .16px),10px)}
+    .rp-eod-table th{background:#eaf0f7;font-weight:700;color:#172033}
+    .rp-eod-table tbody tr:nth-child(even){background:#f8fafc}
+    .rp-eod-report-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0}
+    .rp-eod-report-head h3{margin:0 0 4px;font-size:18px}.rp-eod-report-head p,.rp-eod-print-date{margin:0;color:#667085;font-size:12px}
+    .rp-empty,.rp-eod-error{padding:18px;background:#fff;border:1px solid #dfe5ec;border-radius:10px}
+    @media(max-width:850px){
+      .eod-page{padding:10px}.rp-eod-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .rp-eod-table-wrap{overflow:visible;border:0;background:transparent}
+      .rp-eod-table,.rp-eod-table tbody,.rp-eod-table tr,.rp-eod-table td{display:block;width:100%!important}
+      .rp-eod-table thead{display:none}
+      .rp-eod-table tbody tr{display:block;margin:0 0 12px;border:1px solid #dfe5ec;border-radius:9px;overflow:hidden;background:#fff}
+      .rp-eod-table td{display:grid;grid-template-columns:minmax(105px,34%) minmax(0,1fr);gap:8px;padding:7px 9px;font-size:12px;border:0;border-bottom:1px solid #edf0f4}
+      .rp-eod-table td:before{content:attr(data-label);font-weight:700;color:#596579}
+      .rp-eod-table td:last-child{border-bottom:0}
+    }
+    @media(max-width:520px){.rp-eod-stats{grid-template-columns:1fr}.eod-heading{display:block}.eod-generated{display:block;margin-top:7px}}
+    @media print{
+      html,body{background:#fff}.eod-page{padding:0}.eod-toolbar{display:none}
+      .rp-eod-table-wrap{overflow:visible;border:0}.rp-eod-table{table-layout:fixed}
+      .rp-eod-table th,.rp-eod-table td{font-size:7pt;padding:3px 2px;overflow-wrap:anywhere}
+      .rp-eod-table thead{display:table-header-group}.rp-eod-table tr{break-inside:avoid}
+      @page{size:landscape;margin:8mm}
+    }
+  </style></head><body><main class="eod-page">
+    <div class="eod-toolbar"><button class="primary" id="eodTabPrint">Print report</button><button id="eodTabExport">Export CSV</button><button id="eodTabClose">Close tab</button></div>
+    <header class="eod-heading"><div><h1>${esc(title)}</h1><p>${esc(from.replace('T',' '))} to ${esc(to.replace('T',' '))} · ${esc(shop||'PALLIKKAL PHARMACY')}</p></div><span class="eod-generated">Generated ${esc(generated)}</span></header>
+    ${resultHtml}
+  </main></body></html>`);
+  w.document.close();
+  w.document.getElementById('eodTabPrint')?.addEventListener('click',()=>w.print());
+  w.document.getElementById('eodTabExport')?.addEventListener('click',()=>{
+    try { w.opener?.document?.getElementById('eodExport')?.click(); }
+    catch (_) { w.alert('Return to the Reports tab to export this report.'); }
+  });
+  w.document.getElementById('eodTabClose')?.addEventListener('click',()=>w.close());
+  try { w.focus(); } catch (_) {}
+  return true;
+}
+
 $('eodGenerate').onclick = async () => {
   const from=$('eodFrom').value,to=$('eodTo').value,kind=$('eodType').value;
   if(!from||!to||to<from) return toast('Choose a valid From and To date/time.',true);
   const fromDay=from.slice(0,10),toDay=to.slice(0,10);
   if(daysBetween(fromDay,toDay)>400) return toast('Choose a range of 400 days or less.',true);
   const out=$('eodResult'), status=$('eodStatus'), btn=$('eodGenerate');
+  eodReportWindow = window.open('', '_blank');
+  if(eodReportWindow) {
+    eodReportWindow.document.write('<!doctype html><title>Generating End Of Day Report…</title><body style="font:16px Arial;padding:32px;color:#172033">Generating End Of Day Report from Supabase…</body>');
+    eodReportWindow.document.close();
+  } else {
+    status.textContent='Your browser blocked the report tab. Allow pop-ups for this site; the report will remain visible in this dialog.';
+  }
   out.innerHTML='<p class="dl-muted">Generating End Of Day Report from Supabase…</p>'; status.textContent='Loading actual transaction records…'; btn.disabled=true;
   try {
     if(kind==='return') {
@@ -425,6 +497,8 @@ $('eodGenerate').onclick = async () => {
       const rows=eodFiltered();
       eodRender(kind,rows,from,to);
     }
+    const openedInTab = eodOpenReportTab(from,to,kind);
+    if(openedInTab) out.innerHTML='<div class="rp-eod-opened"><b>End Of Day Report opened in a new tab.</b><p>Use the new tab to view the full-width report, print it, or export CSV. Keep this window open until you finish exporting.</p></div>';
     status.textContent=`Report generated from ${eodRows.length} source record(s).`;
     if(kind!=='return' && eodRows.some(r=>r.cost_complete===false)) status.textContent+=' Some bills do not have complete FIFO cost allocations; cost and margin are blank for those records.';
     if(kind!=='return' && !eodRows.some(r=>r.insurance_company||r.insurance_plan||r.credit_company||r.card_type)) {
@@ -434,6 +508,11 @@ $('eodGenerate').onclick = async () => {
     const message=friendly(err);
     out.innerHTML=`<div class="rp-eod-error"><b>Could not generate report</b><p>${esc(message)}</p><small>Check that Supabase migration 0060_eod_reporting.sql has been applied, then reload Reports.</small></div>`;
     status.textContent='Report generation failed.';
+    if(eodReportWindow && !eodReportWindow.closed) {
+      eodReportWindow.document.open();
+      eodReportWindow.document.write(`<!doctype html><title>EOD report failed</title><body style="font:16px Arial;padding:32px;color:#9d2020"><h2>Could not generate End Of Day Report</h2><p>${esc(message)}</p><p>Check the SQL migration and Supabase permissions, then try again.</p></body>`);
+      eodReportWindow.document.close();
+    }
     toast(message,true);
   } finally { btn.disabled=false; }
 };
