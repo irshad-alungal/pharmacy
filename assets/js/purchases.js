@@ -17,7 +17,6 @@ import { attachSuggest, matchNames } from './suggest.js';
 import { openPurchaseEdit, EDIT_ICON } from './bill-edit.js';
 import { openImageViewer, openNewWindow } from './global-ui.js';
 import { mountPeriodBar } from './period-bar.js';
-import { sheetEnabled, syncPurchase, flushQueue, catchUp, pendingCount } from './sheet-sync.js';   // v99.15 Google Sheet copy of every bill
 
 const prof = await mountShell('purchases', 'Purchases', { layout: 'brand' });
 const $ = id => document.getElementById(id);
@@ -112,7 +111,7 @@ $('view').innerHTML = `
       ${isAdmin ? `<button type="button" class="pos-btn" id="returnBtn">${I.ret}<span><i class="pur-long">Purchase Return</i><i class="pur-short">Return</i></span></button>` : ''}
       <button type="button" class="pos-btn" id="importBtn">${I.upload}<span>Import</span></button>
       <button type="button" class="pos-btn" id="exportBtn">${I.download}<span>Export</span></button>
-      ${isAdmin && sheetEnabled() ? `<button type="button" class="pos-btn" id="sheetBtn" title="Every purchase bill is copied to your Google Sheet as its own tab">${I.upload}<span>Google Sheet</span></button>` : ''}
+      ${isAdmin ? `<button type="button" class="pos-btn" id="syncExistingPurchases" title="Sync all posted purchase bills to Google Sheets">${I.share}<span>Sync Existing Bills</span></button>` : ''}
     </div>
   </section>
 
@@ -991,6 +990,18 @@ $('postNow').onclick = async () => {
 
   const { data: pnRow } = await sb.from('purchase_invoices').select('purchase_no').eq('id', invoiceId).maybeSingle();
   let note = pnRow?.purchase_no != null ? `Purchase order no. ${pnRow.purchase_no} posted and stock updated.` : 'Purchase posted and stock updated.';
+  // Sync the posted bill from its saved database record. A Sheets failure must never roll back or misreport a posted purchase.
+  try {
+    if (pnRow?.purchase_no != null && sheetsEndpoint() && isAdmin) {
+      await postPurchaseToGoogleSheets(invoiceId, pnRow.purchase_no);
+      note += ' Google Sheets updated.';
+    } else if (pnRow?.purchase_no != null && sheetsEndpoint()) {
+      note += ' Google Sheets: an admin must press Sync Existing Bills to add this bill.';
+    }
+  } catch (sheetError) {
+    console.warn('Google Sheets sync failed; purchase is already saved.', sheetError);
+    note += ' Google Sheets sync failed; use Sync Existing Bills to retry.';
+  }
   if (attachments.length) {
     setMsg('Purchase posted. Uploading bill files…');
     const failed = await uploadAttachments(invoiceId, header.distributor_id, header.invoice_date);
@@ -1002,7 +1013,6 @@ $('postNow').onclick = async () => {
   $('purchaseDialog').close();
   try { purchaseChannel?.postMessage({ type: 'saved', id: invoiceId }); } catch { /* old browser */ }
   await reloadAll();
-  pushSheet(invoiceId);
   if (receivedOrder) { const o = orderRows.find(x => x.id === receivedOrder.id); note += ` Order ${receivedOrder.po_no} is now ${o?.status === 'received' ? 'fully received' : 'partially received'}.`; }
   flash(note, /Not attached/.test(note));
   openDetail(invoiceId);
@@ -1458,7 +1468,6 @@ async function openDetail(id) {
     ${data.documents.length ? `<div class="purchase-file-list">${data.documents.map(d => `<div class="purchase-file"><span>${I.clip} ${esc(d.file_name)}</span><button class="pos-btn pos-btn-sm" type="button" data-open="${esc(d.path)}" data-mime="${esc(d.mime)}">Open</button></div>`).join('')}</div>` : '<p class="purchase-muted">No bill files attached yet.</p>'}
     <div class="pos-dialog-foot md-foot-left pur-view-acts">
       <button type="button" class="pos-btn pos-btn-sm" data-vact="print">${I.print}<span>Print</span></button>
-      ${isAdmin && sheetEnabled() && i.status !== 'cancelled' ? `<button type="button" class="pos-btn pos-btn-sm" data-vact="sheet" title="Send this bill to the Google Sheet again">${I.upload}<span>Google Sheet</span></button>` : ''}
       ${canWrite ? `<button type="button" class="pos-btn pos-btn-sm" data-vact="attach">${I.clip}<span>Attach bill file</span></button>` : ''}
       ${costs && balance > 0.005 && i.status !== 'cancelled' ? `<button type="button" class="pos-btn pos-btn-sm pos-btn-solid" data-vact="pay">${I.rupee}<span>Record payment</span></button>` : ''}
       ${costs && i.status !== 'cancelled' ? `<button type="button" class="pos-btn pos-btn-sm" data-vact="return">${I.ret}<span>Purchase return</span></button>` : ''}
@@ -1487,7 +1496,6 @@ $('viewContent').onclick = async e => {
   const id = $('viewContent').dataset.id, entry = findEntry('bill', id) || { id, kind: 'bill' };
   if (v.dataset.vact === 'print') return printBill(id);
   if (v.dataset.vact === 'attach') { attachTarget = entry; $('attachFile').click(); return; }
-  if (v.dataset.vact === 'sheet') { v.disabled = true; await pushSheet(id); v.disabled = false; return; }
   $('viewDialog').close();
   if (v.dataset.vact === 'pay') return openPayment(entry);
   if (v.dataset.vact === 'return') return openReturn(id);
@@ -1819,32 +1827,198 @@ function printOrder(o) {
 }
 
 // ---------------------------------------------------------------------------
-// v99.15 · Google Sheet: each bill = one tab "PO No <number>" (see assets/js/sheet-sync.js)
-// ---------------------------------------------------------------------------
-const sheetRows = () => purchaseRows.map(p => ({ id: p.id, pno: purchaseNo.get(p.id), status: p.status, returned: p.returned }));
-async function pushSheet(id) {
-  if (!isAdmin || !sheetEnabled()) return;
-  const p = purchaseRows.find(x => x.id === id) || {};
-  const r = await syncPurchase(sb, id, { pno: purchaseNo.get(id), returned: p.returned });
-  if (r.ok) toast(`Google Sheet: tab “PO No ${r.po}” saved.`);
-  else if (r.error) toast(`Google Sheet was not updated (${r.error}). It will be tried again at the next visit.`, true);
-}
-$('sheetBtn')?.addEventListener('click', () => {
-  dlg(`<h3>${I.upload} Google Sheet</h3>
-    <p class="dl-muted">Every purchase bill is copied to your Google Sheet as its own tab, <b>PO No 102</b>, <b>PO No 103</b> … New bills, edits, payments and returns are sent automatically.</p>
-    <p id="shStat" class="dl-muted"></p>
-    <div class="pos-dialog-foot"><button type="button" class="pos-btn" data-close>Close</button><button type="button" class="pos-btn pos-btn-solid" id="shAll">${I.upload}<span>Send bills not in the sheet yet</span></button></div>`);
-  const left = pendingCount(); $('shStat').textContent = left ? `${left} bill(s) are waiting to be sent (an earlier send failed).` : 'Nothing is waiting.';
-  $('shAll').onclick = async () => {
-    $('shAll').disabled = true; $('shStat').textContent = 'Sending… keep this window open.';
-    try {
-      await flushQueue(sb);
-      const r = await catchUp(sb, sheetRows(), { all: true, onProgress: (n, t) => { $('shStat').textContent = `Sent ${n} of ${t}…`; } });
-      $('shStat').textContent = r.sent ? `${r.sent} bill(s) copied to the sheet.${r.missing ? ` ${r.missing} could not be sent — try again.` : ''}` : (r.missing ? `${r.missing} bill(s) could not be sent — try again.` : 'Every bill is already in the sheet.');
-    } catch (e) { $('shStat').textContent = `Could not reach the sheet: ${String(e?.message || e)}`; }
-    $('shAll').disabled = false;
+// Google Sheets mirror. Uses purchase_edit_load so historical and new bills
+// are exported from the same authoritative database record, including lines,
+// batches, GST, invoice totals and payments. Re-running is safe: the Apps Script
+// overwrites the same "PO No N" worksheet.
+const sheetsEndpoint = () => String(window.PP_GOOGLE_SHEETS_WEBAPP_URL || '').trim();
+async function buildPurchaseSheetPayload(invoiceId, purchaseNo) {
+  const { data, error } = await sb.rpc('purchase_edit_load', { p_invoice: invoiceId });
+  if (error) throw new Error(`PO No ${purchaseNo}: ${friendly(error)}`);
+  const inv = data?.invoice || {};
+  const items = Array.isArray(data?.items) ? data.items : [];
+  const payments = Array.isArray(data?.payments) ? data.payments : [];
+  if (!items.length) throw new Error(`PO No ${purchaseNo}: no purchase line details returned.`);
+  const distributorName = inv.distributor || allDists.find(d => d.id === inv.distributor_id)?.name || '';
+  return {
+    secret: window.PP_GOOGLE_SHEETS_SECRET || '',
+    purchaseNo: Number(purchaseNo),
+    invoiceId,
+    header: {
+      supplier_invoice_no: inv.supplier_invoice_no || '',
+      invoice_no: inv.supplier_invoice_no || '',
+      invoice_date: inv.invoice_date || '',
+      due_date: inv.due_date || '',
+      order_no: inv.order_no || '',
+      order_date: inv.order_date || '',
+      payment_terms: inv.payment_terms || '',
+      distributor_name: distributorName,
+      supplier_gstin: inv.gstin || allDists.find(d => d.id === inv.distributor_id)?.gstin || '',
+      notes: inv.notes || '',
+      discount: num(inv.discount),
+      freight: num(inv.freight),
+      round_off: num(inv.round_off),
+      printed_total: inv.printed_total ?? ''
+    },
+    items: items.map(it => ({
+      medicine_name: [it.name || it.medicine || '', it.strength || ''].filter(Boolean).join(' '),
+      batch_no: it.batch_no || '',
+      expiry: it.expiry || '',
+      qty: num(it.qty),
+      free_qty: num(it.free_qty),
+      pack: num(it.pack) || 1,
+      mrp: num(it.mrp),
+      price: num(it.price ?? it.unit_price),
+      discount: num(it.discount ?? it.line_discount),
+      tax_rate: num(it.tax_rate),
+      line_net: num(it.line_net),
+      hsn: it.hsn || ''
+    })),
+    payments: payments.map(p => ({
+      payment_no: p.payment_no || '',
+      amount: num(p.amount),
+      method: p.method || '',
+      reference: p.reference || '',
+      created_at: p.created_at || ''
+    })),
+    totals: {
+      subtotal: num(inv.subtotal),
+      gst: num(inv.tax),
+      discount: num(inv.discount),
+      freight: num(inv.freight),
+      roundOff: num(inv.round_off),
+      total: num(inv.total ?? inv.printed_total)
+    }
   };
-});
+}
+// Apps Script's POST response is opaque to browsers because Google redirects
+// ContentService responses. Each POST therefore carries a requestId; Apps
+// Script stores the result briefly and the app reads it back using JSONP.
+function ppSheetRequestId() {
+  return 'pp_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+}
+function ppSheetReadAck(endpoint, requestId, timeoutMs = 30000) {
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+    let finished = false;
+    const callbackName = '__ppGoogleSheetsAck';
+    const cleanup = () => {
+      if (finished) return;
+      finished = true;
+      try { delete window[callbackName]; } catch (_) { window[callbackName] = undefined; }
+      if (script?.parentNode) script.parentNode.removeChild(script);
+      clearTimeout(timer);
+    };
+    let script = null;
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error('Google Apps Script did not return a write confirmation within 30 seconds. Check Apps Script → Executions.'));
+    }, timeoutMs);
+    const poll = () => {
+      if (finished) return;
+      const url = new URL(endpoint);
+      url.searchParams.set('action', 'status');
+      url.searchParams.set('requestId', requestId);
+      url.searchParams.set('callback', callbackName);
+      url.searchParams.set('_', String(Date.now()));
+      script = document.createElement('script');
+      script.async = true;
+      script.src = url.toString();
+      script.onerror = () => {
+        cleanup();
+        reject(new Error('Could not read the Google Sheets write confirmation. Check the Web App deployment and access setting.'));
+      };
+      window[callbackName] = (result) => {
+        if (result?.pending && Date.now() - started < timeoutMs - 1000) {
+          if (script?.parentNode) script.parentNode.removeChild(script);
+          script = null;
+          setTimeout(poll, 900);
+          return;
+        }
+        cleanup();
+        if (result?.ok) resolve(result);
+        else reject(new Error(result?.error || 'Google Apps Script did not confirm the worksheet write.'));
+      };
+      document.head.appendChild(script);
+    };
+    poll();
+  });
+}
+let ppSheetChain = Promise.resolve();   // one write at a time: the confirmation reader uses a single callback name
+function postPurchaseToGoogleSheets(invoiceId, purchaseNo) {
+  const run = () => postPurchaseToGoogleSheetsNow(invoiceId, purchaseNo);
+  const p = ppSheetChain.then(run, run);
+  ppSheetChain = p.catch(() => {});
+  return p;
+}
+async function postPurchaseToGoogleSheetsNow(invoiceId, purchaseNo) {
+  const endpoint = sheetsEndpoint();
+  if (!endpoint) throw new Error('Google Sheets URL is not configured in assets/js/google-sheets-config.js.');
+  const payload = await buildPurchaseSheetPayload(invoiceId, purchaseNo);
+  payload.requestId = ppSheetRequestId();
+  // text/plain is a CORS-safelisted content type. The write result is verified
+  // separately via the Apps Script JSONP status endpoint.
+  await fetch(endpoint, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload)
+  });
+  return await ppSheetReadAck(endpoint, payload.requestId);
+}
+
+// Keeps the PO tab up to date after a bill is edited, paid or returned (admin only; failures never block the purchase).
+async function pushSheet(id) {
+  if (!isAdmin || !sheetsEndpoint()) return;
+  const pno = purchaseNo.get(id);
+  if (pno == null) return;
+  try { await postPurchaseToGoogleSheets(id, pno); toast(`Google Sheets: PO No ${pno} updated.`); }
+  catch (err) { console.warn('Google Sheets update failed', err); toast(`Google Sheets was not updated for PO No ${pno}. Use Sync Existing Bills to retry.`, true); }
+}
+if (isAdmin) {
+  $('syncExistingPurchases')?.addEventListener('click', async () => {
+    const btn = $('syncExistingPurchases');
+    const endpoint = sheetsEndpoint();
+    if (!endpoint) return flash('Add your Google Apps Script Web App URL in google-sheets-config.js first.', true);
+    const confirmed = window.confirm('Sync every posted purchase bill in this branch to Google Sheets? Existing PO tabs will be overwritten with the latest database details. This does not change Supabase data.');
+    if (!confirmed) return;
+    btn.disabled = true;
+    const oldLabel = btn.innerHTML;
+    let done = 0, failed = [];
+    try {
+      const { data: bills, error } = await sb.from('purchase_invoices')
+        .select('id,purchase_no')
+        .eq('branch_id', prof.branch_id)
+        .not('purchase_no', 'is', null)
+        .eq('status', 'confirmed')
+        .order('purchase_no', { ascending: true });
+      if (error) throw error;
+      const list = bills || [];
+      if (!list.length) { flash('No posted purchase bills were found for this branch.'); return; }
+      for (let i = 0; i < list.length; i++) {
+        const bill = list[i];
+        try {
+          await postPurchaseToGoogleSheets(bill.id, bill.purchase_no);
+          done++;
+        } catch (err) {
+          failed.push(`PO No ${bill.purchase_no}: ${err.message || err}`);
+        }
+        btn.innerHTML = `${I.share}<span>Syncing ${i + 1}/${list.length}</span>`;
+        setMsg(`Google Sheets confirmed ${done} of ${list.length} purchase bills${failed.length ? ` · ${failed.length} failed` : ''}.`);
+      }
+      if (failed.length) {
+        setMsg(`Sync confirmed: ${done}/${list.length}. Failed: ${failed.slice(0, 8).join(' | ')}${failed.length > 8 ? ` · and ${failed.length - 8} more` : ''}`, 'error');
+      } else {
+        flash(`Google Sheets confirmed ${done} purchase bills. Check PO No 1–${list[list.length - 1].purchase_no} worksheets.`);
+      }
+    } catch (err) {
+      flash(`Google Sheets sync could not finish: ${friendly(err)}`, true);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = oldLabel;
+    }
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Export / Import / new menu
@@ -1961,9 +2135,6 @@ if (purchaseChannel) purchaseChannel.onmessage = ev => { if (ev.data?.type === '
 const purchaseParams = new URLSearchParams(location.search);
 if (purchaseParams.get('q')) { $('searchPurchase').value = purchaseParams.get('q'); $('period').value = 'all'; }
 await instantLoad(reloadAll, { scope: `${prof.branch_id}:${prof.id}` });
-if (isAdmin && sheetEnabled()) {   // retry earlier failures, then copy bills entered by staff or while offline (newer than the newest tab)
-  flushQueue(sb).then(() => catchUp(sb, sheetRows())).then(r => { if (r.sent) toast(`Google Sheet: ${r.sent} new bill(s) copied.`); }).catch(() => { /* sheet not reachable now; tried again next visit */ });
-}
 if (purchaseParams.get('tab')) setTab(purchaseParams.get('tab'));
 // ?id=<purchase bill> (from Billing → purchase details) opens that bill.
 if (purchaseParams.get('id')) openDetail(purchaseParams.get('id'));
