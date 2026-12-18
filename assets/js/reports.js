@@ -169,6 +169,7 @@ $('view').innerHTML = `
           <button type="button" data-exp="cats">${I.pie}<span>Sales by category (Excel)</span></button>
           <button type="button" data-exp="print">${I.print}<span>Print overview</span></button>
         </div></div>
+      <button type="button" class="pos-btn rp-eod-head-btn" id="openEod" title="Generate End Of Day Report">${I.report}<span>End Of Day Report</span></button>
     </div>
   </section>
 
@@ -221,10 +222,6 @@ $('view').innerHTML = `
       <button type="button" class="dl-link rp-all" id="recentAll">View All Reports ${I.chev}</button>
     </section>
 
-    <section class="pos-card rp-quick">
-      <div class="dl-card-head"><h2>End Of Day Report</h2><button type="button" class="pos-btn pos-btn-solid" id="openEod">${I.play}<span>Generate EOD Report</span></button></div>
-      <p class="dl-muted">Summary, cashier-wise transaction detail, invoice register, POS sale returns, payment reconciliation, medicine cost and margin.</p>
-    </section>
     <section class="pos-card rp-quick">
       <div class="dl-card-head"><h2>Quick Reports</h2></div>
       <div class="rp-qlist" id="quick">${QUICK.map(q => `<button type="button" data-quick="${q.k}"><span class="rp-q-ic ${q.col}">${q.ic}</span><span class="rp-q-t"><b>${q.t}</b><small>${q.d}</small></span>${I.chev}</button>`).join('')}</div>

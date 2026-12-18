@@ -307,3 +307,22 @@ button.rp-in:hover { background: #f8fbf9; }
   .rp-eod-stats { grid-template-columns:1fr; }
   .rp-eod-actions .pos-btn { flex:1 1 100%; }
 }
+
+
+/* v100.3.1 — place End Of Day Report beside the Reports page header actions */
+.rp-head-actions > .rp-eod-head-btn {
+  min-width: 160px;
+  white-space: nowrap;
+  border-color: #12a01b;
+  color: #12801f;
+  font-weight: 700;
+}
+.rp-head-actions > .rp-eod-head-btn .pp-ic { color: #12a01b; }
+@media (max-width: 560px) {
+  .rp-head-actions > .rp-eod-head-btn {
+    min-width: 0;
+    width: 100%;
+    min-height: 44px;
+    font-size: .84rem !important;
+  }
+}
