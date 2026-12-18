@@ -418,8 +418,12 @@ function eodOpenReportTab(from, to, kind) {
     .rp-eod-stat span{color:#667085;font-size:12px}.rp-eod-stat b{font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
     .rp-eod-table-wrap{width:100%;max-width:100%;overflow-x:hidden;overflow-y:visible;border:1px solid #dfe5ec;border-radius:10px;background:#fff}
     .rp-eod-table{width:100%!important;min-width:0!important;table-layout:fixed;border-collapse:collapse;border-spacing:0}
-    .rp-eod-table th,.rp-eod-table td{width:calc(100% / ${cols});padding:5px 3px;border:1px solid #e1e6ed;text-align:left;vertical-align:top;white-space:normal!important;overflow-wrap:anywhere;word-break:break-word;line-height:1.25;font-size:clamp(7px,calc(12px - ${cols} * .16px),10px)}
-    .rp-eod-table th{background:#eaf0f7;font-weight:700;color:#172033}
+    .rp-eod-table th,.rp-eod-table td{width:calc(100% / ${cols});padding:5px 3px;border:1px solid #e1e6ed;text-align:left;vertical-align:top;white-space:normal!important;overflow-wrap:anywhere;word-break:break-word;line-height:1.25;font-size:clamp(10px,calc(13px - ${cols} * .10px),12px)}
+    .rp-eod-table th{background:#eaf0f7;font-weight:700;color:#172033;font-size:clamp(10px,calc(13px - ${cols} * .08px),12px)}
+    .rp-eod-table td{font-size:clamp(10px,calc(13px - ${cols} * .10px),12px);padding:7px 5px}
+    .rp-eod-stat span{font-size:14px}.rp-eod-stat b{font-size:15px}
+    .rp-eod-stat{padding:11px 13px}
+    .rp-eod-report-head h3{font-size:23px}.rp-eod-report-head p,.rp-eod-print-date{font-size:14px}
     .rp-eod-table tbody tr:nth-child(even){background:#f8fafc}
     .rp-eod-report-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0}
     .rp-eod-report-head h3{margin:0 0 4px;font-size:18px}.rp-eod-report-head p,.rp-eod-print-date{margin:0;color:#667085;font-size:12px}
@@ -438,16 +442,18 @@ function eodOpenReportTab(from, to, kind) {
     @media print{
       html,body{background:#fff}.eod-page{padding:0}.eod-toolbar{display:none}
       .rp-eod-table-wrap{overflow:visible;border:0}.rp-eod-table{table-layout:fixed}
-      .rp-eod-table th,.rp-eod-table td{font-size:7pt;padding:3px 2px;overflow-wrap:anywhere}
+      .rp-eod-table th,.rp-eod-table td{font-size:8.5pt;padding:5px 3px;line-height:1.3;overflow-wrap:anywhere}
+      .rp-eod-stat span{font-size:9pt}.rp-eod-stat b{font-size:9.5pt}
+      .rp-eod-report-head h3{font-size:16pt}.rp-eod-report-head p,.rp-eod-print-date{font-size:9pt}
       .rp-eod-table thead{display:table-header-group}.rp-eod-table tr{break-inside:avoid}
       @page{size:landscape;margin:8mm}
     }
   </style></head><body><main class="eod-page">
-    <div class="eod-toolbar"><button class="primary" id="eodTabPrint">Print report</button><button id="eodTabExport">Export CSV</button><button id="eodTabClose">Close tab</button></div>
-    <header class="eod-heading"><div><h1>${esc(title)}</h1><p>${esc(from.replace('T',' '))} to ${esc(to.replace('T',' '))} · ${esc(shop||'PALLIKKAL PHARMACY')}</p></div><span class="eod-generated">Generated ${esc(generated)}</span></header>
+    <div class="eod-toolbar"><button class="primary" id="eodTabPdf" title="Opens the print dialog; choose Save as PDF">Download PDF</button><button id="eodTabPrint">Print report</button><button id="eodTabExport">Export CSV</button><button id="eodTabClose">Close tab</button></div>
     ${resultHtml}
   </main></body></html>`);
   w.document.close();
+  w.document.getElementById('eodTabPdf')?.addEventListener('click',()=>w.print());
   w.document.getElementById('eodTabPrint')?.addEventListener('click',()=>w.print());
   w.document.getElementById('eodTabExport')?.addEventListener('click',()=>{
     try { w.opener?.document?.getElementById('eodExport')?.click(); }
