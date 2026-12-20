@@ -66,7 +66,7 @@ export function attachSuggest(root, selector, source, onPick, opts = {}) {
     if (!e.target.matches?.(selector) || !box || box.hidden || e.target !== cur) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); active = (active + 1) % items.length; paint(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); active = (active - 1 + items.length) % items.length; paint(); }
-    else if ((e.key === 'Enter' || e.key === 'Tab') && active >= 0) { if (e.key === 'Enter') e.preventDefault(); choose(active); }
+    else if ((e.key === 'Enter' || (e.key === 'Tab' && opts.pickOnTab !== false)) && active >= 0) { if (e.key === 'Enter') e.preventDefault(); choose(active); }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
   });
 }

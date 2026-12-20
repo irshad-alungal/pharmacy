@@ -330,6 +330,7 @@ function hookContextMenu(prof) {
       { label: 'Reload', icon: IC.reload, kbd: 'F5', run: () => location.reload() },
       { label: 'Print this page', icon: IC.pr, run: () => window.print() },
       { label: 'Keyboard shortcuts', icon: IC.key, kbd: 'F1', run: () => showShortcutHelp() },
+      { label: 'Page options (auto-refresh, idle sign-out)', icon: IC.reload, kbd: 'Alt+O', run: () => window.ppPageOptions?.() },
       { tip: 'Shift + right-click opens the browser menu' }
     );
     openMenu(e, items);
@@ -402,7 +403,7 @@ export function showShortcutHelp() {
       ${page.map(([t, rows]) => `<h4>${esc(t)}</h4>${rows.map(([k, l]) => row(k, l)).join('')}`).join('')}
       <h4>Everywhere</h4>
       ${row('Ctrl+F', 'Search on this page')}${row('Ctrl+K', 'Search medicines, bills, customers')}${row('Ctrl+P', 'Print (the open bill, or this page)')}
-      ${row('Alt+N', 'Open this page in a new window')}${row('Alt+Shift+B', 'New billing window')}${row('Alt+Shift+P', 'New purchase bill window')}
+      ${row('Alt+N', 'Open this page in a new window')}${row('Alt+O', 'Page options (auto-refresh, idle sign-out)')}${row('Alt+Shift+B', 'New billing window')}${row('Alt+Shift+P', 'New purchase bill window')}
       ${row('Insert', 'Add new (the main button of the page)')}${row('Ctrl+S', 'Save the open form')}${row('Ctrl+E', 'Export the list')}${row('Alt+PageDown / Alt+PageUp', 'Next / previous page of the list')}
       ${row('Esc', 'Close the pop-up / menu')}${row('F5', 'Reload')}${row('Alt+← / Alt+→', 'Back / forward')}${row('F1 / Ctrl+/', 'This list')}${row('Shift + right-click', 'Browser menu (right-click = quick menu)')}
       <h4>Go to page (Alt + letter)</h4>
@@ -434,6 +435,7 @@ function hookKeys(prof) {
     if (combo === 'F1' || combo === 'Ctrl+/') return go(showShortcutHelp);
     if (combo === 'Ctrl+P') { if (clickPrintInOpenDialog()) e.preventDefault(); return; }    // otherwise the browser prints the page
     if (combo === 'Alt+N') return go(() => openNewWindow());
+    if (combo === 'Alt+O' && window.ppPageOptions) return go(() => window.ppPageOptions());
     if (combo === 'Alt+Shift+B' && can('billing')) return go(() => openNewWindow('billing.html'));
     if (combo === 'Alt+Shift+P' && can('purchases')) return go(() => openNewWindow('purchases.html?new=1'));
     if (combo === 'Insert' && !typing) return go(() => { const b = mainAddButton(); if (b) b.click(); else toast('Nothing to add on this page.'); });

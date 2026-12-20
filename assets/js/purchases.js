@@ -461,13 +461,13 @@ async function loadBatchHistory(medicineId) {
   }
   const entries = Array.isArray(data?.entries) ? data.entries : [];
   // The RPC orders the newest entries first. Keep a normalized, safe client-side snapshot.
-  const normalized = entries.filter(x => x && x.batch_no).map(x => ({
+  const normalized = entries.filter(x => x && x.batch_no && !x.cancelled).map(x => ({
     ...x,
     batch_no: String(x.batch_no).trim(),
     expiry: x.expiry ? String(x.expiry).slice(0, 10) : '',
     mrp_pack: num(x.mrp_pack),
-    rate: num(x.rate),
-    disc_amt: num(x.disc_amt),
+    rate: x.rate == null ? null : num(x.rate),            // null = purchase costs are hidden from this user
+    disc_amt: x.disc_amt == null ? null : num(x.disc_amt),
     disc_pct: x.disc_pct == null ? null : num(x.disc_pct),
     gst: num(x.gst),
     pack: Math.max(1, num(x.pack) || 1),
@@ -482,22 +482,23 @@ function batchEntriesFor(tr) {
   return batch ? list.filter(x => x.batch_no.toLowerCase() === batch) : [];
 }
 function batchDiscText(entry) {
+  if (entry.rate == null) return '';
   if (entry.disc_pct != null && entry.disc_pct > 0) return `${entry.disc_pct}%`;
   const perPack = entry.disc_amt > 0 ? entry.disc_amt / Math.max(1, entry.qty_packs || 1) : 0;
   return perPack > 0 ? String(r2(perPack)) : '';
 }
 function applyExistingBatch(tr, entry) {
   if (!entry) return;
-  tr.dataset.batchReference = JSON.stringify({
-    batch_no: entry.batch_no, expiry: entry.expiry, mrp: entry.mrp_pack,
-    rate: entry.rate, disc: batchDiscText(entry), gst: entry.gst, pack: entry.pack
-  });
+  // keep the whole history entry as the reference, so every field below is compared in the same shape
+  tr.dataset.batchReference = JSON.stringify(entry);
   tr.querySelector('.batch').value = entry.batch_no;
   if (entry.expiry) tr.querySelector('.expiry').value = expShow(entry.expiry);
   tr.querySelector('.pack').value = String(entry.pack || 1);
-  tr.querySelector('.mrp').value = String(entry.mrp_pack || 0);
-  tr.querySelector('.rate').value = String(entry.rate || 0);
-  tr.querySelector('.disc').value = batchDiscText(entry);
+  if (entry.mrp_pack > 0) tr.querySelector('.mrp').value = String(entry.mrp_pack);
+  if (entry.rate != null) {                                  // Admin only: staff never see purchase rates
+    tr.querySelector('.rate').value = String(entry.rate || 0);
+    tr.querySelector('.disc').value = batchDiscText(entry);
+  }
   tr.querySelector('.gst').value = String(entry.gst ?? 0);
   tr.dataset.gstTouched = '1';
   updateBatchAlerts(tr);
@@ -518,6 +519,7 @@ function updateBatchAlerts(tr) {
   for (const [key, cfg] of Object.entries(fields)) {
     const node = tr.querySelector(`[data-batch-field="${key}"]`);
     if (!node) continue;
+    if ((key === 'rate' || key === 'disc') && (!latest || latest.rate == null)) { node.textContent = ''; continue; }
     const distinct = new Set(matching.map(x => String(cfg.ref(x))));
     const changed = latest && String(cfg.current()) !== String(cfg.ref(latest));
     if (distinct.size > 1) {
@@ -533,6 +535,8 @@ function updateBatchAlerts(tr) {
     batchNode.textContent = variants.size > 1 ? 'This batch has differing saved details. Check the fields; saving is still allowed.' : '';
   }
 }
+// A batch number typed (or imported) on a line that already has values must not overwrite them: only blank lines are auto-filled.
+const lineIsBlank = tr => !tr.querySelector('.expiry').value.trim() && !num(tr.querySelector('.rate').value) && !num(tr.querySelector('.mrp').value);
 function pickBatchForRow(tr, entry) {
   applyExistingBatch(tr, entry);
 }
@@ -559,7 +563,7 @@ async function resolveMedicine(tr) {
     const enteredBatch = tr.querySelector('.batch').value.trim().toLowerCase();
     if (enteredBatch) {
       const existing = batchEntriesFor(tr)[0];
-      if (existing && !tr.dataset.batchReference) applyExistingBatch(tr, existing);
+      if (existing && !tr.dataset.batchReference && lineIsBlank(tr)) applyExistingBatch(tr, existing);
       else updateBatchAlerts(tr);
     }
   } else {
@@ -597,7 +601,7 @@ attachSuggest($('itemRows'), '.batch', async (q, input) => {
 }, (input, item) => {
   const tr = input.closest('tr');
   if (tr) pickBatchForRow(tr, item.data);
-}, { min: 0, limit: 12, showOnEmpty: true });
+}, { min: 0, limit: 12, showOnEmpty: true, pickOnTab: false });   // Tab only moves on; Enter or a click picks a batch
 $('itemRows').addEventListener('input', e => {
   const tr = e.target.closest('tr');
   if (!tr) return;
@@ -610,8 +614,8 @@ $('itemRows').addEventListener('change', e => {
   if (tr && e.target.classList.contains('med-name')) resolveMedicine(tr);
   if (tr && e.target.classList.contains('batch')) {
     const match = batchEntriesFor(tr)[0];
-    if (match) applyExistingBatch(tr, match);
-    else { delete tr.dataset.batchReference; updateBatchAlerts(tr); }
+    if (match && lineIsBlank(tr)) applyExistingBatch(tr, match);
+    else { if (!match) delete tr.dataset.batchReference; updateBatchAlerts(tr); }
   }
   calcTotals();
 });
@@ -1607,7 +1611,10 @@ function drawChart() {
   const show = i => {
     const [px, py] = pts[i];
     tip.innerHTML = `${isAdmin ? rupees0(vals[i]) : `${vals[i]} bill${vals[i] === 1 ? '' : 's'}`}<small>${esc(s[i].full)}${isAdmin ? ` · ${s[i].n} bill${s[i].n === 1 ? '' : 's'}` : ''}</small>`;
-    tip.style.left = `${Math.min(Math.max(px / W * 100, 14), 86)}%`; tip.style.top = `${(py - 12) / H * 100}%`;
+    tip.style.top = `${(py - 12) / H * 100}%`;
+    // keep the whole tip inside the chart (a long label made the page scroll sideways on phones)
+    const cw = el.clientWidth, tw = tip.offsetWidth;
+    tip.style.left = `${Math.min(Math.max(px / W * cw, tw / 2 + 4), Math.max(cw - tw / 2 - 4, tw / 2 + 4))}px`;
     el.querySelectorAll('.dz-pt').forEach(c => c.classList.toggle('hot', +c.dataset.i === i));
   };
   show(N - 1);

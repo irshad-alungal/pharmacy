@@ -64,10 +64,10 @@ with sync_playwright() as p:
     ok('Layout: branded sidebar with Finance active, no footer block', 'active' in pg.get_attribute('.pp-nav-link[href="finance.html"]', 'class') and 'Trusted' not in pg.inner_text('#ppSidebar'))
     ok('Header: Add Transaction, Download, More; 6 tabs', all(pg.is_visible(x) for x in ('#addTxn', '#downloadBtn', '#moreBtn')) and pg.eval_on_selector_all('#tabs [data-k]', 'e=>e.map(x=>x.dataset.k).join()') == 'ov,led,rec,pay,hist,ob')
     o = R('finance_overview', {'p_from': MS, 'p_to': TODAY})
-    inc = float(o['sales']) - float(o['returns']); prof = inc - float(o['cogs']) - float(o['expenses'])
+    inc = float(o['sales']) - float(o['returns']); prof = inc - float(o['cogs']); prof_net = prof - float(o['expenses'])   # the card is profit BEFORE expenses; the Profit & loss window subtracts them
     ok(f"Total Income = sales − returns (₹{inc:,.0f})", abs(num(pg.inner_text('#kInc')) - round(inc)) < 1, (pg.inner_text('#kInc'), o))
     ok(f"Total Expenses = posted expenses (₹{float(o['expenses']):,.0f})", abs(num(pg.inner_text('#kExp')) - round(float(o['expenses']))) < 1)
-    ok(f"Net Profit = income − cost of medicines (₹{float(o['cogs']):,.0f}) − expenses", abs(num(pg.inner_text('#kNet')) - round(prof)) < 1 and float(o['cogs']) > 0, (pg.inner_text('#kNet'), prof))
+    ok(f"Net Profit (before expenses) = income − cost of medicines (₹{float(o['cogs']):,.0f})", abs(num(pg.inner_text('#kNet')) - round(prof)) < 1 and float(o['cogs']) > 0, (pg.inner_text('#kNet'), prof))
     ok('Profit Margin = profit ÷ income', abs(num(pg.inner_text('#kMargin')) - round(prof / inc * 100, 1)) < 0.05 if inc else pg.inner_text('#kMargin') == '—')
     # cost of goods from the FIFO allocations of this month's bills
     cg = SQL(f"select coalesce(sum(a.qty*a.unit_cost),0)::float v from inventory_sale_allocations a join sales_items si on si.id=a.sales_item_id join sales_invoices i on i.id=si.invoice_id where i.status='final' and (i.created_at at time zone 'Asia/Kolkata')::date >= $1::date", [MS])[0]['v'] - SQL("select coalesce(sum(restored_cost),0)::float v from inventory_customer_return_allocations")[0]['v']

@@ -1,7 +1,13 @@
 {
-  "version": "100.4.1",
-  "build": "2026-12-18",
+  "version": "100.5.0",
+  "build": "2026-12-20",
   "notes": [
+    "Page options on every page (user menu, right-click or Alt+O): auto-refresh every 1-15 minutes, idle sign-out with a 60-second warning, and a no-internet banner. All off by default.",
+    "Purchase batch suggestions hardened: cancelled bills are ignored, staff users never see or get purchase rates filled, and a batch number typed on a line that already has values no longer overwrites them.",
+    "Fixed: the app version inside the software (99.9) did not match version.json, causing an extra refresh each session and a permanent 'new version published' message.",
+    "Migration 0061: a purchase bill with an existing batch and a different expiry is accepted again (0059 had brought the old block back).",
+    "Windows desktop app (EXE) added: runs the bundled site or an online address from config.json; customer links always use the public address.",
+    "Removed unused Google Sheet files left from an earlier build; the Apps Script is GOOGLE_APPS_SCRIPT_PURCHASE_SYNC.gs.",
     "Purchase batch history: selecting an existing medicine now enables batch-number suggestions from branch-scoped purchase history; selecting a batch prefills expiry, pack, MRP/pack, rate/pack, discount and GST. Field differences and inconsistent historical values show small informational warnings only and do not block purchase submission.",
     "Unified selected-period filtering across Sales, Returns, Purchases, and Expenses summary KPI cards.",
     "Sales KPI cards now use the active date range; Sales Summary and Payment Methods continue to use that same range.",

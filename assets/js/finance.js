@@ -360,7 +360,7 @@ function renderKpis() {
   $('kMarginNote').innerHTML = a === null || b === null ? 'of net sales' : `<span class="${a >= b ? 'dz-up' : 'dz-down'}">${a >= b ? I.up : I.down}${a >= b ? '+' : ''}${(a - b).toFixed(1)} pp</span> ${PREV_LABEL[ov.period] || ''}`;
   $('kInc').closest('.dz-kpi').title = `Sales ${rupees0(m.sales)} − returns ${rupees0(m.returns)} (${perLabel()})`;
   $('kExp').closest('.dz-kpi').title = `${m.expense_count} posted expense(s): rent, salary, bills… (purchases of stock are not expenses)`;
-  $('kNet').closest('.dz-kpi').title = `Income ${rupees0(netSales(m))} − cost of medicines sold ${rupees0(m.cogs)} (FIFO purchase cost) − expenses ${rupees0(m.expenses)}${num(m.cogs_unknown) ? ` · ${m.cogs_unknown} sale line(s) without a purchase cost are counted at ₹0` : ''}`;
+  $('kNet').closest('.dz-kpi').title = `Income ${rupees0(netSales(m))} − cost of medicines sold ${rupees0(m.cogs)} (FIFO purchase cost) = profit before expenses (expenses ${rupees0(m.expenses)} are shown separately)${num(m.cogs_unknown) ? ` · ${m.cogs_unknown} sale line(s) without a purchase cost are counted at ₹0` : ''}`;
   $('kMargin').closest('.dz-kpi').title = 'Net profit ÷ income';
 }
 function renderBalances() {

@@ -80,7 +80,7 @@ await q(db, `select confirm_purchase_v2($1::jsonb,$2::jsonb,null,null)`, [JSON.s
   { medicine_id: meds[0], batch_no: 'D-B', expiry: '2027-03-31', qty: 1, pack: 8, price: 160, tax_rate: 12, mrp: 256 },
   { medicine_id: meds[0], batch_no: 'D-C', expiry: '2027-08-31', qty: 2, pack: 10, price: 200, tax_rate: 12, mrp: 350 },
   { medicine_id: meds[1], batch_no: 'P-1', expiry: '2027-12-31', qty: 3, pack: 15, price: 1200, tax_rate: 12, mrp: 2250 },
-  { medicine_id: meds[2], batch_no: 'Z-1', expiry: '2026-12-15', qty: 2, pack: 3, price: 250, tax_rate: 12, mrp: 360 },
+  { medicine_id: meds[2], batch_no: 'Z-1', expiry: new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10), qty: 2, pack: 3, price: 250, tax_rate: 12, mrp: 360 },
   { medicine_id: meds[3], batch_no: 'C-1', expiry: '2028-06-30', qty: 5, pack: 10, price: 100, tax_rate: 12, mrp: 180 }
 ])]);
 const exc = await q(db, `select expense_category_add('Electricity') id`).catch(e => console.warn('expense cat', e.message));

@@ -1,6 +1,7 @@
 # Settings page: every section and control, checked against the database and the pages that use them.
 import json, re, os, datetime, zoneinfo, urllib.request
 from playwright.sync_api import sync_playwright
+APP_V = re.search(r"APP_VERSION = '([^']+)'", open('assets/js/app-settings.js', encoding='utf8').read()).group(1)   # the version the software says it is
 BASE = 'http://localhost:8790'
 U = {'super_admin': '0c000000-0000-0000-0000-000000000001', 'admin': '0c000000-0000-0000-0000-000000000006', 'pharmacist': '0c000000-0000-0000-0000-000000000004',
      'billing_staff': '0c000000-0000-0000-0000-000000000002', 'inventory_staff': '0c000000-0000-0000-0000-000000000003'}
@@ -46,7 +47,7 @@ with sync_playwright() as p:
     open_page(pg)
     ok('Header, 14 sections in the left menu, Reset + Save', pg.inner_text('.pos-title h1') == 'Settings' and pg.locator('.sg-nav [data-sec]').count() == 14 and pg.is_visible('.sg-panel-acts [data-act="save"]') and pg.is_visible('.sg-panel-acts [data-act="reset"]'))
     ok('General: preferences, 4 toggles, quick configuration, system info, support', pg.locator('.sg-prefs select').count() == 4 and pg.locator('.sg-prefs .sg-sw').count() == 4 and pg.locator('.sg-quick button').count() == 5 and 'System Information' in pg.inner_text('#below') and 'Support' in pg.inner_text('#below'))
-    ok('System info: version, licence, database size, last backup never', 'v99.9' in pg.inner_text('.sg-dl') and 'Professional' in pg.inner_text('.sg-dl') and 'MB' in pg.inner_text('.sg-dl') and 'Never' in pg.inner_text('#lastBk'))
+    ok('System info: version, licence, database size, last backup never', ('v' + APP_V) in pg.inner_text('.sg-dl') and 'Professional' in pg.inner_text('.sg-dl') and 'MB' in pg.inner_text('.sg-dl') and 'Never' in pg.inner_text('#lastBk'))
     ok('Search box placeholder', pg.get_attribute('#ppSearch', 'placeholder') == 'Search settings, features or configuration...')
 
     # --- general save ---

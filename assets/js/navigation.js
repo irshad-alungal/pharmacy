@@ -116,6 +116,8 @@ export async function mountShell(page, title, opts = {}) {
   // A page left open past midnight asks for a fresh login the next day.
   watchNewDay(prof, dailyUserId);
   installGlobalUi(prof, can);   // v98: image viewer, right-click "new window", keyboard shortcuts
+  // v100.5: Page options (auto-refresh, idle sign-out) and the no-internet notice. Opt-in; a failure here never stops a page.
+  import('./page-options.js').then(m => m.installPageOptions(prof)).catch(err => console.warn('Page options unavailable', err));
 
   // v99.6: keeps the database copy in this computer's folder up to date (if one was chosen)
   import('./folder-copy.js').then(m => m.startFolderCopy()).catch(() => {});
