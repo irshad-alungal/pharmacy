@@ -7,14 +7,14 @@
 // documents and others — with reference no., issuing authority, issue / expiry dates, expiry status and
 // reminders, folders, own categories, renewals with version history, edit, move, remove / restore, preview,
 // download, activity log, CSV / print report and WhatsApp sharing of the expiry list.
-import { sb } from './supabase-client.js';
-import { instantLoad } from './instant-cache.js';
-import { mountShell } from './navigation.js';
-import { esc } from './utils.js';
-import { friendly } from './ui.js';
-import { printHTML } from './invoice.js';
-import { setNotifications } from './brand-shell.js';
-import { searchBox, mountGlobalSearch } from './global-search.js';
+import { sb } from './supabase-client.js?v=100.6.0';
+import { instantLoad } from './instant-cache.js?v=100.6.0';
+import { mountShell } from './navigation.js?v=100.6.0';
+import { esc } from './utils.js?v=100.6.0';
+import { friendly } from './ui.js?v=100.6.0';
+import { printHTML } from './invoice.js?v=100.6.0';
+import { setNotifications } from './brand-shell.js?v=100.6.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
 
 const prof = await mountShell('documents', 'Documents', { layout: 'brand' });
 const $ = id => document.getElementById(id);
@@ -917,8 +917,7 @@ async function refresh() {
 try { view = localStorage.getItem('pp.docs.view') === 'grid' ? 'grid' : 'list'; } catch { /* ignore */ }
 $('fView').value = view;
 if (['valid', 'expiring', 'expired', 'attention', 'no_expiry', 'archived', 'removed'].includes(params.get('status'))) $('fStatus').value = params.get('status');
-await loadSupplierLookups();
-await instantLoad(refresh, { scope: `${prof.branch_id}:${prof.id}` });
+await Promise.all([loadSupplierLookups(), instantLoad(refresh, { scope: `${prof.branch_id}:${prof.id}` })]);   // v100.6: together
 if (params.get('category') && cats.some(c => c.code === params.get('category'))) { $('fCat').value = params.get('category'); renderCats(); loadList(1); }
 const show = params.get('show');
 if (show === 'upload') uploadForm(); else if (show === 'reminders' && admin) reminders(); else if (show === 'folders' && admin) folders(); else if (show === 'categories' && admin) manageCats(); else if (show === 'report') reportDlg();

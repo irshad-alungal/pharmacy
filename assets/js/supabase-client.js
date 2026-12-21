@@ -44,7 +44,9 @@ export async function requireProfile() {
   }
 
 
-  // 2. Fetch existing ALZA staff profile
+  // 2. Fetch existing ALZA staff profile — and the role at the same time (v100.6: one round trip instead of two)
+
+  const rolePromise = sb.rpc('my_role').then(r => r, e => ({ data: null, error: e }));
 
   const { data: profile, error } = await sb
     .from('profiles')
@@ -98,7 +100,7 @@ export async function requireProfile() {
   const {
     data: role,
     error: roleError
-  } = await sb.rpc('my_role');
+  } = await rolePromise;
 
   if (roleError || !role) {
     console.error('Role lookup failed:', roleError);

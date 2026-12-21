@@ -9,9 +9,9 @@
 //
 // Settings are per computer (localStorage), so each billing laptop can have its own.
 
-import { sb } from './supabase-client.js';
-import { esc } from './utils.js';
-import { folderSupported, getFcSettings, saveFcSettings, getFcStatus, onFc, getFolder, chooseFolder, forgetFolder, folderPermission, runFolderCopy } from './folder-copy.js';
+import { sb } from './supabase-client.js?v=100.6.0';
+import { esc } from './utils.js?v=100.6.0';
+import { folderSupported, getFcSettings, saveFcSettings, getFcStatus, onFc, getFolder, chooseFolder, forgetFolder, folderPermission, runFolderCopy } from './folder-copy.js?v=100.6.0';
 
 const SET_KEY = 'pp_sync_settings_v1';
 export const SYNC_DEFAULTS = { autoDownload: true, everySec: 20, autoPush: true };
@@ -320,7 +320,7 @@ function makePanel(el, { catalog, outbox, canDelete = false, admin = false, conf
         say(st.error ? `Download failed: ${st.error}` : `Downloaded ${st.medicines.toLocaleString('en-IN')} medicines and ${st.batches.toLocaleString('en-IN')} batches.`, !!st.error);
       } else if (b.dataset.do === 'clear') {
         if (!(await confirmFn('Clear the medicine list kept on this computer? Billing searches online until it downloads again.'))) return;
-        await catalog.clear(); try { (await import('./instant-cache.js')).clearInstantCache(); } catch { /* ignore */ } say('Copy cleared. "Download now" makes a fresh one.');
+        await catalog.clear(); try { (await import('./instant-cache.js?v=100.6.0')).clearInstantCache(); } catch { /* ignore */ } say('Copy cleared. "Download now" makes a fresh one.');
       } else if (b.dataset.do === 'push') {
         b.disabled = true; say('Pushing…');
         const r = await outbox.push({ manual: true });

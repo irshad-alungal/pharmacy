@@ -1,10 +1,10 @@
 
-import { requireProfile, esc, sb } from './supabase-client.js';
-import { can } from './permissions.js';
-import { signOut } from './auth.js';
-import { hasDailyLogin, clearDailyLogin } from './daily-session.js';
-import { brandShellMarkup, wireBrandShell } from './brand-shell.js';
-import { installGlobalUi } from './global-ui.js';
+import { requireProfile, esc, sb } from './supabase-client.js?v=100.6.0';
+import { can } from './permissions.js?v=100.6.0';
+import { signOut } from './auth.js?v=100.6.0';
+import { hasDailyLogin, clearDailyLogin } from './daily-session.js?v=100.6.0';
+import { brandShellMarkup, wireBrandShell } from './brand-shell.js?v=100.6.0';
+import { installGlobalUi } from './global-ui.js?v=100.6.0';
 
 const PAGES = [
   ['dashboard', 'Dashboard'],
@@ -29,6 +29,8 @@ const PAGES = [
 
 // opts.layout === 'brand' renders the Pallikkal Pharmacy branded shell (used by the dashboard).
 export async function mountShell(page, title, opts = {}) {
+  // v100.6: the work-session check starts at once and runs beside the profile lookup (it was a third step in a row).
+  const touchPromise = sb.rpc('touch_work_session').then(r => r, e => ({ data: null, error: e }));
   const prof = await requireProfile();
 
   if (!prof) {
@@ -94,7 +96,7 @@ export async function mountShell(page, title, opts = {}) {
   // silently restarted from a protected application page.
   let workSessionActive = false;
   try {
-    const { data: touchResult, error: touchError } = await sb.rpc('touch_work_session');
+    const { data: touchResult, error: touchError } = await touchPromise;
     workSessionActive = !touchError && touchResult === true;
   } catch (error) {
     console.warn('Could not check the current work session:', error);
@@ -117,10 +119,10 @@ export async function mountShell(page, title, opts = {}) {
   watchNewDay(prof, dailyUserId);
   installGlobalUi(prof, can);   // v98: image viewer, right-click "new window", keyboard shortcuts
   // v100.5: Page options (auto-refresh, idle sign-out) and the no-internet notice. Opt-in; a failure here never stops a page.
-  import('./page-options.js').then(m => m.installPageOptions(prof)).catch(err => console.warn('Page options unavailable', err));
+  import('./page-options.js?v=100.6.0').then(m => m.installPageOptions(prof)).catch(err => console.warn('Page options unavailable', err));
 
   // v99.6: keeps the database copy in this computer's folder up to date (if one was chosen)
-  import('./folder-copy.js').then(m => m.startFolderCopy()).catch(() => {});
+  import('./folder-copy.js?v=100.6.0').then(m => m.startFolderCopy()).catch(() => {});
 
   return prof;
 }

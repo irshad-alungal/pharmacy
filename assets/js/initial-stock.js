@@ -7,9 +7,9 @@
 // screen (no sideways scrolling) and becomes stacked cards on narrow screens.
 // v91: Qty is the TOTAL stock in units (not packs; never Pack × Qty). Pack is used only for prices
 // (Urate = Srate ÷ Pack, unit cost = Prate ÷ Pack). After submitting, Admin can edit every row, add and remove rows.
-import { sb, esc } from './supabase-client.js';
-import { friendly } from './ui.js';
-import { attachSuggest, matchNames } from './suggest.js';
+import { sb, esc } from './supabase-client.js?v=100.6.0';
+import { friendly } from './ui.js?v=100.6.0';
+import { attachSuggest, matchNames } from './suggest.js?v=100.6.0';
 
 // Column order on screen and in Excel.
 const COLS = [

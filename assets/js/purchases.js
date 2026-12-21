@@ -6,17 +6,17 @@
 // purchase_order_save/list/cancel, purchase_draft_save/list/delete, purchase_detail,
 // purchase_invoice_exists, purchase_returnable, process_purchase_return,
 // record_supplier_payment, register_purchase_document.
-import { sb } from './supabase-client.js';
-import { instantLoad } from './instant-cache.js';
-import { mountShell } from './navigation.js';
-import { esc, inr } from './utils.js';
-import { friendly, safeQ } from './ui.js';
-import { setNotifications } from './brand-shell.js';
-import { searchBox, mountGlobalSearch } from './global-search.js';
-import { attachSuggest, matchNames } from './suggest.js';
-import { openPurchaseEdit, EDIT_ICON } from './bill-edit.js';
-import { openImageViewer, openNewWindow } from './global-ui.js';
-import { mountPeriodBar } from './period-bar.js';
+import { sb } from './supabase-client.js?v=100.6.0';
+import { instantLoad } from './instant-cache.js?v=100.6.0';
+import { mountShell } from './navigation.js?v=100.6.0';
+import { esc, inr } from './utils.js?v=100.6.0';
+import { friendly, safeQ } from './ui.js?v=100.6.0';
+import { setNotifications } from './brand-shell.js?v=100.6.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
+import { attachSuggest, matchNames } from './suggest.js?v=100.6.0';
+import { openPurchaseEdit, EDIT_ICON } from './bill-edit.js?v=100.6.0';
+import { openImageViewer, openNewWindow } from './global-ui.js?v=100.6.0';
+import { mountPeriodBar } from './period-bar.js?v=100.6.0';
 
 const prof = await mountShell('purchases', 'Purchases', { layout: 'brand' });
 const $ = id => document.getElementById(id);
@@ -1366,8 +1366,9 @@ const byPoDesc = (a, b) => (pnoKey(a) === Infinity) - (pnoKey(b) === Infinity) |
 const SORTS = { po_asc: byPoAsc, po_desc: byPoDesc, latest: byLatest };
 let listSort = (() => { try { return SORTS[localStorage.getItem('pp_purchase_sort')] ? localStorage.getItem('pp_purchase_sort') : 'po_asc'; } catch { return 'po_asc'; } })();
 async function loadPurchases() {
-  await loadPurchaseNos();
-  const { data, error } = await sb.rpc('purchase_list_v2', { p_from: null, p_to: null, p_limit: 5000 });
+  // v100.6: the bill numbers and the bill list are asked for together
+  const [, listRes] = await Promise.all([loadPurchaseNos(), sb.rpc('purchase_list_v2', { p_from: null, p_to: null, p_limit: 5000 })]);
+  const { data, error } = listRes;
   if (error) {
     // Migration 0024 not run yet: fall back to the original list (fewer columns).
     const old = await sb.rpc('purchase_list', { p_limit: 500 });
@@ -1390,8 +1391,8 @@ async function loadOrders() {
   orderRows = error ? [] : (data || []);
 }
 async function reloadAll() {
-  await Promise.all([loadOrders(), loadDrafts()]);
-  await loadPurchases();
+  await Promise.all([loadOrders(), loadDrafts(), loadPurchases()]);   // v100.6: together (was orders + drafts, then bills)
+  renderAll();
 }
 
 // ---------------------------------------------------------------------------
@@ -2114,7 +2115,7 @@ function printHtml(title, body) {
     .meta{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 16px} .meta b{display:block} .tot{margin-top:10px;margin-left:auto;width:280px} .tot div{display:flex;justify-content:space-between}
     .sign{margin-top:48px;display:flex;justify-content:space-between}</style></head><body>${body}</body></html>`);
   doc.close();
-  setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch { /* ignore */ } setTimeout(() => f.remove(), 60000); }, 250);
+  setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch { /* ignore */ } setTimeout(() => f.remove(), 60000); }, 20);
 }
 const shopHead = sub => `<div class="top"><div><h1>PALLIKKAL PHARMACY</h1><div>${esc(sub)}</div></div><div style="text-align:right">Printed ${esc(when(new Date()))}<br>${esc(prof.full_name || '')}</div></div>`;
 async function printBill(id) {

@@ -14,7 +14,7 @@
 // them). After the app restarts, Chrome may ask once more for permission to the folder: a small
 // bar appears with "Allow".
 
-import { sb } from './supabase-client.js';
+import { sb } from './supabase-client.js?v=100.6.0';
 
 const SET_KEY = 'pp_folder_copy_v1', STATUS_KEY = 'pp_folder_copy_status_v1';
 const DIR_NAME = 'PALLIKKAL_PHARMACY_DATA';

@@ -2,7 +2,7 @@
 // The server does all the work in one transaction (stock, FIFO cost, payments, ledger difference, audit).
 // Usage: openSaleEdit(sb, invoiceId, { onSaved }) · openPurchaseEdit(sb, purchaseId, { onSaved })
 //        openReturnEdit(sb, 'sales' | 'purchase', returnId, { onSaved })
-import { attachSuggest } from './suggest.js';
+import { attachSuggest } from './suggest.js?v=100.6.0';
 
 if (typeof document !== 'undefined' && !document.querySelector('link[href$="bill-edit.css"]')) {
   const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'assets/css/bill-edit.css'; document.head.appendChild(l);

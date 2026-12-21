@@ -4,8 +4,8 @@
 //   Summary — one line per day.            Detail  — one line per bill.
 //   Invoice — every bill with its medicines.  POS Sale Return — sales returns of the period.
 //   Cost, Margin and Margin % are for Admin only. Cancelled bills are left out.
-import { fmt, downloadPdf, downloadXlsx } from './export.js';
-import { cachedSettings } from './app-settings.js';
+import { fmt, downloadPdf, downloadXlsx } from './export.js?v=100.6.0';
+import { cachedSettings } from './app-settings.js?v=100.6.0';
 
 const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };

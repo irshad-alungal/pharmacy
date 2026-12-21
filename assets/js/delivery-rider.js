@@ -2,11 +2,11 @@
 // Opened from delivery.html (and delivery-boy.html) for delivery_person accounts.
 // Every figure comes from delivery_my_jobs_v2(); every change goes through the
 // delivery RPCs, which check that the job is assigned to this account.
-import { sb } from './supabase-client.js';
-import { esc } from './utils.js';
-import { friendly } from './ui.js';
-import { hasDailyLogin, clearDailyLogin } from './daily-session.js';
-import { icon, wireBrandShell, setNotifications } from './brand-shell.js';
+import { sb } from './supabase-client.js?v=100.6.0';
+import { esc } from './utils.js?v=100.6.0';
+import { friendly } from './ui.js?v=100.6.0';
+import { hasDailyLogin, clearDailyLogin } from './daily-session.js?v=100.6.0';
+import { icon, wireBrandShell, setNotifications } from './brand-shell.js?v=100.6.0';
 
 const TZ = 'Asia/Kolkata';
 const PAGE = 5;

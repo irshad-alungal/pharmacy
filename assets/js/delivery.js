@@ -1,14 +1,16 @@
 // Delivery Management (admin / staff) — Pallikkal Pharmacy design.
 // Delivery-person accounts are routed to the rider dashboard (delivery-rider.js).
-import { sb } from './supabase-client.js';
-import { mountShell } from './navigation.js';
-import { esc } from './utils.js';
-import { friendly } from './ui.js';
-import { icon, setNotifications } from './brand-shell.js';
-import { searchBox, mountGlobalSearch } from './global-search.js';
-import { showInvoice } from './invoice.js';
+import { sb } from './supabase-client.js?v=100.6.0';
+import { mountShell } from './navigation.js?v=100.6.0';
+import { esc } from './utils.js?v=100.6.0';
+import { friendly } from './ui.js?v=100.6.0';
+import { icon, setNotifications } from './brand-shell.js?v=100.6.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
+import { showInvoice } from './invoice.js?v=100.6.0';
 
-const { data: { user: currentUser }, error: currentUserError } = await sb.auth.getUser();
+// v100.6: the signed-in person is read from this device's saved session (getUser() asked the sign-in server on every page open)
+const { data: { session: currentSession }, error: currentUserError } = await sb.auth.getSession();
+const currentUser = currentSession?.user || null;
 let currentRole = null;
 if (currentUser && !currentUserError) {
   const { data: roleData, error: roleError } = await sb.rpc('my_role');
@@ -16,7 +18,7 @@ if (currentUser && !currentUserError) {
 }
 
 if (currentRole === 'delivery_person') {
-  const { mountRiderPage } = await import('./delivery-rider.js');
+  const { mountRiderPage } = await import('./delivery-rider.js?v=100.6.0');
   await mountRiderPage(currentUser);
 } else {
   await mountManagementPage();

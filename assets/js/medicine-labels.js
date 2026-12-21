@@ -491,7 +491,7 @@ function openLabelSheetNow(opts) {
       const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(fr);
       fr.contentDocument.write(`<!doctype html><html><head><meta charset="utf-8"><title>Medicine labels</title><style>${LABEL_PRINT_CSS}</style></head><body>${labelsHtml(B.labels, o)}</body></html>`);
       fr.contentDocument.close();
-      setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => { try { window.focus(); } catch { /* ignore */ } }, 0); setTimeout(() => fr.remove(), 60000); }, 300);
+      setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => { try { window.focus(); } catch { /* ignore */ } }, 0); setTimeout(() => fr.remove(), 60000); }, 30);
       say('Print: choose A4, margins “None”, scale 100% and tick “Background graphics” so the coloured labels print.', 'ok');
     }
   });

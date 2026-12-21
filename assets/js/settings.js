@@ -7,17 +7,17 @@
 // logo and tagline, users & permissions overview, billing rules, notifications, print & invoice options
 // with live preview, payment methods (billing screen follows them), WhatsApp settings, backup / restore,
 // integrations status, licence and support contact, system information and update check.
-import { sb, SUPABASE_URL } from './supabase-client.js';
-import { mountShell } from './navigation.js';
-import { esc } from './utils.js';
-import { friendly } from './ui.js';
-import { setNotifications } from './brand-shell.js';
-import { searchBox, mountGlobalSearch } from './global-search.js';
-import { APP_VERSION, APP_BUILD, DEFAULTS, storeSettings, fmtDateWith, fmtTimeWith } from './app-settings.js';
-import { invoiceHTML, igHandle, webText } from './invoice.js';
-import { exportBackup } from './backup.js';
-import { createCatalog } from './local-catalog.js';
-import { createOutbox, mountSyncPanel } from './device-sync.js';
+import { sb, SUPABASE_URL } from './supabase-client.js?v=100.6.0';
+import { mountShell } from './navigation.js?v=100.6.0';
+import { esc } from './utils.js?v=100.6.0';
+import { friendly } from './ui.js?v=100.6.0';
+import { setNotifications } from './brand-shell.js?v=100.6.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
+import { APP_VERSION, APP_BUILD, DEFAULTS, storeSettings, fmtDateWith, fmtTimeWith } from './app-settings.js?v=100.6.0';
+import { invoiceHTML, igHandle, webText } from './invoice.js?v=100.6.0';
+import { exportBackup } from './backup.js?v=100.6.0';
+import { createCatalog } from './local-catalog.js?v=100.6.0';
+import { createOutbox, mountSyncPanel } from './device-sync.js?v=100.6.0';
 
 const prof = await mountShell('settings', 'Settings', { layout: 'brand' });
 const $ = id => document.getElementById(id);

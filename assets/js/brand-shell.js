@@ -1,7 +1,7 @@
 // Pallikkal Pharmacy branded application shell (navy sidebar, top bar,
 // mobile header + bottom navigation). Used by pages that opt in with
 // mountShell(page, title, { layout: 'brand' }).
-import { esc, sb } from './supabase-client.js';
+import { esc, sb } from './supabase-client.js?v=100.6.0';
 
 // Lucide-style 24px stroke icons.
 const P = {

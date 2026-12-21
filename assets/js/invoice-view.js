@@ -4,11 +4,11 @@
 //  • anything else (?id=…, ?no=…) — the staff Invoice View with the Dashboard sidebar (invoice-page.js).
 const params = new URLSearchParams(location.search);
 if (!params.has('t')) {
-  await import('./invoice-page.js');
+  await import('./invoice-page.js?v=100.6.0');
 } else {
-  const { sb } = await import('./supabase-client.js');
-  const { printInvoice, downloadPDF } = await import('./invoice.js');
-  const { paperHTML, esc: e, rs } = await import('./invoice-card.js');
+  const { sb } = await import('./supabase-client.js?v=100.6.0');
+  const { printInvoice, downloadPDF } = await import('./invoice.js?v=100.6.0');
+  const { paperHTML, esc: e, rs } = await import('./invoice-card.js?v=100.6.0');
   const token = params.get('t') || '';
   const main = document.getElementById('main');
   const top = name => `<header class="iv-pub-top"><img src="assets/images/brand/logo-horizontal.png" alt="Pallikkal Pharmacy" onerror="this.remove()"><b id="shopName">${e(name || '')}</b></header>`;

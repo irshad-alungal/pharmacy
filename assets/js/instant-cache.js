@@ -17,7 +17,7 @@
 //
 // Page code only changes its first call:   await instantLoad(load, { scope })
 
-import { sb } from './supabase-client.js';
+import { sb } from './supabase-client.js?v=100.6.0';
 
 const DB_NAME = 'pp_page_cache', STORE = 'reads';
 const MAX_AGE_MS = 24 * 3600 * 1000;
@@ -36,6 +36,7 @@ const state = { active: false, mode: 'live', scope: '', mem: new Map(), served: 
 // housekeeping calls that are not a person saving something
 const QUIET_RPCS = new Set(['touch_work_session', 'billing_touch', 'billing_log_event', 'document_log_access', 'delivery_set_presence', 'start_work_session', 'end_work_session']);
 let installed = false, dbp = null;
+const flying = new Map();   // reads on their way to the database, by key
 
 // ---------------------------------------------------------------- IndexedDB (any failure = no saved copy)
 function idb() {
@@ -117,7 +118,17 @@ function install() {
     const info = state.active ? describe(this) : null;
     if (!info) return orig.call(this, onOk, onErr);
     const self = this;
-    const net = () => new Promise((ok, bad) => orig.call(self, ok, bad));
+    // v100.6: the same read asked twice at the same moment (for example the Sales summary, drawn by three parts of the page)
+    // goes to the database once; every asker gets its own copy of the answer.
+    const net = () => {
+      const k = info.key, hit = flying.get(k);
+      if (hit) return hit.then(r => JSON.parse(JSON.stringify(r)));
+      const p = new Promise((ok, bad) => orig.call(self, ok, bad));
+      flying.set(k, p);
+      const done = () => { if (flying.get(k) === p) flying.delete(k); };
+      p.then(done, done);
+      return p;
+    };
     const run = async () => {
       if (state.mode === 'cache') {
         const e = state.mem.get(info.key);

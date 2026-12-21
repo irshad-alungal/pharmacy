@@ -1,7 +1,11 @@
 {
-  "version": "100.5.0",
+  "version": "100.6.0",
   "build": "2026-12-20",
   "notes": [
+    "SPEED: pages start faster - the profile, role and work-session checks now run together (two fewer waiting steps on every page), identical reads asked twice at once go to the database once, and Billing loads its settings beside its other start-up reads.",
+    "SPEED: scripts and styles carry the version in their address (sales.js?v=100.6.0), so the browser keeps them for a day instead of re-checking ~40 files on every page; the Excel library no longer blocks the page; fonts and print styles no longer hold back the first paint.",
+    "SPEED: printing is instant - the print page is prepared while the bill is on screen, so Print opens the printer window at once; the fixed 150 ms - 2.5 s waits are gone (reports, labels, statements and images too).",
+    "After changing version.json always run  node tools/stamp-version.mjs  (and keep APP_VERSION in assets/js/app-settings.js the same).",
     "Page options on every page (user menu, right-click or Alt+O): auto-refresh every 1-15 minutes, idle sign-out with a 60-second warning, and a no-internet banner. All off by default.",
     "Purchase batch suggestions hardened: cancelled bills are ignored, staff users never see or get purchase rates filled, and a batch number typed on a line that already has values no longer overwrites them.",
     "Fixed: the app version inside the software (99.9) did not match version.json, causing an extra refresh each session and a permanent 'new version published' message.",

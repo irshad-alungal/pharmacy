@@ -3,20 +3,20 @@
 // customer / medicine / barcode, payment split, returns, sales trend, top selling medicines,
 // monthly summary and payment methods (0026_sales_management.sql). Invoice preview / print
 // (existing) kept. Works read-only on older databases (invoice list only) until 0026 is run.
-import { sb } from './supabase-client.js';
-import { instantLoad } from './instant-cache.js';
-import { mountShell } from './navigation.js';
-import { sendInvoice } from './whatsapp-invoice.js';
-import { esc } from './utils.js';
-import { friendly } from './ui.js';
-import { showInvoice } from './invoice.js';
-import { openSaleEdit, EDIT_ICON, openPaymentChange, PAY_ICON } from './bill-edit.js';
-import { openAllBills } from './day-close.js';
-import { mountSalesTimeChart } from './sales-time-chart.js';
-import { openMedicineMovement } from './medicine-movement.js';
-import { mountPeriodBar, periodDates, ALL_FROM, firstDataDay, fetchInPieces } from './period-bar.js';
-import { setNotifications } from './brand-shell.js';
-import { searchBox, mountGlobalSearch } from './global-search.js';
+import { sb } from './supabase-client.js?v=100.6.0';
+import { instantLoad } from './instant-cache.js?v=100.6.0';
+import { mountShell } from './navigation.js?v=100.6.0';
+import { sendInvoice } from './whatsapp-invoice.js?v=100.6.0';
+import { esc } from './utils.js?v=100.6.0';
+import { friendly } from './ui.js?v=100.6.0';
+import { showInvoice } from './invoice.js?v=100.6.0';
+import { openSaleEdit, EDIT_ICON, openPaymentChange, PAY_ICON } from './bill-edit.js?v=100.6.0';
+import { openAllBills } from './day-close.js?v=100.6.0';
+import { mountSalesTimeChart } from './sales-time-chart.js?v=100.6.0';
+import { openMedicineMovement } from './medicine-movement.js?v=100.6.0';
+import { mountPeriodBar, periodDates, ALL_FROM, firstDataDay, fetchInPieces } from './period-bar.js?v=100.6.0';
+import { setNotifications } from './brand-shell.js?v=100.6.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
 
 const prof = await mountShell('sales', 'Sales', { layout: 'brand' });
 if (!prof) throw new Error('Unable to load user profile.');
@@ -284,10 +284,11 @@ async function loadKpis() {
     $('kCust').textContent = count(served(kSelected)); $('kCustNote').textContent = `${count(kSelected.walkins)} walk-in · ${label}`;
     return;
   }
-  const [a, daily] = await Promise.all([
-    rpc('sales_summary', { p_from: from, p_to: to }),
-    rpc('sales_summary', { p_from: today(), p_to: today() })
-  ]);
+  // v100.6: when the selected period is today, one request is enough
+  const sameAsToday = from === today() && to === today();
+  const [a, daily] = sameAsToday
+    ? await rpc('sales_summary', { p_from: from, p_to: to }).then(r => [r, r])
+    : await Promise.all([rpc('sales_summary', { p_from: from, p_to: to }), rpc('sales_summary', { p_from: today(), p_to: today() })]);
   kSelected = a[0] || {};
   kToday = daily[0] || {};
   const aov = num(kSelected.orders) ? num(kSelected.sales) / num(kSelected.orders) : 0;
@@ -671,7 +672,7 @@ function printList() {
   const tot = list.filter((r, i) => filtered()[i].status === 'final').reduce((a, r) => a + r['Total (₹)'], 0);
   const frame = document.createElement('iframe'); frame.style.cssText = 'position:fixed;width:0;height:0;border:0'; document.body.append(frame);
   frame.contentDocument.write(`<!doctype html><html><head><meta charset="utf-8"><title>Sales</title><style>body{font:12px Arial,sans-serif;margin:20px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:4px 6px;text-align:left}th{background:#f2f5f2}td.r{text-align:right}</style></head><body><h2>PALLIKKAL PHARMACY — Sales ${esc($('rangeLabel').textContent)}</h2><p>${list.length} bill(s)${isAdminView ? ` · Total ${esc(fmtMoney(tot))}` : ''}</p><table><thead><tr>${H.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${list.map(r => `<tr>${H.map(h => `<td class="${/₹|Items/.test(h) ? 'r' : ''}">${esc(typeof r[h] === 'number' && /₹/.test(h) ? money2(r[h]) : r[h])}</td>`).join('')}</tr>`).join('')}</tbody></table></body></html>`);
-  frame.contentDocument.close(); setTimeout(() => { try { frame.contentWindow.print(); } catch { /* ignore */ } setTimeout(() => frame.remove(), 60000); }, 250);
+  frame.contentDocument.close(); setTimeout(() => { try { frame.contentWindow.print(); } catch { /* ignore */ } setTimeout(() => frame.remove(), 60000); }, 20);
 }
 const TOP_P = { '7': 'Last 7 Days', '30': 'Last 30 Days', month: 'This Month', lastmonth: 'Last Month', '90': 'Last 90 Days', today: 'Today' };
 function topWindow(k) {
@@ -776,9 +777,11 @@ if (params.get('q')) {
   filt.range = '30d';                    // a search from another page looks back 30 days
 }
 if (RANGES[params.get('range')] && params.get('range') !== 'custom') filt.range = params.get('range');
-await instantLoad(async () => { await loadKpis().catch(e => note(friendly(e), true)); await loadList(); }, { scope: `${prof.branch_id}:${prof.id}` });
-if (params.get('q') && !filtered().length && filt.range === '30d') { filt.range = 'custom'; filt.from = addDays(today(), -365); filt.to = today(); await loadList(); }
-if (isAdminView) await Promise.all([loadTrend(), loadMonth()]).catch(e => note(friendly(e), true));
+// v100.6: the KPI cards, the list, the chart and the summary are asked for together (they were asked one after another)
+const sideLoads = isAdminView ? Promise.all([loadTrend(), loadMonth()]).catch(e => note(friendly(e), true)) : Promise.resolve();
+await instantLoad(async () => { await Promise.all([loadKpis().catch(e => note(friendly(e), true)), loadList()]); }, { scope: `${prof.branch_id}:${prof.id}` });
+if (params.get('q') && !filtered().length && filt.range === '30d') { filt.range = 'custom'; filt.from = addDays(today(), -365); filt.to = today(); await loadList(); await sideLoads; if (isAdminView) await loadMonth().catch(() => {}); }
+await sideLoads;
 notify();
 if (params.get('invoice')) openBill(params.get('invoice'));
 $('allBillsBtn').onclick = () => openAllBills(sb, prof);

@@ -5,16 +5,16 @@
 // income vs expenses, expense categories, financial summary (0028_finance_management.sql).
 // Opening balances: the morning opening-cash popup drives the daily cash book and Cash in Hand;
 // admins can correct a wrong opening; bank opening balance; party opening balances (existing).
-import { sb } from './supabase-client.js';
-import { instantLoad } from './instant-cache.js';
-import { mountShell } from './navigation.js';
-import { esc } from './utils.js';
-import { friendly } from './ui.js';
-import { printHTML } from './invoice.js';
-import { openDayClose, openAllBills } from './day-close.js';
-import { setNotifications } from './brand-shell.js';
-import { searchBox, mountGlobalSearch } from './global-search.js';
-import { mountPeriodBar, periodDates, ALL_FROM, periodText, firstDataDay, fetchInPieces } from './period-bar.js';
+import { sb } from './supabase-client.js?v=100.6.0';
+import { instantLoad } from './instant-cache.js?v=100.6.0';
+import { mountShell } from './navigation.js?v=100.6.0';
+import { esc } from './utils.js?v=100.6.0';
+import { friendly } from './ui.js?v=100.6.0';
+import { printHTML } from './invoice.js?v=100.6.0';
+import { openDayClose, openAllBills } from './day-close.js?v=100.6.0';
+import { setNotifications } from './brand-shell.js?v=100.6.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
+import { mountPeriodBar, periodDates, ALL_FROM, periodText, firstDataDay, fetchInPieces } from './period-bar.js?v=100.6.0';
 
 const prof = await mountShell('finance', 'Finance', { layout: 'brand' });
 const $ = id => document.getElementById(id);

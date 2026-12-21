@@ -3,7 +3,7 @@
 // map, English / Malayalam. Content comes from Settings → Website (migration 0035).
 // Without 0035 the page still works with the built-in defaults and the counter's
 // Open / Closed switch (public_shop_is_open, 0016).
-import { sb } from './supabase-client.js';
+import { sb } from './supabase-client.js?v=100.6.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];

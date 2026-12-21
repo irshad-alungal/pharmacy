@@ -4,14 +4,14 @@
 //   Reminders (with a due date) and quick Notes (can be pinned).
 // Board grouped by due date: Pinned · Overdue · Today · Tomorrow · This week · Later · No due date.
 // Shortage list: open requests grouped by medicine, printable for ordering.
-import { sb } from './supabase-client.js';
-import { mountShell } from './navigation.js';
-import { esc } from './utils.js';
-import { searchBox, mountGlobalSearch } from './global-search.js';
-import { refreshNotesBadge, setNotifications } from './brand-shell.js';
-import { openNoteForm, KIND, todayIST, addDays, noteError } from './note-form.js';
-import { PRINT_CSS, printDoc } from './invoice.js';
-import { fmtDateWith, cachedSettings } from './app-settings.js';
+import { sb } from './supabase-client.js?v=100.6.0';
+import { mountShell } from './navigation.js?v=100.6.0';
+import { esc } from './utils.js?v=100.6.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
+import { refreshNotesBadge, setNotifications } from './brand-shell.js?v=100.6.0';
+import { openNoteForm, KIND, todayIST, addDays, noteError } from './note-form.js?v=100.6.0';
+import { PRINT_CSS, printDoc } from './invoice.js?v=100.6.0';
+import { fmtDateWith, cachedSettings } from './app-settings.js?v=100.6.0';
 
 const prof = await mountShell('notes', 'Notes', { layout: 'brand' });
 const $ = id => document.getElementById(id);
@@ -257,7 +257,8 @@ $('shortBtn').onclick = async () => {
 
 // Open a form straight away from links such as notes.html?new=request&med=Dolo
 const qs = new URLSearchParams(location.search);
-await loadTeam();
+const teamJob = loadTeam(), listJob = reloadAll();   // v100.6: asked together (the team is only needed by the form)
+await teamJob;
 if (qs.get('new')) form({ kind: KIND[qs.get('new')] ? qs.get('new') : 'note', medicine_name: qs.get('med') || '', due_date: qs.get('new') === 'request' ? addDays(t0, 2) : qs.get('new') === 'reminder' ? t0 : '' });
-await reloadAll();
+await listJob;
 void isAdmin;

@@ -2,8 +2,8 @@
 // Input for a sales bill is the JSON from invoice_detail() (no shelf, no purchase price).
 // Thermal 80 mm: bold, dark black text (thermal heads print thin fonts faintly), logo, pharmacy details,
 // GSTIN and drug licence (Settings → Business Information), thank-you note and QR code (Settings → Print & Invoice).
-import { cachedSettings, fmtDateTime, fmtDateWith, fmtTimeWith } from './app-settings.js';
-import qrcode from './vendor/qrcode.js';
+import { cachedSettings, fmtDateTime, fmtDateWith, fmtTimeWith } from './app-settings.js?v=100.6.0';
+import qrcode from './vendor/qrcode.js?v=100.6.0';
 
 const R = n => new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(+n || 0);
 const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -144,16 +144,38 @@ export function invoiceHTML(d, fmt = defFmt(), S = cachedSettings()) {
 }
 
 // ---------------------------------------------------------------- printing (hidden frame; waits for the logo)
-export function printDoc(html, title, fmt = 'thermal') {
-  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
+// v100.6 · FAST PRINTING. The print page is built in a hidden frame ahead of time (as soon as a bill is shown) so that the
+// Print button only has to open the printer window. Without a ready frame it prints as soon as the page and its images are
+// there — no fixed waiting any more (it used to wait 150 ms, and up to 2.5 s for the logo).
+export function prepareDoc(html, title, fmt = 'thermal') {
+  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; f.tabIndex = -1; document.body.appendChild(f);
   const doc = f.contentDocument; doc.open();
   doc.write(`<!doctype html><html><head><meta charset="utf-8"><title>${e(title)}</title><style>@page{size:${fmt === 'thermal' ? '80mm auto' : 'A4'};margin:${fmt === 'thermal' ? '2mm 3mm' : '12mm'}}html,body{margin:0;background:#fff}</style></head><body>${html}</body></html>`); doc.close();
   const imgs = [...doc.images];
-  const ready = Promise.race([Promise.all(imgs.map(im => im.complete ? 1 : new Promise(r => { im.onload = im.onerror = r; }))), new Promise(r => setTimeout(r, 2500))]);
-  const back = document.activeElement;
-  // print() returns when the print window closes: give the keyboard back to the page (v98 — shortcuts keep working)
-  ready.then(() => setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => { try { window.focus(); if (back && back !== document.body && back.isConnected) back.focus({ preventScroll: true }); else f.blur(); } catch { /* ignore */ } }, 0); }, 150));
-  setTimeout(() => f.remove(), 60000);
+  const ready = Promise.race([Promise.all(imgs.map(im => im.complete ? 1 : (im.decode ? im.decode().catch(() => 1) : new Promise(r => { im.onload = im.onerror = r; })))), new Promise(r => setTimeout(r, 700))]);
+  let gone = false;
+  const discard = () => { if (!gone) { gone = true; f.remove(); } };
+  const print = () => {
+    if (gone) return false;
+    const back = document.activeElement;
+    return ready.then(() => new Promise(go => {
+      let fired = false;
+      const fire = () => {
+        if (fired) return; fired = true;
+        try { f.contentWindow.focus(); f.contentWindow.print(); } catch { /* ignore */ }
+        // print() returns when the print window closes: give the keyboard back to the page (v98 — shortcuts keep working)
+        setTimeout(() => { try { window.focus(); if (back && back !== document.body && back.isConnected) back.focus({ preventScroll: true }); else f.blur(); } catch { /* ignore */ } go(true); }, 0);
+      };
+      try { f.contentWindow.requestAnimationFrame(fire); } catch { /* ignore */ }
+      setTimeout(fire, 40);   // if the browser does not draw frames (hidden tab), do not wait
+    }));
+  };
+  setTimeout(discard, 10 * 60000);
+  return { print, discard };
+}
+export function printDoc(html, title, fmt = 'thermal') {
+  const p = prepareDoc(html, title, fmt);
+  p.print().then(() => setTimeout(p.discard, 60000));
 }
 export function printInvoice(d, fmt = defFmt()) { printDoc(invoiceHTML(d, fmt), d.invoice.invoice_no, fmt); }
 export function printHTML(html, title, fmt = 'thermal') { printDoc(html, title, fmt); }
@@ -228,11 +250,16 @@ export function showInvoice(d, onClose, extra = {}) {
   dlg.innerHTML = `<div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-bottom:.5rem"><select id="fm"><option value="thermal">Thermal 80mm</option><option value="a4"${defFmt() === 'a4' ? ' selected' : ''}>A4</option></select>
   <button id="pr">Print</button><button id="pd" class="sec">Download PDF</button>${canWa ? '<button id="wa" class="sec inv-wa" style="background:#12a01b;color:#fff;border-color:#12a01b">Send on WhatsApp</button>' : ''}<button id="cl" class="sec">Close</button>
   ${canWa ? `<span id="was" role="status" style="font-size:.85rem;color:#0f7a16">${e(extra.status || '')}</span>` : ''}</div><div id="pv" style="overflow:auto;max-height:72vh;background:#fff"></div>`;
-  document.body.appendChild(dlg); const q = s => dlg.querySelector(s), fmt = () => q('#fm').value, draw = () => { q('#pv').innerHTML = invoiceHTML(d, fmt()); };
-  q('#fm').onchange = draw; q('#pr').onclick = () => printInvoice(d, fmt()); q('#pd').onclick = () => downloadPDF(d, fmt());
+  document.body.appendChild(dlg); const q = s => dlg.querySelector(s), fmt = () => q('#fm').value;
+  // the print page is prepared while the bill is on screen, so Print starts the printer at once (v100.6)
+  let warm = null;
+  const prepare = () => { warm?.discard(); const f = fmt(); warm = prepareDoc(invoiceHTML(d, f), d.invoice.invoice_no, f); };
+  const draw = () => { q('#pv').innerHTML = invoiceHTML(d, fmt()); prepare(); };
+  const doPrint = () => { const p = warm; if (!p) return printInvoice(d, fmt()); p.print().then(() => { p.discard(); if (dlg.isConnected) prepare(); }); };
+  q('#fm').onchange = draw; q('#pr').onclick = doPrint; q('#pd').onclick = () => downloadPDF(d, fmt());
   if (canWa) q('#wa').onclick = () => extra.whatsapp(d, m => { q('#was').textContent = m; });
-  q('#cl').onclick = () => { dlg.close(); dlg.remove(); onClose?.(); }; draw(); dlg.showModal();
-  if (extra.autoPrint) setTimeout(() => printInvoice(d, fmt()), 60);   // v98: Ctrl + P in billing = save and print
+  q('#cl').onclick = () => { warm?.discard(); dlg.close(); dlg.remove(); onClose?.(); }; draw(); dlg.showModal();
+  if (extra.autoPrint) doPrint();   // v98: Ctrl + P in billing = save and print
 }
 
 // ---------------------------------------------------------------- return bills

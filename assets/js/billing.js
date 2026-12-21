@@ -1,28 +1,29 @@
 // Billing (Point of Sale) — Pallikkal Pharmacy design.
 // Totals, FEFO allocation, reservations, permissions and audit all come from the
 // billing engine and the database; this file only lays them out.
-import { sb, SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase-client.js';
-import { mountShell } from './navigation.js';
-import { afterBill, sendInvoice, waSettings } from './whatsapp-invoice.js';
-import { esc, inr } from './utils.js';
-import { friendly, safeQ } from './ui.js';
-import { showInvoice } from './invoice.js';
-import { openAllBills, openDayClose } from './day-close.js';
-import { fetchMedicineCard, medicineCardHTML } from './med-card.js';
-import { registerShortcuts, setShortcutHelp } from './global-ui.js';
-import { openNoteForm, addDays as ndAdd, todayIST as ndToday } from './note-form.js';
-import { calcLine, validateLineInput, summarize, detectAnomalies, explainAllocation, GST_FALLBACK_RATES } from './billing-engine.js';
-import { mountAssistant } from './billing-assistant.js';
-import { openPaymentChange, PAY_ICON } from './bill-edit.js';
-import { icon, setNotifications } from './brand-shell.js';
-import { searchBox, mountGlobalSearch } from './global-search.js';
-import { can } from './permissions.js';
-import { loadSettings } from './app-settings.js';
-import { createCatalog } from './local-catalog.js';
-import { createOutbox, mountSyncPanel, isNetworkError, isMissingFn, getSyncSettings } from './device-sync.js';
+import { sb, SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase-client.js?v=100.6.0';
+import { mountShell } from './navigation.js?v=100.6.0';
+import { afterBill, sendInvoice, waSettings } from './whatsapp-invoice.js?v=100.6.0';
+import { esc, inr } from './utils.js?v=100.6.0';
+import { friendly, safeQ } from './ui.js?v=100.6.0';
+import { showInvoice } from './invoice.js?v=100.6.0';
+import { openAllBills, openDayClose } from './day-close.js?v=100.6.0';
+import { fetchMedicineCard, medicineCardHTML } from './med-card.js?v=100.6.0';
+import { registerShortcuts, setShortcutHelp } from './global-ui.js?v=100.6.0';
+import { openNoteForm, addDays as ndAdd, todayIST as ndToday } from './note-form.js?v=100.6.0';
+import { calcLine, validateLineInput, summarize, detectAnomalies, explainAllocation, GST_FALLBACK_RATES } from './billing-engine.js?v=100.6.0';
+import { mountAssistant } from './billing-assistant.js?v=100.6.0';
+import { openPaymentChange, PAY_ICON } from './bill-edit.js?v=100.6.0';
+import { icon, setNotifications } from './brand-shell.js?v=100.6.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
+import { can } from './permissions.js?v=100.6.0';
+import { loadSettings } from './app-settings.js?v=100.6.0';
+import { createCatalog } from './local-catalog.js?v=100.6.0';
+import { createOutbox, mountSyncPanel, isNetworkError, isMissingFn, getSyncSettings } from './device-sync.js?v=100.6.0';
 
 const prof = await mountShell('billing', 'Billing', { layout: 'brand' });
 waSettings(sb);   // WhatsApp invoice settings, loaded early so the bill is not delayed
+const appSetPromise = loadSettings(sb);   // v100.6: starts now, runs beside the other start-up reads
 const allowedRoles = ['super_admin', 'admin', 'admin_staff', 'pharmacist', 'billing_staff', 'billing', 'inventory_staff', 'inventory'];   // every staff role (0037)
 
 if (!allowedRoles.includes(prof.role)) {
@@ -482,7 +483,7 @@ function refreshUploaded() {
 }
 catBadge();
 // Payment methods switched on in Settings → Payment Methods (0033); all are on by default.
-const appSet = await loadSettings(sb);
+const appSet = await appSetPromise;
 const PAY_ON = new Set(appSet.payments.enabled?.length ? appSet.payments.enabled : ['cash', 'card', 'upi', 'wallet', 'credit', 'split']);
 const DEF_PM = ['cash', 'card', 'upi', 'wallet'].includes(appSet.payments.default_method) && PAY_ON.has(appSet.payments.default_method) ? appSet.payments.default_method : 'cash';
 const DEF_PAY = DEF_PM === 'wallet' ? 'upi' : DEF_PM;

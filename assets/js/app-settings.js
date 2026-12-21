@@ -1,7 +1,7 @@
 // Shared pharmacy settings (0033). Pages read a local copy synchronously (invoice printing,
 // billing payment buttons, dashboard alerts); loadSettings() refreshes it from the database.
 // No imports, so invoice.js can use it on every page.
-export const APP_VERSION = '100.5.0';
+export const APP_VERSION = '100.6.0';
 // The inline auto-update check in every page compares this with version.json on the server (v96.1).
 try { if (typeof window !== 'undefined') window.__ppAppVersion = APP_VERSION; } catch { /* no window */ }
 export const APP_BUILD = '2026-12-20';

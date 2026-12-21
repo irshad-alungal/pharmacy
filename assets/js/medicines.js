@@ -2,17 +2,17 @@
 // Catalogue, stock status, pricing and details. Stock and prices are read from
 // the medicine's batches (the same rules billing uses); every change goes
 // through the existing tables/RPCs and their RLS + column grants.
-import { sb } from './supabase-client.js';
-import { instantLoad } from './instant-cache.js';
-import { mountShell } from './navigation.js';
-import { esc, inr } from './utils.js';
-import { nul, friendly, safeQ } from './ui.js';
-import { mountMedicinePhotos } from './medicine-photos.js';
-import { fetchMedicineCard, medicineCardHTML } from './med-card.js';
-import { openBulkPhotos } from './medicine-photos-bulk.js';
-import { openLabelSheet } from './medicine-labels.js';
-import { setNotifications } from './brand-shell.js';
-import { searchBox, mountGlobalSearch } from './global-search.js';
+import { sb } from './supabase-client.js?v=100.6.0';
+import { instantLoad } from './instant-cache.js?v=100.6.0';
+import { mountShell } from './navigation.js?v=100.6.0';
+import { esc, inr } from './utils.js?v=100.6.0';
+import { nul, friendly, safeQ } from './ui.js?v=100.6.0';
+import { mountMedicinePhotos } from './medicine-photos.js?v=100.6.0';
+import { fetchMedicineCard, medicineCardHTML } from './med-card.js?v=100.6.0';
+import { openBulkPhotos } from './medicine-photos-bulk.js?v=100.6.0';
+import { openLabelSheet } from './medicine-labels.js?v=100.6.0';
+import { setNotifications } from './brand-shell.js?v=100.6.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
 
 const prof = await mountShell('medicines', 'Medicines', { layout: 'brand' });
 if (!prof) throw new Error('Unable to load user profile.');
@@ -35,13 +35,14 @@ document.getElementById('ppSearchSlot').innerHTML = searchBox('ppSearch');
 // ---------------------------------------------------------------- master data
 const lk = {};
 async function loadMaster() {
-  for (const t of ['categories', 'manufacturers', 'units', 'storage_locations']) {
+  // v100.6: the four lists are asked for together (they were asked one after another)
+  await Promise.all(['categories', 'manufacturers', 'units', 'storage_locations'].map(async t => {
     const { data, error } = await sb.from(t).select('*').eq('active', true).order('name');
     if (error) console.error(`Could not load ${t}:`, error);
     lk[t] = data || [];
-  }
+  }));
 }
-await loadMaster();
+const masterJob = loadMaster();   // v100.6: runs beside the medicine list below; waited for before the page is drawn
 
 // ---------------------------------------------------------------- helpers
 const $ = id => document.getElementById(id);
@@ -1053,6 +1054,7 @@ const urlParams = new URLSearchParams(location.search);
 if (urlParams.get('q')) $('q').value = urlParams.get('q');
 if (urlParams.get('status')) $('fStock').value = urlParams.get('status');
 let reqPending = 0;
+await masterJob;
 await instantLoad(load, { scope: `${prof.branch_id}:${prof.id}` });
 if (urlParams.get('new') === '1') $('new').click();
 

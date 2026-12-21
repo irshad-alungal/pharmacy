@@ -1,14 +1,14 @@
 // Admin dashboard — Pallikkal Pharmacy design. Every figure is read live from
 // the branch's own records (RLS + role checks still apply on the server).
-import { mountShell } from './navigation.js';
-import { sb, esc } from './supabase-client.js';
-import { instantLoad } from './instant-cache.js';
-import { icon, displayName, setNotifications } from './brand-shell.js';
-import { searchBox, mountGlobalSearch } from './global-search.js';
-import { loadSettings } from './app-settings.js';
-import { runAutoBackup } from './backup.js';
-import { mountSalesTimeChart } from './sales-time-chart.js';
-import { mountPeriodBar, periodDates, periodText, ALL_FROM, firstDataDay, splitRange } from './period-bar.js';
+import { mountShell } from './navigation.js?v=100.6.0';
+import { sb, esc } from './supabase-client.js?v=100.6.0';
+import { instantLoad } from './instant-cache.js?v=100.6.0';
+import { icon, displayName, setNotifications } from './brand-shell.js?v=100.6.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
+import { loadSettings } from './app-settings.js?v=100.6.0';
+import { runAutoBackup } from './backup.js?v=100.6.0';
+import { mountSalesTimeChart } from './sales-time-chart.js?v=100.6.0';
+import { mountPeriodBar, periodDates, periodText, ALL_FROM, firstDataDay, splitRange } from './period-bar.js?v=100.6.0';
 
 const prof = await mountShell('dashboard', 'Dashboard', { layout: 'brand' });
 if (!prof) throw new Error('no session');
@@ -20,7 +20,9 @@ if (!['super_admin', 'admin'].includes(role)) {
   view.innerHTML = '<div class="dz-card">You do not have access to this page.</div>';
   throw new Error('Dashboard access denied');
 }
-backupNote = await runAutoBackup(sb, appSettings);
+// v100.6: the backup check (and the daily backup file) no longer holds the dashboard back; its notice appears when it is ready
+let lastNotes = null;
+runAutoBackup(sb, appSettings).then(n => { backupNote = n; if (n && lastNotes && !lastNotes.includes(n)) { lastNotes.push(n); setNotifications(lastNotes); } }).catch(() => {});
 
 // ---------------------------------------------------------------------------
 // Helpers (all dates are India Standard Time calendar days)
@@ -538,6 +540,7 @@ async function load() {
   if (AS.notifications.deactivations !== false && deact?.length) notes.push({ tone: 'info', title: `${count(deact.length)} medicine deactivation request(s)`, detail: 'Waiting for your review', href: 'medicines.html' });
   if (AS.notifications.expense_drafts !== false && drafts?.length) notes.push({ tone: 'info', title: `${count(drafts.length)} expense draft(s) not posted`, detail: 'Post them so they reach the ledger', href: 'expenses.html' });
   if (backupNote) notes.push(backupNote);
+  lastNotes = notes;
   setNotifications(notes);
 
   status.textContent = `Updated ${new Date().toLocaleTimeString('en-IN', { timeZone: TZ, hour: '2-digit', minute: '2-digit' })} · figures are for your branch only`;

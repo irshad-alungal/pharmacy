@@ -2,13 +2,13 @@
 // Supplier master (contact, phones with call/WhatsApp, GSTIN, drug licence, logo, active),
 // purchase performance from purchase_list_v2 (0024), payables from payable_balances (admins),
 // supplier payments, import/export, and shortcuts into Purchases.
-import { sb } from './supabase-client.js';
-import { instantLoad } from './instant-cache.js';
-import { mountShell } from './navigation.js';
-import { esc, inr } from './utils.js';
-import { nul, friendly } from './ui.js';
-import { setNotifications } from './brand-shell.js';
-import { searchBox, mountGlobalSearch } from './global-search.js';
+import { sb } from './supabase-client.js?v=100.6.0';
+import { instantLoad } from './instant-cache.js?v=100.6.0';
+import { mountShell } from './navigation.js?v=100.6.0';
+import { esc, inr } from './utils.js?v=100.6.0';
+import { nul, friendly } from './ui.js?v=100.6.0';
+import { setNotifications } from './brand-shell.js?v=100.6.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
 
 const prof = await mountShell('distributors', 'Distributors', { layout: 'brand' });
 if (!prof) throw new Error('Distributor page could not start: profile unavailable.');
@@ -632,7 +632,7 @@ function printStatement(d, inv, pays) {
     <table><thead><tr><th>#</th><th>Date</th><th>Invoice</th><th class="r">Items</th>${isAdmin ? '<th class="r">Total</th><th class="r">Paid</th><th class="r">Balance</th>' : ''}</tr></thead><tbody>${rows || '<tr><td colspan="7">No purchases</td></tr>'}</tbody></table>
     ${isAdmin ? `<p><b>Payable now: ${fmt(Math.max(0, balances.get(d.id) || 0))}</b> · ${pays.length} payment(s) recorded</p>` : ''}</body></html>`);
   frame.contentDocument.close();
-  setTimeout(() => { try { frame.contentWindow.print(); } catch { /* ignore */ } setTimeout(() => frame.remove(), 60000); }, 250);
+  setTimeout(() => { try { frame.contentWindow.print(); } catch { /* ignore */ } setTimeout(() => frame.remove(), 60000); }, 20);
 }
 
 // ---------------------------------------------------------------------------
@@ -734,7 +734,7 @@ $('moreMenu').onclick = e => {
   if (b.dataset.more === 'print') {
     const rows = rowsForExport(false), frame = document.createElement('iframe'); frame.style.cssText = 'position:fixed;width:0;height:0;border:0'; document.body.append(frame);
     frame.contentDocument.write(`<!doctype html><html><head><meta charset="utf-8"><title>Distributors</title><style>body{font:12px Arial,sans-serif;margin:20px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:4px 6px;text-align:left}th{background:#f2f5f2}</style></head><body><h2>PALLIKKAL PHARMACY — Distributors (${rows.length})</h2><table><thead><tr><th>#</th>${['Name', 'Contact person', 'Phone', 'GSTIN', 'Drug licence', 'Active'].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r, k) => `<tr><td>${k + 1}</td>${['Name', 'Contact person', 'Phone', 'GSTIN', 'Drug licence', 'Active'].map(h => `<td>${esc(r[h])}</td>`).join('')}</tr>`).join('')}</tbody></table></body></html>`);
-    frame.contentDocument.close(); setTimeout(() => { try { frame.contentWindow.print(); } catch { /* ignore */ } setTimeout(() => frame.remove(), 60000); }, 250);
+    frame.contentDocument.close(); setTimeout(() => { try { frame.contentWindow.print(); } catch { /* ignore */ } setTimeout(() => frame.remove(), 60000); }, 20);
     return;
   }
   if (b.dataset.more === 'dupes') {

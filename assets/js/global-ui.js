@@ -187,7 +187,7 @@ export function openImageViewer(list, start = 0) {
     f.contentDocument.write(`<!doctype html><html><head><title>${esc(items[st.i].name || 'Image')}</title><style>@page{margin:8mm}html,body{margin:0;height:100%}img{display:block;max-width:100%;max-height:100vh;margin:0 auto;object-fit:contain}</style></head><body><img src="${url}"></body></html>`);
     f.contentDocument.close();
     const im = f.contentDocument.images[0];
-    const go = () => setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => { try { window.focus(); V?.d.querySelector('[data-a="close"]')?.focus(); } catch { /* ignore */ } }, 0); setTimeout(() => f.remove(), 60000); }, 100);
+    const go = () => setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => { try { window.focus(); V?.d.querySelector('[data-a="close"]')?.focus(); } catch { /* ignore */ } }, 0); setTimeout(() => f.remove(), 60000); }, 20);
     if (im.complete) go(); else im.onload = im.onerror = go;
   };
   const act = a => {

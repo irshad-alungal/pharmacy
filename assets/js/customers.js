@@ -2,15 +2,15 @@
 // Customer master (ID, phone with call/WhatsApp, email, address, age, gender, birthday, notes,
 // WhatsApp consent, credit limit, active), purchase statistics (customer_stats, 0025),
 // loyalty membership, credit receipts, bills with doctor's sheets, import/export.
-import { sb } from './supabase-client.js';
-import { instantLoad } from './instant-cache.js';
-import { mountShell } from './navigation.js';
-import { esc, inr } from './utils.js';
-import { nul, friendly } from './ui.js';
-import { showInvoice } from './invoice.js';
-import { openFile } from './global-ui.js';
-import { setNotifications } from './brand-shell.js';
-import { searchBox, mountGlobalSearch } from './global-search.js';
+import { sb } from './supabase-client.js?v=100.6.0';
+import { instantLoad } from './instant-cache.js?v=100.6.0';
+import { mountShell } from './navigation.js?v=100.6.0';
+import { esc, inr } from './utils.js?v=100.6.0';
+import { nul, friendly } from './ui.js?v=100.6.0';
+import { showInvoice } from './invoice.js?v=100.6.0';
+import { openFile } from './global-ui.js?v=100.6.0';
+import { setNotifications } from './brand-shell.js?v=100.6.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
 
 const prof = await mountShell('customers', 'Customers', { layout: 'brand' });
 if (!prof) throw new Error('Unable to load user profile.');
@@ -656,7 +656,7 @@ function printStatement(c) {
     <div class="top"><div><h1>PALLIKKAL PHARMACY</h1>Customer statement · printed ${esc(when(new Date()))}</div><div style="text-align:right"><b>${esc(c.name)}</b><br>${esc(cid(c))}<br>${esc(c.phone)}</div></div>
     <table><thead><tr><th>#</th><th>Date</th><th>Invoice</th><th>Status</th><th class="r">Total</th></tr></thead><tbody>${bills.map((b, k) => `<tr><td>${k + 1}</td><td>${esc(fmtDate(b.at))}</td><td>${esc(b.no)}</td><td>${esc(b.status)}</td><td class="r">${money2(b.total)}</td></tr>`).join('') || '<tr><td colspan="5">No bills</td></tr>'}</tbody></table>
     <p><b>Total purchases ${fmtMoney(net(c.id))}</b> · Credit outstanding ${fmtMoney(s.outstanding)} · Credit limit ${fmtMoney(c.credit_limit)}</p></body></html>`);
-  frame.contentDocument.close(); setTimeout(() => { try { frame.contentWindow.print(); } catch { /* ignore */ } setTimeout(() => frame.remove(), 60000); }, 250);
+  frame.contentDocument.close(); setTimeout(() => { try { frame.contentWindow.print(); } catch { /* ignore */ } setTimeout(() => frame.remove(), 60000); }, 20);
 }
 
 $('customer-view-close').onclick = () => $('customer-view').close();
@@ -788,7 +788,7 @@ $('moreMenu').onclick = e => {
     const rows = rowsForExport(), frame = document.createElement('iframe'); frame.style.cssText = 'position:fixed;width:0;height:0;border:0'; document.body.append(frame);
     const H = ['Customer ID', 'Name', 'Phone', 'Bills', 'Total purchases (₹)', 'Credit due (₹)', 'Active'];
     frame.contentDocument.write(`<!doctype html><html><head><meta charset="utf-8"><title>Customers</title><style>body{font:12px Arial,sans-serif;margin:20px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:4px 6px;text-align:left}th{background:#f2f5f2}</style></head><body><h2>PALLIKKAL PHARMACY — Customers (${rows.length})</h2><table><thead><tr>${H.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${H.map(h => `<td>${esc(r[h])}</td>`).join('')}</tr>`).join('')}</tbody></table></body></html>`);
-    frame.contentDocument.close(); setTimeout(() => { try { frame.contentWindow.print(); } catch { /* ignore */ } setTimeout(() => frame.remove(), 60000); }, 250);
+    frame.contentDocument.close(); setTimeout(() => { try { frame.contentWindow.print(); } catch { /* ignore */ } setTimeout(() => frame.remove(), 60000); }, 20);
   }
 };
 

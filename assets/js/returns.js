@@ -3,16 +3,16 @@
 // KPIs, returns by reason, trend, top returned medicines (0027_returns_management.sql).
 // Existing flows kept: invoice search → returnable items → process_sales_return; purchase invoice →
 // purchase_returnable → process_purchase_return. Works on older databases until 0027 is run.
-import { sb } from './supabase-client.js';
-import { instantLoad } from './instant-cache.js';
-import { mountShell } from './navigation.js';
-import { esc } from './utils.js';
-import { friendly } from './ui.js';
-import { showReturnBill, printHTML } from './invoice.js';
-import { openReturnEdit, EDIT_ICON } from './bill-edit.js';
-import { setNotifications } from './brand-shell.js';
-import { mountPeriodBar, periodDates, ALL_FROM, firstDataDay, fetchInPieces } from './period-bar.js';
-import { searchBox, mountGlobalSearch } from './global-search.js';
+import { sb } from './supabase-client.js?v=100.6.0';
+import { instantLoad } from './instant-cache.js?v=100.6.0';
+import { mountShell } from './navigation.js?v=100.6.0';
+import { esc } from './utils.js?v=100.6.0';
+import { friendly } from './ui.js?v=100.6.0';
+import { showReturnBill, printHTML } from './invoice.js?v=100.6.0';
+import { openReturnEdit, EDIT_ICON } from './bill-edit.js?v=100.6.0';
+import { setNotifications } from './brand-shell.js?v=100.6.0';
+import { mountPeriodBar, periodDates, ALL_FROM, firstDataDay, fetchInPieces } from './period-bar.js?v=100.6.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
 
 const prof = await mountShell('returns', 'Returns', { layout: 'brand' });
 if (!prof) throw new Error('Unable to load user profile.');
@@ -935,8 +935,7 @@ matchMedia('(max-width: 560px)').addEventListener('change', ev => { compact = ev
 // v98: Today · This Week · This Month · This Year · All Time · Custom date
 var periodBar = mountPeriodBar($('periodBar'), { value: filt.period, onChange: async (k, f, t) => { filt.period = k; if (k === 'custom') { filt.from = f; filt.to = t; } page = 1; await loadList(); await renderKpis().catch(e => note(friendly(e), true)); renderReasons(); if (isAdmin) { drawChart(); await renderTop(); } } });
 applyMode();
-if (canPurchaseReturn && !expiryList) await loadExpiry();
-await instantLoad(refresh, { scope: `${prof.branch_id}:${prof.id}` });
+await Promise.all([canPurchaseReturn && !expiryList ? loadExpiry() : null, instantLoad(refresh, { scope: `${prof.branch_id}:${prof.id}` })]);   // v100.6: together
 if (canCustomerReturn && params.get('invoice')) openSalesReturn(params.get('invoice'));
 else if (canCustomerReturn && params.get('q')) openSalesReturn();
 if (canPurchaseReturn && params.get('expiry') === '1') expiryDialog();

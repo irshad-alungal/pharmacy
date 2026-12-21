@@ -1,5 +1,5 @@
-import { esc } from './utils.js';
-import { friendly } from './ui.js';
+import { esc } from './utils.js?v=100.6.0';
+import { friendly } from './ui.js?v=100.6.0';
 
 // Phase 7: medicine photo management. The medicine row remains owned by medicines.js.
 export function mountMedicinePhotos({ sb, branchId, canManage }) {

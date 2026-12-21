@@ -5,14 +5,14 @@
 // Every note posts to the finance ledger; balances, customer dues and the day's expected cash follow automatically.
 // Distributor notes are Admin only (like purchase returns); staff make and see customer notes.
 // Admin can cancel a note (the reverse entry is posted; nothing is deleted). Notes print on 80 mm or A4.
-import { sb } from './supabase-client.js';
-import { mountShell } from './navigation.js';
-import { esc } from './utils.js';
-import { safeQ } from './ui.js';
-import { searchBox, mountGlobalSearch } from './global-search.js';
-import { attachSuggest, matchNames } from './suggest.js';
-import { showDcNote, dcnEffect } from './invoice.js';
-import { fmtDateWith, cachedSettings } from './app-settings.js';
+import { sb } from './supabase-client.js?v=100.6.0';
+import { mountShell } from './navigation.js?v=100.6.0';
+import { esc } from './utils.js?v=100.6.0';
+import { safeQ } from './ui.js?v=100.6.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
+import { attachSuggest, matchNames } from './suggest.js?v=100.6.0';
+import { showDcNote, dcnEffect } from './invoice.js?v=100.6.0';
+import { fmtDateWith, cachedSettings } from './app-settings.js?v=100.6.0';
 
 const prof = await mountShell('dc-notes', 'Debit / Credit Notes', { layout: 'brand' });
 const $ = id => document.getElementById(id);
