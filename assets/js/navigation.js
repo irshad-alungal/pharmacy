@@ -1,10 +1,10 @@
 
-import { requireProfile, esc, sb } from './supabase-client.js?v=100.6.0';
-import { can } from './permissions.js?v=100.6.0';
-import { signOut } from './auth.js?v=100.6.0';
-import { hasDailyLogin, clearDailyLogin } from './daily-session.js?v=100.6.0';
-import { brandShellMarkup, wireBrandShell } from './brand-shell.js?v=100.6.0';
-import { installGlobalUi } from './global-ui.js?v=100.6.0';
+import { requireProfile, esc, sb } from './supabase-client.js?v=100.7.0';
+import { can } from './permissions.js?v=100.7.0';
+import { signOut } from './auth.js?v=100.7.0';
+import { hasDailyLogin, clearDailyLogin } from './daily-session.js?v=100.7.0';
+import { brandShellMarkup, wireBrandShell } from './brand-shell.js?v=100.7.0';
+import { installGlobalUi } from './global-ui.js?v=100.7.0';
 
 const PAGES = [
   ['dashboard', 'Dashboard'],
@@ -119,10 +119,10 @@ export async function mountShell(page, title, opts = {}) {
   watchNewDay(prof, dailyUserId);
   installGlobalUi(prof, can);   // v98: image viewer, right-click "new window", keyboard shortcuts
   // v100.5: Page options (auto-refresh, idle sign-out) and the no-internet notice. Opt-in; a failure here never stops a page.
-  import('./page-options.js?v=100.6.0').then(m => m.installPageOptions(prof)).catch(err => console.warn('Page options unavailable', err));
+  import('./page-options.js?v=100.7.0').then(m => m.installPageOptions(prof)).catch(err => console.warn('Page options unavailable', err));
 
   // v99.6: keeps the database copy in this computer's folder up to date (if one was chosen)
-  import('./folder-copy.js?v=100.6.0').then(m => m.startFolderCopy()).catch(() => {});
+  import('./folder-copy.js?v=100.7.0').then(m => m.startFolderCopy()).catch(() => {});
 
   return prof;
 }

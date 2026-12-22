@@ -1,25 +1,26 @@
 // Billing (Point of Sale) — Pallikkal Pharmacy design.
 // Totals, FEFO allocation, reservations, permissions and audit all come from the
 // billing engine and the database; this file only lays them out.
-import { sb, SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase-client.js?v=100.6.0';
-import { mountShell } from './navigation.js?v=100.6.0';
-import { afterBill, sendInvoice, waSettings } from './whatsapp-invoice.js?v=100.6.0';
-import { esc, inr } from './utils.js?v=100.6.0';
-import { friendly, safeQ } from './ui.js?v=100.6.0';
-import { showInvoice } from './invoice.js?v=100.6.0';
-import { openAllBills, openDayClose } from './day-close.js?v=100.6.0';
-import { fetchMedicineCard, medicineCardHTML } from './med-card.js?v=100.6.0';
-import { registerShortcuts, setShortcutHelp } from './global-ui.js?v=100.6.0';
-import { openNoteForm, addDays as ndAdd, todayIST as ndToday } from './note-form.js?v=100.6.0';
-import { calcLine, validateLineInput, summarize, detectAnomalies, explainAllocation, GST_FALLBACK_RATES } from './billing-engine.js?v=100.6.0';
-import { mountAssistant } from './billing-assistant.js?v=100.6.0';
-import { openPaymentChange, PAY_ICON } from './bill-edit.js?v=100.6.0';
-import { icon, setNotifications } from './brand-shell.js?v=100.6.0';
-import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
-import { can } from './permissions.js?v=100.6.0';
-import { loadSettings } from './app-settings.js?v=100.6.0';
-import { createCatalog } from './local-catalog.js?v=100.6.0';
-import { createOutbox, mountSyncPanel, isNetworkError, isMissingFn, getSyncSettings } from './device-sync.js?v=100.6.0';
+import { sb, SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase-client.js?v=100.7.0';
+import { mountShell } from './navigation.js?v=100.7.0';
+import { afterBill, sendInvoice, waSettings } from './whatsapp-invoice.js?v=100.7.0';
+import { esc, inr } from './utils.js?v=100.7.0';
+import { friendly, safeQ } from './ui.js?v=100.7.0';
+import { showInvoice } from './invoice.js?v=100.7.0';
+import { openAllBills, openDayClose } from './day-close.js?v=100.7.0';
+import { fetchMedicineCard, medicineCardHTML } from './med-card.js?v=100.7.0';
+import { registerShortcuts, setShortcutHelp } from './global-ui.js?v=100.7.0';
+import { openNoteForm, addDays as ndAdd, todayIST as ndToday } from './note-form.js?v=100.7.0';
+import { calcLine, validateLineInput, summarize, detectAnomalies, explainAllocation, GST_FALLBACK_RATES } from './billing-engine.js?v=100.7.0';
+import { mountAssistant } from './billing-assistant.js?v=100.7.0';
+import { openPaymentChange, PAY_ICON } from './bill-edit.js?v=100.7.0';
+import { icon, setNotifications } from './brand-shell.js?v=100.7.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.7.0';
+import { can } from './permissions.js?v=100.7.0';
+import { loadSettings } from './app-settings.js?v=100.7.0';
+import { createCatalog } from './local-catalog.js?v=100.7.0';
+import { createOutbox, mountSyncPanel, isNetworkError, isMissingFn, getSyncSettings } from './device-sync.js?v=100.7.0';
+import { registerLive } from './live-updates.js?v=100.7.0';
 
 const prof = await mountShell('billing', 'Billing', { layout: 'brand' });
 waSettings(sb);   // WhatsApp invoice settings, loaded early so the bill is not delayed
@@ -2649,6 +2650,8 @@ renderRxFile();
 renderPays();
 renderCart();
 refreshHeldCount();
+// v100.7: stock, prices, held bills, shop status and delivery staff update quietly when anything changes (the cart is never touched)
+registerLive(() => { catalog.syncSoon(); refreshHeldCount(); loadShopStatus(); refreshDeliveryPresence(); });
 // ?customer=<id> (from the Customers page) starts the bill for that customer.
 const startCustomer = new URLSearchParams(location.search).get('customer');
 if (startCustomer) {

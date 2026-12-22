@@ -5,16 +5,17 @@
 // income vs expenses, expense categories, financial summary (0028_finance_management.sql).
 // Opening balances: the morning opening-cash popup drives the daily cash book and Cash in Hand;
 // admins can correct a wrong opening; bank opening balance; party opening balances (existing).
-import { sb } from './supabase-client.js?v=100.6.0';
-import { instantLoad } from './instant-cache.js?v=100.6.0';
-import { mountShell } from './navigation.js?v=100.6.0';
-import { esc } from './utils.js?v=100.6.0';
-import { friendly } from './ui.js?v=100.6.0';
-import { printHTML } from './invoice.js?v=100.6.0';
-import { openDayClose, openAllBills } from './day-close.js?v=100.6.0';
-import { setNotifications } from './brand-shell.js?v=100.6.0';
-import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
-import { mountPeriodBar, periodDates, ALL_FROM, periodText, firstDataDay, fetchInPieces } from './period-bar.js?v=100.6.0';
+import { sb } from './supabase-client.js?v=100.7.0';
+import { instantLoad } from './instant-cache.js?v=100.7.0';
+import { mountShell } from './navigation.js?v=100.7.0';
+import { esc } from './utils.js?v=100.7.0';
+import { friendly } from './ui.js?v=100.7.0';
+import { printHTML } from './invoice.js?v=100.7.0';
+import { openDayClose, openAllBills } from './day-close.js?v=100.7.0';
+import { setNotifications } from './brand-shell.js?v=100.7.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.7.0';
+import { mountPeriodBar, periodDates, ALL_FROM, periodText, firstDataDay, fetchInPieces } from './period-bar.js?v=100.7.0';
+import { registerLive } from './live-updates.js?v=100.7.0';
 
 const prof = await mountShell('finance', 'Finance', { layout: 'brand' });
 const $ = id => document.getElementById(id);
@@ -975,4 +976,5 @@ matchMedia('(max-width: 560px)').addEventListener('change', ev => { compact = ev
 // Dashboard links: finance.html?tab=led|rec|pay|hist|ob opens that tab.
 const startTab = new URLSearchParams(location.search).get('tab');
 await instantLoad(() => setTab(startTab && views[startTab] && TABS.some(([k]) => k === startTab) ? startTab : 'ov'), { scope: `${prof.branch_id}:${prof.id}` });
+registerLive(() => setTab(tab));   // v100.7: reload the tab you are on (not the first tab) whenever the money data changes
 if (tab !== 'ov') loadOverview().catch(() => {});   // KPIs / bell ready when switching back

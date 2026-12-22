@@ -1,14 +1,15 @@
 // Admin dashboard — Pallikkal Pharmacy design. Every figure is read live from
 // the branch's own records (RLS + role checks still apply on the server).
-import { mountShell } from './navigation.js?v=100.6.0';
-import { sb, esc } from './supabase-client.js?v=100.6.0';
-import { instantLoad } from './instant-cache.js?v=100.6.0';
-import { icon, displayName, setNotifications } from './brand-shell.js?v=100.6.0';
-import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
-import { loadSettings } from './app-settings.js?v=100.6.0';
-import { runAutoBackup } from './backup.js?v=100.6.0';
-import { mountSalesTimeChart } from './sales-time-chart.js?v=100.6.0';
-import { mountPeriodBar, periodDates, periodText, ALL_FROM, firstDataDay, splitRange } from './period-bar.js?v=100.6.0';
+import { mountShell } from './navigation.js?v=100.7.0';
+import { sb, esc } from './supabase-client.js?v=100.7.0';
+import { instantLoad } from './instant-cache.js?v=100.7.0';
+import { icon, displayName, setNotifications } from './brand-shell.js?v=100.7.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.7.0';
+import { loadSettings } from './app-settings.js?v=100.7.0';
+import { runAutoBackup } from './backup.js?v=100.7.0';
+import { mountSalesTimeChart } from './sales-time-chart.js?v=100.7.0';
+import { mountPeriodBar, periodDates, periodText, ALL_FROM, firstDataDay, splitRange } from './period-bar.js?v=100.7.0';
+import { registerLive } from './live-updates.js?v=100.7.0';
 
 const prof = await mountShell('dashboard', 'Dashboard', { layout: 'brand' });
 if (!prof) throw new Error('no session');
@@ -793,6 +794,8 @@ view.addEventListener('click', e => { const tr = e.target.closest('tr[data-href]
 
 // ---------------------------------------------------------------------------
 await instantLoad(load, { scope: `${prof.branch_id}:${prof.id}` });
+// v100.7: the cards, the 'this time vs yesterday' panel, charts and lists all reload together when anything changes
+registerLive(async () => { await Promise.all([load(), refreshSalesComparison()]); });
 let liveCompareTimer = setInterval(() => { if (document.visibilityState === 'visible') refreshSalesComparison(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshSalesComparison(); });
 window.addEventListener('beforeunload', () => clearInterval(liveCompareTimer), { once: true });

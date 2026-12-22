@@ -17,7 +17,8 @@
 //
 // Page code only changes its first call:   await instantLoad(load, { scope })
 
-import { sb } from './supabase-client.js?v=100.6.0';
+import { sb } from './supabase-client.js?v=100.7.0';
+import { registerLive } from './live-updates.js?v=100.7.0';
 
 const DB_NAME = 'pp_page_cache', STORE = 'reads';
 const MAX_AGE_MS = 24 * 3600 * 1000;
@@ -164,6 +165,7 @@ function remember(key, res) {
  * `load` must be a function that (re)draws the page from the database — the page's normal loader.
  */
 export async function instantLoad(load, { scope } = {}) {
+  registerLive(load, { auto: true });   // v100.7: the page reloads this same loader whenever the database changes
   if (!scope) { await load(); return; }
   try { install(); } catch { /* ignore */ }
   if (state.scope !== scope) { state.scope = scope; state.mem = await loadScope(scope); }

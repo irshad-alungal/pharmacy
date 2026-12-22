@@ -1,6 +1,6 @@
 // Shared behaviour for the sign-in pages: show / hide password, Caps Lock hint, busy button,
 // status messages, "Forgot password?" help, and a safe return address after login.
-import { can } from './permissions.js?v=100.6.0';
+import { can } from './permissions.js?v=100.7.0';
 
 export const $ = id => document.getElementById(id);
 

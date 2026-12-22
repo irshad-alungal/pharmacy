@@ -1,4 +1,4 @@
-import { siteBase } from './app-settings.js?v=100.6.0';
+import { siteBase } from './app-settings.js?v=100.7.0';
 // Send a bill's invoice on WhatsApp (free, one tap). Used by Billing (automatically after a bill)
 // and by the invoice dialog ("Send on WhatsApp"). The message and its private invoice link come
 // from whatsapp_queue_invoice (0030); WhatsApp opens with the text filled in and staff press Send.

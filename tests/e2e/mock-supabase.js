@@ -58,6 +58,20 @@ export function createClient() {
       getPublicUrl: path => ({ data: { publicUrl: 'data:text/plain,public:' + encodeURIComponent(path) } }),
       list: async () => ({ data: [], error: null })
     }) },
-    functions: { invoke: (name, opts) => api('function', { name, body: opts?.body }) }
+    functions: { invoke: (name, opts) => api('function', { name, body: opts?.body }) },
+    // Live connection stand-in (only when a test asks for it with localStorage e2e_realtime=1): window.__fireRealtime('table') plays a change message.
+    ...(typeof localStorage !== 'undefined' && localStorage.getItem('e2e_realtime') === '1' ? {
+      channel: name => {
+        const subs = []; let cb = null;
+        const ch = {
+          on: (type, filter, fn) => { subs.push({ table: filter?.table, fn }); (window.__rtTables = window.__rtTables || []).push(filter?.table); return ch; },
+          subscribe: fn => { cb = fn; setTimeout(() => fn?.(window.__rtFail ? 'CHANNEL_ERROR' : 'SUBSCRIBED'), 30); (window.__rtChannels = window.__rtChannels || []).push(ch); return ch; },
+          unsubscribe: () => {}
+        };
+        ch.fire = table => subs.filter(x => x.table === table).forEach(x => x.fn({ eventType: 'UPDATE', table }));
+        return ch;
+      }
+    } : {})
   };
 }
+if (typeof window !== 'undefined') window.__fireRealtime = table => (window.__rtChannels || []).forEach(c => c.fire(table));

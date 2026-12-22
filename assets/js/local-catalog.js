@@ -11,8 +11,8 @@
 // Supabase stays the only real database. Adding a medicine to the bill still reserves stock on the
 // server (FEFO allocator), so a stock figure that is a few seconds old can never oversell.
 
-import { sb } from './supabase-client.js?v=100.6.0';
-import { getSyncSettings } from './device-sync.js?v=100.6.0';
+import { sb } from './supabase-client.js?v=100.7.0';
+import { getSyncSettings } from './device-sync.js?v=100.7.0';
 
 // how often to look for changes: Settings → This Computer · Sync (20 s by default)
 const FULL_MS = 6 * 3600 * 1000;    // full reload after 6 hours

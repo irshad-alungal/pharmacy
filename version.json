@@ -1,7 +1,9 @@
 {
-  "version": "100.6.0",
-  "build": "2026-12-20",
+  "version": "100.7.0",
+  "build": "2026-12-22",
   "notes": [
+    "LIVE UPDATES on every page: figures, cards, charts and lists reload together the moment anything changes in the database (a bill on any computer, a payment, stock, or a value edited directly in Supabase). A badge at the bottom-left shows 'Live', or 'Auto 20s' when the live connection is not available. Run migration 0062 once to switch the live connection on.",
+    "Fixed: the Dashboard 'this time vs yesterday' panel (every minute) and the cards (only at page load) showed different figures; they now reload together. Nothing reloads while you have a pop-up open or are typing in a form.",
     "SPEED: pages start faster - the profile, role and work-session checks now run together (two fewer waiting steps on every page), identical reads asked twice at once go to the database once, and Billing loads its settings beside its other start-up reads.",
     "SPEED: scripts and styles carry the version in their address (sales.js?v=100.6.0), so the browser keeps them for a day instead of re-checking ~40 files on every page; the Excel library no longer blocks the page; fonts and print styles no longer hold back the first paint.",
     "SPEED: printing is instant - the print page is prepared while the bill is on screen, so Print opens the printer window at once; the fixed 150 ms - 2.5 s waits are gone (reports, labels, statements and images too).",

@@ -7,13 +7,14 @@
 // KPIs vs the previous period, activity by module, recent critical actions, user and module filters,
 // list / timeline view, print / PDF, user activity report, login history with session length,
 // page settings and bell alerts.
-import { sb } from './supabase-client.js?v=100.6.0';
-import { mountShell } from './navigation.js?v=100.6.0';
-import { esc } from './utils.js?v=100.6.0';
-import { friendly, safeQ } from './ui.js?v=100.6.0';
-import { printHTML } from './invoice.js?v=100.6.0';
-import { setNotifications } from './brand-shell.js?v=100.6.0';
-import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
+import { sb } from './supabase-client.js?v=100.7.0';
+import { mountShell } from './navigation.js?v=100.7.0';
+import { esc } from './utils.js?v=100.7.0';
+import { friendly, safeQ } from './ui.js?v=100.7.0';
+import { printHTML } from './invoice.js?v=100.7.0';
+import { setNotifications } from './brand-shell.js?v=100.7.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.7.0';
+import { registerLive } from './live-updates.js?v=100.7.0';
 
 const prof = await mountShell('audit-logs', 'Audit logs', { layout: 'brand' });
 const $ = id => document.getElementById(id);
@@ -586,4 +587,5 @@ setRange(RANGES.some(r => r[0] === params.get('range') && r[0] !== 'custom') ? p
 if (params.get('critical') === '1') { critical = true; syncCrit(); }
 if (params.get('q')) $('q').value = params.get('q');
 await refresh(1);
+registerLive(() => refresh(page));   // v100.7: new log lines appear on the page you are on
 if (params.get('show') === 'logins') loginHistory('attempts'); else if (params.get('show') === 'users') userReport();

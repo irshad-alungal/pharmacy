@@ -1,5 +1,5 @@
 // PALLIKKAL PHARMACY daily sign-in and cash opening helpers.
-import { sb } from './supabase-client.js?v=100.6.0';
+import { sb } from './supabase-client.js?v=100.7.0';
 const STORAGE_KEY = 'alza_daily_login_v1';
 const OPENING_KEY = 'alza_opening_balance_v2';
 

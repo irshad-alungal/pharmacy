@@ -8,9 +8,9 @@
 //  5 Daily summary    — Total sales · Total expenses · Net cash balance (closing cash in hand)
 //  Remarks and "Report prepared by" are saved per day. Download as an A4 PDF or print.
 
-import { logoSrc } from './invoice.js?v=100.6.0';
-import { cachedSettings, fmtDateWith } from './app-settings.js?v=100.6.0';
-import { mountCashMoves } from './cash-movements.js?v=100.6.0';
+import { logoSrc } from './invoice.js?v=100.7.0';
+import { cachedSettings, fmtDateWith } from './app-settings.js?v=100.7.0';
+import { mountCashMoves } from './cash-movements.js?v=100.7.0';
 
 const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };

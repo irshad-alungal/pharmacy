@@ -1,10 +1,10 @@
 // Shared pharmacy settings (0033). Pages read a local copy synchronously (invoice printing,
 // billing payment buttons, dashboard alerts); loadSettings() refreshes it from the database.
 // No imports, so invoice.js can use it on every page.
-export const APP_VERSION = '100.6.0';
+export const APP_VERSION = '100.7.0';
 // The inline auto-update check in every page compares this with version.json on the server (v96.1).
 try { if (typeof window !== 'undefined') window.__ppAppVersion = APP_VERSION; } catch { /* no window */ }
-export const APP_BUILD = '2026-12-20';
+export const APP_BUILD = '2026-12-22';
 // Public address of the software. Customer invoice links and password-reset links always use it,
 // so nothing points to the old GitHub address. Local testing (localhost) keeps its own address.
 export const SITE_URL = 'https://pallikkalpharmacy.in/';

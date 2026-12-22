@@ -6,17 +6,17 @@
 // purchase_order_save/list/cancel, purchase_draft_save/list/delete, purchase_detail,
 // purchase_invoice_exists, purchase_returnable, process_purchase_return,
 // record_supplier_payment, register_purchase_document.
-import { sb } from './supabase-client.js?v=100.6.0';
-import { instantLoad } from './instant-cache.js?v=100.6.0';
-import { mountShell } from './navigation.js?v=100.6.0';
-import { esc, inr } from './utils.js?v=100.6.0';
-import { friendly, safeQ } from './ui.js?v=100.6.0';
-import { setNotifications } from './brand-shell.js?v=100.6.0';
-import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
-import { attachSuggest, matchNames } from './suggest.js?v=100.6.0';
-import { openPurchaseEdit, EDIT_ICON } from './bill-edit.js?v=100.6.0';
-import { openImageViewer, openNewWindow } from './global-ui.js?v=100.6.0';
-import { mountPeriodBar } from './period-bar.js?v=100.6.0';
+import { sb } from './supabase-client.js?v=100.7.0';
+import { instantLoad } from './instant-cache.js?v=100.7.0';
+import { mountShell } from './navigation.js?v=100.7.0';
+import { esc, inr } from './utils.js?v=100.7.0';
+import { friendly, safeQ } from './ui.js?v=100.7.0';
+import { setNotifications } from './brand-shell.js?v=100.7.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.7.0';
+import { attachSuggest, matchNames } from './suggest.js?v=100.7.0';
+import { openPurchaseEdit, EDIT_ICON } from './bill-edit.js?v=100.7.0';
+import { openImageViewer, openNewWindow } from './global-ui.js?v=100.7.0';
+import { mountPeriodBar } from './period-bar.js?v=100.7.0';
 
 const prof = await mountShell('purchases', 'Purchases', { layout: 'brand' });
 const $ = id => document.getElementById(id);

@@ -1,12 +1,13 @@
 // Delivery Management (admin / staff) — Pallikkal Pharmacy design.
 // Delivery-person accounts are routed to the rider dashboard (delivery-rider.js).
-import { sb } from './supabase-client.js?v=100.6.0';
-import { mountShell } from './navigation.js?v=100.6.0';
-import { esc } from './utils.js?v=100.6.0';
-import { friendly } from './ui.js?v=100.6.0';
-import { icon, setNotifications } from './brand-shell.js?v=100.6.0';
-import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
-import { showInvoice } from './invoice.js?v=100.6.0';
+import { sb } from './supabase-client.js?v=100.7.0';
+import { mountShell } from './navigation.js?v=100.7.0';
+import { esc } from './utils.js?v=100.7.0';
+import { friendly } from './ui.js?v=100.7.0';
+import { icon, setNotifications } from './brand-shell.js?v=100.7.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.7.0';
+import { showInvoice } from './invoice.js?v=100.7.0';
+import { registerLive } from './live-updates.js?v=100.7.0';
 
 // v100.6: the signed-in person is read from this device's saved session (getUser() asked the sign-in server on every page open)
 const { data: { session: currentSession }, error: currentUserError } = await sb.auth.getSession();
@@ -18,7 +19,7 @@ if (currentUser && !currentUserError) {
 }
 
 if (currentRole === 'delivery_person') {
-  const { mountRiderPage } = await import('./delivery-rider.js?v=100.6.0');
+  const { mountRiderPage } = await import('./delivery-rider.js?v=100.7.0');
   await mountRiderPage(currentUser);
 } else {
   await mountManagementPage();
@@ -594,6 +595,7 @@ async function mountManagementPage() {
   $('fReset').onclick = () => { filters.person = filters.from = filters.to = ''; filters.includeAll = false; $('fPerson').value = $('fFrom').value = $('fTo').value = ''; $('fAll').checked = false; pop.hidden = true; page = 1; render(); };
 
   await load();
+  registerLive(() => load(true));   // v100.7: jobs reload the moment a delivery changes (the 30 s timer below stays as a backup)
   // Near real-time: refresh while the page is visible.
   setInterval(() => { if (document.visibilityState === 'visible' && !$('dlDialog').open) load(true); }, 30000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(true); });

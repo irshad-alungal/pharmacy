@@ -7,14 +7,14 @@
 // documents and others — with reference no., issuing authority, issue / expiry dates, expiry status and
 // reminders, folders, own categories, renewals with version history, edit, move, remove / restore, preview,
 // download, activity log, CSV / print report and WhatsApp sharing of the expiry list.
-import { sb } from './supabase-client.js?v=100.6.0';
-import { instantLoad } from './instant-cache.js?v=100.6.0';
-import { mountShell } from './navigation.js?v=100.6.0';
-import { esc } from './utils.js?v=100.6.0';
-import { friendly } from './ui.js?v=100.6.0';
-import { printHTML } from './invoice.js?v=100.6.0';
-import { setNotifications } from './brand-shell.js?v=100.6.0';
-import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
+import { sb } from './supabase-client.js?v=100.7.0';
+import { instantLoad } from './instant-cache.js?v=100.7.0';
+import { mountShell } from './navigation.js?v=100.7.0';
+import { esc } from './utils.js?v=100.7.0';
+import { friendly } from './ui.js?v=100.7.0';
+import { printHTML } from './invoice.js?v=100.7.0';
+import { setNotifications } from './brand-shell.js?v=100.7.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.7.0';
 
 const prof = await mountShell('documents', 'Documents', { layout: 'brand' });
 const $ = id => document.getElementById(id);

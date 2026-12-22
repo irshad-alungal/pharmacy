@@ -3,16 +3,16 @@
 // private bucket, signed links), categories, daily / monthly / category reports (expense_get_summary).
 // Added: KPIs, category donut, trend, monthly / yearly summary, edit draft, save & post, duplicate,
 // copy last month's regular expenses, manage categories, export / print, payment voucher, alerts.
-import { sb } from './supabase-client.js?v=100.6.0';
-import { instantLoad } from './instant-cache.js?v=100.6.0';
-import { mountShell } from './navigation.js?v=100.6.0';
-import { esc } from './utils.js?v=100.6.0';
-import { friendly } from './ui.js?v=100.6.0';
-import { printHTML } from './invoice.js?v=100.6.0';
-import { openFile } from './global-ui.js?v=100.6.0';
-import { setNotifications } from './brand-shell.js?v=100.6.0';
-import { mountPeriodBar, periodDates, ALL_FROM } from './period-bar.js?v=100.6.0';
-import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
+import { sb } from './supabase-client.js?v=100.7.0';
+import { instantLoad } from './instant-cache.js?v=100.7.0';
+import { mountShell } from './navigation.js?v=100.7.0';
+import { esc } from './utils.js?v=100.7.0';
+import { friendly } from './ui.js?v=100.7.0';
+import { printHTML } from './invoice.js?v=100.7.0';
+import { openFile } from './global-ui.js?v=100.7.0';
+import { setNotifications } from './brand-shell.js?v=100.7.0';
+import { mountPeriodBar, periodDates, ALL_FROM } from './period-bar.js?v=100.7.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.7.0';
 
 const prof = await mountShell('expenses', 'Expenses', { layout: 'brand' });
 const $ = id => document.getElementById(id);

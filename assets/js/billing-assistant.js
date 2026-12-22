@@ -4,8 +4,8 @@
 // database functions (FEFO preview, line calculation, medicine search). Any
 // change it proposes is returned as a suggestion; the cashier clicks Apply and
 // billing.js runs it through the same validated path as a manual edit.
-import { sb } from './supabase-client.js?v=100.6.0';
-import { esc } from './utils.js?v=100.6.0';
+import { sb } from './supabase-client.js?v=100.7.0';
+import { esc } from './utils.js?v=100.7.0';
 
 const ACTION_LABEL = {
   add_medicine: a => `Add ${a.quantity} × ${a.medicine_name || 'medicine'}`,

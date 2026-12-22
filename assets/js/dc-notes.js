@@ -5,14 +5,15 @@
 // Every note posts to the finance ledger; balances, customer dues and the day's expected cash follow automatically.
 // Distributor notes are Admin only (like purchase returns); staff make and see customer notes.
 // Admin can cancel a note (the reverse entry is posted; nothing is deleted). Notes print on 80 mm or A4.
-import { sb } from './supabase-client.js?v=100.6.0';
-import { mountShell } from './navigation.js?v=100.6.0';
-import { esc } from './utils.js?v=100.6.0';
-import { safeQ } from './ui.js?v=100.6.0';
-import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
-import { attachSuggest, matchNames } from './suggest.js?v=100.6.0';
-import { showDcNote, dcnEffect } from './invoice.js?v=100.6.0';
-import { fmtDateWith, cachedSettings } from './app-settings.js?v=100.6.0';
+import { sb } from './supabase-client.js?v=100.7.0';
+import { mountShell } from './navigation.js?v=100.7.0';
+import { esc } from './utils.js?v=100.7.0';
+import { safeQ } from './ui.js?v=100.7.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.7.0';
+import { attachSuggest, matchNames } from './suggest.js?v=100.7.0';
+import { showDcNote, dcnEffect } from './invoice.js?v=100.7.0';
+import { fmtDateWith, cachedSettings } from './app-settings.js?v=100.7.0';
+import { registerLive } from './live-updates.js?v=100.7.0';
 
 const prof = await mountShell('dc-notes', 'Debit / Credit Notes', { layout: 'brand' });
 const $ = id => document.getElementById(id);
@@ -375,5 +376,6 @@ $('newCust').onclick = () => openForm('customer');
 $('csvBtn').onclick = exportCsv;
 if (S.partyId) { S.period = 'all'; $('period').value = 'all'; }
 await load();
+registerLive(() => Promise.all([load(), loadSummary()]));   // v100.7: reload when a DC note or bill changes
 // Links from other pages: dc-notes.html?new=distributor&distributor=<id>&bill=<id> · ?new=customer&customer=<id>&bill=<id>
 if (params.get('new')) openForm(params.get('new') === 'customer' ? 'customer' : 'distributor', { distributor: params.get('distributor'), customer: params.get('customer'), bill: params.get('bill'), type: params.get('type') });

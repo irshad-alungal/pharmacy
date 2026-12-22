@@ -4,17 +4,17 @@
 // New (0036): previous / next bill, cashier, counter or home delivery, customer ID and type, payment
 // status with credit, credit notes, delivery status and rider, customer link status, e-mail invoice,
 // copy link / number, barcode, amount in words, search by invoice number, ← → keys.
-import { sb } from './supabase-client.js?v=100.6.0';
-import { siteBase } from './app-settings.js?v=100.6.0';
-import { mountShell } from './navigation.js?v=100.6.0';
-import { setNotifications } from './brand-shell.js?v=100.6.0';
-import { searchBox, mountGlobalSearch } from './global-search.js?v=100.6.0';
-import { can } from './permissions.js?v=100.6.0';
-import { loadSettings, cachedSettings } from './app-settings.js?v=100.6.0';
-import { printInvoice, downloadPDF } from './invoice.js?v=100.6.0';
-import { sendInvoice } from './whatsapp-invoice.js?v=100.6.0';
-import { friendly } from './ui.js?v=100.6.0';
-import { paperHTML, figures, rs, esc, payMode, whenStr, PAY } from './invoice-card.js?v=100.6.0';
+import { sb } from './supabase-client.js?v=100.7.0';
+import { siteBase } from './app-settings.js?v=100.7.0';
+import { mountShell } from './navigation.js?v=100.7.0';
+import { setNotifications } from './brand-shell.js?v=100.7.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.7.0';
+import { can } from './permissions.js?v=100.7.0';
+import { loadSettings, cachedSettings } from './app-settings.js?v=100.7.0';
+import { printInvoice, downloadPDF } from './invoice.js?v=100.7.0';
+import { sendInvoice } from './whatsapp-invoice.js?v=100.7.0';
+import { friendly } from './ui.js?v=100.7.0';
+import { paperHTML, figures, rs, esc, payMode, whenStr, PAY } from './invoice-card.js?v=100.7.0';
 
 const prof = await mountShell('sales', 'Invoice View', { layout: 'brand' });
 const $ = id => document.getElementById(id);
