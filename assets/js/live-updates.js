@@ -12,7 +12,7 @@
 // How a page joins in: instantLoad() registers the page's loader automatically; a page whose loader is special
 // calls registerLive(fn) itself. Tables listened to for each page are listed in TABLES below
 // (they must be in the Supabase "supabase_realtime" publication — migration 0062 does that).
-import { sb } from './supabase-client.js?v=100.7.0';
+import { sb } from './supabase-client.js?v=100.8.0';
 
 const PAGE = (location.pathname.split('/').pop() || 'index.html').replace(/\.html$/i, '');
 const SALES = ['sales_invoices', 'sales_items', 'payments', 'sales_returns', 'sales_return_items', 'customer_receipts'];
@@ -53,18 +53,20 @@ function paint() {
   if (!badge) return;
   const off = navigator.onLine === false;
   const m = off ? 'offline' : mode;
+  const refreshed = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(lastRun));
   badge.hidden = false;
   badge.className = `pp-live ${m}`;
-  badge.textContent = m === 'live' ? '● Live' : m === 'poll' ? `⟳ Auto ${POLL_MS / 1000}s` : m === 'offline' ? '○ Offline' : '◌ …';
-  badge.title = m === 'live' ? 'This page updates the moment something changes.' : m === 'poll' ? 'Live connection is not available; this page checks for changes every 20 seconds.' : m === 'offline' ? 'No internet — figures update when it returns.' : 'Connecting…';
+  const state = m === 'live' ? '● Live' : m === 'poll' ? `⟳ Auto ${POLL_MS / 1000}s` : m === 'offline' ? '○ Offline' : '◌ …';
+  badge.textContent = `${state} · Updated ${refreshed} IST`;
+  badge.title = `${m === 'live' ? 'This page updates when something changes.' : m === 'poll' ? 'Live connection is not available; this page checks for changes every 20 seconds.' : m === 'offline' ? 'No internet — figures update when it returns.' : 'Connecting…'} Last successful page refresh: ${refreshed} IST (Asia/Kolkata).`;
 }
 function css() {
   if (document.getElementById('pp-live-css')) return;
   const st = document.createElement('style'); st.id = 'pp-live-css';
-  st.textContent = `.pp-live{position:fixed;left:12px;bottom:12px;z-index:8900;font:700 .72rem Inter,system-ui,sans-serif;border-radius:999px;padding:5px 11px;background:#fff;border:1px solid #d6e9d8;color:#0b7a14;box-shadow:0 4px 14px rgba(13,27,75,.12);pointer-events:auto;cursor:default;user-select:none}
+  st.textContent = `.pp-live{position:fixed;left:12px;bottom:12px;z-index:8900;font:700 .72rem Inter,system-ui,sans-serif;border-radius:999px;padding:5px 11px;background:#fff;border:1px solid #d6e9d8;color:#0b7a14;box-shadow:0 4px 14px rgba(13,27,75,.12);pointer-events:auto;cursor:default;user-select:none;max-width:calc(100vw - 24px);white-space:normal;text-align:center}
   .pp-live.poll{color:#946200;border-color:#f1dca6}.pp-live.offline{color:#b42318;border-color:#f3c5c0}.pp-live.starting{color:#66748a;border-color:#dfe5ee}
   .pp-live.pulse{animation:ppLivePulse .9s ease}@keyframes ppLivePulse{0%{box-shadow:0 0 0 0 rgba(18,160,27,.55)}100%{box-shadow:0 0 0 12px rgba(18,160,27,0)}}
-  @media print{.pp-live{display:none}} .po-chip{left:96px!important}`;
+  @media(max-width:420px){.pp-live{font-size:.64rem;padding:5px 8px}}@media print{.pp-live{display:none}} .po-chip{left:96px!important}`;
   document.head.appendChild(st);
 }
 
@@ -91,7 +93,7 @@ async function run(why) {
   const wait = lastRun + MIN_GAP_MS - Date.now();
   if (wait > 0) { clearTimeout(retryT); retryT = setTimeout(() => run(why), wait); return; }
   running = true; stale = false;
-  try { await fn(); lastRun = Date.now(); if (why === 'event' && badge) { badge.classList.remove('pulse'); void badge.offsetWidth; badge.classList.add('pulse'); } }
+  try { await fn(); lastRun = Date.now(); paint(); if (why === 'event' && badge) { badge.classList.remove('pulse'); void badge.offsetWidth; badge.classList.add('pulse'); } }
   catch (e) { console.warn('Live update could not reload this page', e); }
   finally { running = false; if (again) { again = false; schedule('event'); } }
 }

@@ -3,21 +3,21 @@
 // customer / medicine / barcode, payment split, returns, sales trend, top selling medicines,
 // monthly summary and payment methods (0026_sales_management.sql). Invoice preview / print
 // (existing) kept. Works read-only on older databases (invoice list only) until 0026 is run.
-import { sb } from './supabase-client.js?v=100.7.0';
-import { instantLoad } from './instant-cache.js?v=100.7.0';
-import { mountShell } from './navigation.js?v=100.7.0';
-import { sendInvoice } from './whatsapp-invoice.js?v=100.7.0';
-import { esc } from './utils.js?v=100.7.0';
-import { friendly } from './ui.js?v=100.7.0';
-import { showInvoice } from './invoice.js?v=100.7.0';
-import { openSaleEdit, EDIT_ICON, openPaymentChange, PAY_ICON } from './bill-edit.js?v=100.7.0';
-import { openAllBills } from './day-close.js?v=100.7.0';
-import { mountSalesTimeChart } from './sales-time-chart.js?v=100.7.0';
-import { openMedicineMovement } from './medicine-movement.js?v=100.7.0';
-import { mountPeriodBar, periodDates, ALL_FROM, firstDataDay, fetchInPieces } from './period-bar.js?v=100.7.0';
-import { setNotifications } from './brand-shell.js?v=100.7.0';
-import { searchBox, mountGlobalSearch } from './global-search.js?v=100.7.0';
-import { registerLive } from './live-updates.js?v=100.7.0';
+import { sb } from './supabase-client.js?v=100.8.0';
+import { instantLoad } from './instant-cache.js?v=100.8.0';
+import { mountShell } from './navigation.js?v=100.8.0';
+import { sendInvoice } from './whatsapp-invoice.js?v=100.8.0';
+import { esc } from './utils.js?v=100.8.0';
+import { friendly } from './ui.js?v=100.8.0';
+import { showInvoice } from './invoice.js?v=100.8.0';
+import { openSaleEdit, EDIT_ICON, openPaymentChange, PAY_ICON } from './bill-edit.js?v=100.8.0';
+import { openAllBills } from './day-close.js?v=100.8.0';
+import { mountSalesTimeChart } from './sales-time-chart.js?v=100.8.0';
+import { openMedicineMovement } from './medicine-movement.js?v=100.8.0';
+import { mountPeriodBar, periodDates, ALL_FROM, firstDataDay, fetchInPieces } from './period-bar.js?v=100.8.0';
+import { setNotifications } from './brand-shell.js?v=100.8.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.8.0';
+import { registerLive } from './live-updates.js?v=100.8.0';
 
 const prof = await mountShell('sales', 'Sales', { layout: 'brand' });
 if (!prof) throw new Error('Unable to load user profile.');

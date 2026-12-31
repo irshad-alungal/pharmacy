@@ -4,7 +4,7 @@
 // quantity, ABC class and the change against the period before. Sort by quantity (default) or sales amount, profit,
 // days left …; filter by dosage form / category / search; also "not sold but in stock" (slow / dead stock).
 // Excel and PDF download. Data: sales_medicine_movement (migration 0052).
-import { downloadXlsx, downloadPdf } from './export.js?v=100.7.0';
+import { downloadXlsx, downloadPdf } from './export.js?v=100.8.0';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TZ = 'Asia/Kolkata';

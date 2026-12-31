@@ -1,6 +1,6 @@
 // Global top-bar search (medicines, invoices, customers) used by the branded pages.
-import { icon } from './brand-shell.js?v=100.7.0';
-import { esc } from './utils.js?v=100.7.0';
+import { icon } from './brand-shell.js?v=100.8.0';
+import { esc } from './utils.js?v=100.8.0';
 
 const TZ = 'Asia/Kolkata';
 const rupees2 = v => '₹' + new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v) || 0);

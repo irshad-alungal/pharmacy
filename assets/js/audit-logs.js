@@ -7,14 +7,14 @@
 // KPIs vs the previous period, activity by module, recent critical actions, user and module filters,
 // list / timeline view, print / PDF, user activity report, login history with session length,
 // page settings and bell alerts.
-import { sb } from './supabase-client.js?v=100.7.0';
-import { mountShell } from './navigation.js?v=100.7.0';
-import { esc } from './utils.js?v=100.7.0';
-import { friendly, safeQ } from './ui.js?v=100.7.0';
-import { printHTML } from './invoice.js?v=100.7.0';
-import { setNotifications } from './brand-shell.js?v=100.7.0';
-import { searchBox, mountGlobalSearch } from './global-search.js?v=100.7.0';
-import { registerLive } from './live-updates.js?v=100.7.0';
+import { sb } from './supabase-client.js?v=100.8.0';
+import { mountShell } from './navigation.js?v=100.8.0';
+import { esc } from './utils.js?v=100.8.0';
+import { friendly, safeQ } from './ui.js?v=100.8.0';
+import { printHTML } from './invoice.js?v=100.8.0';
+import { setNotifications } from './brand-shell.js?v=100.8.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.8.0';
+import { registerLive } from './live-updates.js?v=100.8.0';
 
 const prof = await mountShell('audit-logs', 'Audit logs', { layout: 'brand' });
 const $ = id => document.getElementById(id);

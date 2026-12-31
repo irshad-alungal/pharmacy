@@ -156,6 +156,17 @@ h1, h2, h3, h4 { color: var(--ink); margin: 0; }
 .s-hl-ic { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; margin-bottom: 14px; }
 .s-hl-ic .ic { width: 23px; height: 23px; }
 .s-hl-badge { position: absolute; top: 18px; right: 18px; background: var(--red); color: #fff; font-weight: 800; font-size: .72rem; padding: 4px 9px; border-radius: 999px; }
+.s-cats { margin-top: 28px; padding: 26px; border: 1px solid var(--line); border-radius: var(--r); background: #f8fafc; }
+.s-cats-head { max-width: 700px; margin: 0 auto 20px; text-align: center; }
+.s-cats-head h3 { margin: 8px 0 6px; font: 800 clamp(1.2rem,2vw,1.65rem)/1.25 Montserrat,Inter,sans-serif; color: var(--navy); }
+.s-cats-head p { margin: 0; color: var(--muted); font-size: .9rem; }
+.s-cats-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.s-cats-grid article { display: flex; align-items: flex-start; gap: 13px; padding: 16px; background: #fff; border: 1px solid var(--line); border-radius: 13px; }
+.s-cats-grid .s-hl-ic { width: 42px; height: 42px; margin: 0; flex: none; }
+.s-cats-grid .s-hl-ic .ic { width: 21px; height: 21px; }
+.s-cats-grid h4 { margin: 1px 0 5px; color: var(--navy); font-size: .96rem; }
+.s-cats-grid p { margin: 0; color: var(--muted); font-size: .83rem; line-height: 1.5; }
+.s-cats-note { margin: 16px 2px 0; text-align: center; color: var(--muted); font-size: .82rem; line-height: 1.55; }
 
 /* stock check + order strip */
 .s-order { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 22px; margin-top: 28px; }
@@ -382,6 +393,9 @@ h1, h2, h3, h4 { color: var(--ink); margin: 0; }
   .s-feat small { display: none; }
   .s-hl { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .s-hl-c { min-height: 0; }
+  .s-cats { padding: 20px 14px; }
+  .s-cats-grid { grid-template-columns: minmax(0,1fr); }
+  .s-cats-grid article { padding: 14px; }
   .s-hl-c .art { position: absolute; right: 14px; top: 46px; height: 64px; margin: 0; opacity: .9; }
   .s-hl-c .btn { margin-top: 14px; }
   .s-hl-c > p, .s-hl-c > ul { padding-right: 96px; }

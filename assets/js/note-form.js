@@ -1,8 +1,8 @@
 // Add / edit a note: customer medicine request, reminder or quick note (migration 0040).
 // Used by the Notes page and by Billing ("Medicine request" when a medicine is out of stock).
-import { esc } from './utils.js?v=100.7.0';
-import { safeQ } from './ui.js?v=100.7.0';
-import { attachSuggest } from './suggest.js?v=100.7.0';
+import { esc } from './utils.js?v=100.8.0';
+import { safeQ } from './ui.js?v=100.8.0';
+import { attachSuggest } from './suggest.js?v=100.8.0';
 
 const TZ = 'Asia/Kolkata';
 export const todayIST = () => new Date().toLocaleDateString('en-CA', { timeZone: TZ });

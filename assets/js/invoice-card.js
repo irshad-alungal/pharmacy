@@ -1,7 +1,7 @@
 // On-screen invoice card (Pallikkal Pharmacy design) shared by the staff Invoice View page and the
 // customer's WhatsApp link. d = invoice_detail() / public_invoice() data, x = invoice_view_info() (staff only).
 // Printing and PDF still use invoice.js, so the paper format chosen in Settings → Print & Invoice applies.
-import { cachedSettings, fmtDateWith, fmtTimeWith } from './app-settings.js?v=100.7.0';
+import { cachedSettings, fmtDateWith, fmtTimeWith } from './app-settings.js?v=100.8.0';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const money = n => new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(+n || 0);

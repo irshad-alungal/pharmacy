@@ -2,8 +2,8 @@
 // Input for a sales bill is the JSON from invoice_detail() (no shelf, no purchase price).
 // Thermal 80 mm: bold, dark black text (thermal heads print thin fonts faintly), logo, pharmacy details,
 // GSTIN and drug licence (Settings → Business Information), thank-you note and QR code (Settings → Print & Invoice).
-import { cachedSettings, fmtDateTime, fmtDateWith, fmtTimeWith } from './app-settings.js?v=100.7.0';
-import qrcode from './vendor/qrcode.js?v=100.7.0';
+import { cachedSettings, fmtDateTime, fmtDateWith, fmtTimeWith } from './app-settings.js?v=100.8.0';
+import qrcode from './vendor/qrcode.js?v=100.8.0';
 
 const R = n => new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(+n || 0);
 const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

@@ -1,26 +1,27 @@
 // Billing (Point of Sale) — Pallikkal Pharmacy design.
 // Totals, FEFO allocation, reservations, permissions and audit all come from the
 // billing engine and the database; this file only lays them out.
-import { sb, SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase-client.js?v=100.7.0';
-import { mountShell } from './navigation.js?v=100.7.0';
-import { afterBill, sendInvoice, waSettings } from './whatsapp-invoice.js?v=100.7.0';
-import { esc, inr } from './utils.js?v=100.7.0';
-import { friendly, safeQ } from './ui.js?v=100.7.0';
-import { showInvoice } from './invoice.js?v=100.7.0';
-import { openAllBills, openDayClose } from './day-close.js?v=100.7.0';
-import { fetchMedicineCard, medicineCardHTML } from './med-card.js?v=100.7.0';
-import { registerShortcuts, setShortcutHelp } from './global-ui.js?v=100.7.0';
-import { openNoteForm, addDays as ndAdd, todayIST as ndToday } from './note-form.js?v=100.7.0';
-import { calcLine, validateLineInput, summarize, detectAnomalies, explainAllocation, GST_FALLBACK_RATES } from './billing-engine.js?v=100.7.0';
-import { mountAssistant } from './billing-assistant.js?v=100.7.0';
-import { openPaymentChange, PAY_ICON } from './bill-edit.js?v=100.7.0';
-import { icon, setNotifications } from './brand-shell.js?v=100.7.0';
-import { searchBox, mountGlobalSearch } from './global-search.js?v=100.7.0';
-import { can } from './permissions.js?v=100.7.0';
-import { loadSettings } from './app-settings.js?v=100.7.0';
-import { createCatalog } from './local-catalog.js?v=100.7.0';
-import { createOutbox, mountSyncPanel, isNetworkError, isMissingFn, getSyncSettings } from './device-sync.js?v=100.7.0';
-import { registerLive } from './live-updates.js?v=100.7.0';
+import { sb, SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase-client.js?v=100.8.0';
+import { mountShell } from './navigation.js?v=100.8.0';
+import { afterBill, sendInvoice, waSettings } from './whatsapp-invoice.js?v=100.8.0';
+import { esc, inr } from './utils.js?v=100.8.0';
+import { friendly, safeQ } from './ui.js?v=100.8.0';
+import { showInvoice } from './invoice.js?v=100.8.0';
+import { openAllBills, openDayClose } from './day-close.js?v=100.8.0';
+import { fetchMedicineCard, medicineCardHTML } from './med-card.js?v=100.8.0';
+import { registerShortcuts, setShortcutHelp } from './global-ui.js?v=100.8.0';
+import { openNoteForm, addDays as ndAdd, todayIST as ndToday } from './note-form.js?v=100.8.0';
+import { calcLine, validateLineInput, summarize, detectAnomalies, explainAllocation, GST_FALLBACK_RATES } from './billing-engine.js?v=100.8.0';
+import { mountAssistant } from './billing-assistant.js?v=100.8.0';
+import { openPaymentChange, PAY_ICON } from './bill-edit.js?v=100.8.0';
+import { icon, setNotifications } from './brand-shell.js?v=100.8.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.8.0';
+import { can } from './permissions.js?v=100.8.0';
+import { loadSettings } from './app-settings.js?v=100.8.0';
+import { createCatalog } from './local-catalog.js?v=100.8.0';
+import { prioritizeInStock } from './stock-priority.js?v=100.8.0';
+import { createOutbox, mountSyncPanel, isNetworkError, isMissingFn, getSyncSettings } from './device-sync.js?v=100.8.0';
+import { registerLive } from './live-updates.js?v=100.8.0';
 
 const prof = await mountShell('billing', 'Billing', { layout: 'brand' });
 waSettings(sb);   // WhatsApp invoice settings, loaded early so the bill is not delayed
@@ -1353,7 +1354,8 @@ async function findMedicines(term) {
     else (batches || []).forEach(batch => stockByMedicine.set(batch.medicine_id, (stockByMedicine.get(batch.medicine_id) || 0) + Number(batch.qty || 0)));
   }
   medicines.forEach(m => { m.available_stock = stockByMedicine.get(m.id) || 0; });
-  return medicines;
+  // Search results should show medicines with eligible stock first; unavailable matches remain at the end.
+  return prioritizeInStock(medicines);
 }
 const batchNorm = t => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 async function addBatchHits(term, medicines) {
@@ -1426,10 +1428,10 @@ async function runSearch(fromEnter = false) {
   try { medicines = await findMedicines(raw); } catch (error) { $('res').textContent = friendly(error); $('res').classList.add('open'); return; }
   if (safeQ($('q').value.trim()) !== s) return;  // user kept typing
   const exact = medicines.filter(m => m.barcode && m.barcode === s);
-  if (exact.length === 1) { addFromSearch(exact[0]); return; }
-  if (fromEnter && medicines.length === 1) { addFromSearch(medicines[0]); return; }
+  if (exact.length === 1 && Number(exact[0].available_stock) > 0) { addFromSearch(exact[0]); return; }
+  if (fromEnter && medicines.length === 1 && Number(medicines[0].available_stock) > 0) { addFromSearch(medicines[0]); return; }
   const exactBatch = medicines.filter(m => m.batch_hit && batchNorm(m.batch_hit.batch_no) === batchNorm(raw));
-  if (fromEnter && exactBatch.length === 1) { addFromSearch(exactBatch[0]); return; }
+  if (fromEnter && exactBatch.length === 1 && Number(exactBatch[0].available_stock) > 0) { addFromSearch(exactBatch[0]); return; }
   results = medicines;
   resActive = medicines.length ? 0 : -1;
   $('res').classList.add('open');

@@ -4,14 +4,14 @@
 // link to invoice-view.html (view / download PDF, no login). Bulk campaigns (text + photo) run one
 // chat at a time with the chosen interval, can be paused and continued from any device.
 // KPIs: messages sent (this month vs last), invoices shared (share rate), pending to send, active customers.
-import { sb } from './supabase-client.js?v=100.7.0';
-import { mountShell } from './navigation.js?v=100.7.0';
-import { esc } from './utils.js?v=100.7.0';
-import { siteBase } from './app-settings.js?v=100.7.0';
-import { friendly } from './ui.js?v=100.7.0';
-import { setNotifications } from './brand-shell.js?v=100.7.0';
-import { searchBox, mountGlobalSearch } from './global-search.js?v=100.7.0';
-import { registerLive } from './live-updates.js?v=100.7.0';
+import { sb } from './supabase-client.js?v=100.8.0';
+import { mountShell } from './navigation.js?v=100.8.0';
+import { esc } from './utils.js?v=100.8.0';
+import { siteBase } from './app-settings.js?v=100.8.0';
+import { friendly } from './ui.js?v=100.8.0';
+import { setNotifications } from './brand-shell.js?v=100.8.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.8.0';
+import { registerLive } from './live-updates.js?v=100.8.0';
 
 const prof = await mountShell('whatsapp', 'WhatsApp', { layout: 'brand' });
 const $ = id => document.getElementById(id);

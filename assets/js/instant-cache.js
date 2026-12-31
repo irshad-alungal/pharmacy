@@ -17,8 +17,8 @@
 //
 // Page code only changes its first call:   await instantLoad(load, { scope })
 
-import { sb } from './supabase-client.js?v=100.7.0';
-import { registerLive } from './live-updates.js?v=100.7.0';
+import { sb } from './supabase-client.js?v=100.8.0';
+import { registerLive } from './live-updates.js?v=100.8.0';
 
 const DB_NAME = 'pp_page_cache', STORE = 'reads';
 const MAX_AGE_MS = 24 * 3600 * 1000;

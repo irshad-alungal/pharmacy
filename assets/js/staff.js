@@ -5,14 +5,14 @@
 // join date; edit; change role; deactivate / activate; reset password; attendance (automatic from logins,
 // manual marks win), leaves, attendance trend / register, roles & permissions, staff performance,
 // activity log, import (CSV) and export.
-import { sb } from './supabase-client.js?v=100.7.0';
-import { instantLoad } from './instant-cache.js?v=100.7.0';
-import { mountShell } from './navigation.js?v=100.7.0';
-import { esc } from './utils.js?v=100.7.0';
-import { friendly } from './ui.js?v=100.7.0';
-import { printHTML } from './invoice.js?v=100.7.0';
-import { setNotifications } from './brand-shell.js?v=100.7.0';
-import { searchBox, mountGlobalSearch } from './global-search.js?v=100.7.0';
+import { sb } from './supabase-client.js?v=100.8.0';
+import { instantLoad } from './instant-cache.js?v=100.8.0';
+import { mountShell } from './navigation.js?v=100.8.0';
+import { esc } from './utils.js?v=100.8.0';
+import { friendly } from './ui.js?v=100.8.0';
+import { printHTML } from './invoice.js?v=100.8.0';
+import { setNotifications } from './brand-shell.js?v=100.8.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.8.0';
 
 const prof = await mountShell('staff', 'Staff', { layout: 'brand' });
 const $ = id => document.getElementById(id);

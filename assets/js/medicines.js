@@ -2,17 +2,17 @@
 // Catalogue, stock status, pricing and details. Stock and prices are read from
 // the medicine's batches (the same rules billing uses); every change goes
 // through the existing tables/RPCs and their RLS + column grants.
-import { sb } from './supabase-client.js?v=100.7.0';
-import { instantLoad } from './instant-cache.js?v=100.7.0';
-import { mountShell } from './navigation.js?v=100.7.0';
-import { esc, inr } from './utils.js?v=100.7.0';
-import { nul, friendly, safeQ } from './ui.js?v=100.7.0';
-import { mountMedicinePhotos } from './medicine-photos.js?v=100.7.0';
-import { fetchMedicineCard, medicineCardHTML } from './med-card.js?v=100.7.0';
-import { openBulkPhotos } from './medicine-photos-bulk.js?v=100.7.0';
-import { openLabelSheet } from './medicine-labels.js?v=100.7.0';
-import { setNotifications } from './brand-shell.js?v=100.7.0';
-import { searchBox, mountGlobalSearch } from './global-search.js?v=100.7.0';
+import { sb } from './supabase-client.js?v=100.8.0';
+import { instantLoad } from './instant-cache.js?v=100.8.0';
+import { mountShell } from './navigation.js?v=100.8.0';
+import { esc, inr } from './utils.js?v=100.8.0';
+import { nul, friendly, safeQ } from './ui.js?v=100.8.0';
+import { mountMedicinePhotos } from './medicine-photos.js?v=100.8.0';
+import { fetchMedicineCard, medicineCardHTML } from './med-card.js?v=100.8.0';
+import { openBulkPhotos } from './medicine-photos-bulk.js?v=100.8.0';
+import { openLabelSheet } from './medicine-labels.js?v=100.8.0';
+import { setNotifications } from './brand-shell.js?v=100.8.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.8.0';
 
 const prof = await mountShell('medicines', 'Medicines', { layout: 'brand' });
 if (!prof) throw new Error('Unable to load user profile.');
