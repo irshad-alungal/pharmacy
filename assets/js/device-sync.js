@@ -9,9 +9,10 @@
 //
 // Settings are per computer (localStorage), so each billing laptop can have its own.
 
-import { sb } from './supabase-client.js?v=100.8.0';
-import { esc } from './utils.js?v=100.8.0';
-import { folderSupported, getFcSettings, saveFcSettings, getFcStatus, onFc, getFolder, chooseFolder, forgetFolder, folderPermission, runFolderCopy } from './folder-copy.js?v=100.8.0';
+import { sb } from './supabase-client.js?v=100.7.0';
+import { esc } from './utils.js?v=100.7.0';
+import { isDesktop, desktopFolders, desktopChoose, desktopClear, desktopOpen } from './desktop-folder.js?v=100.7.0';
+import { folderSupported, getFcSettings, saveFcSettings, getFcStatus, onFc, getFolder, chooseFolder, forgetFolder, folderPermission, runFolderCopy } from './folder-copy.js?v=100.7.0';
 
 const SET_KEY = 'pp_sync_settings_v1';
 export const SYNC_DEFAULTS = { autoDownload: true, everySec: 20, autoPush: true };
@@ -165,6 +166,7 @@ function makePanel(el, { catalog, outbox, canDelete = false, admin = false, conf
   injectCss();
   let policy = null, folderName = null, perm = 'none', progress = '';
   const refreshFolder = async () => {
+    if (isDesktop()) { try { window.__ppFolders = await desktopFolders(); } catch { /* ignore */ } }
     try { const h = await getFolder(); folderName = h ? (h.name || 'app storage') : null; perm = h ? await folderPermission(false) : 'none'; } catch { folderName = null; }
     try { const { data } = await sb.rpc('folder_copy_policy'); policy = data || null; } catch { policy = null; }
     if (el.isConnected) render();
@@ -208,6 +210,11 @@ function makePanel(el, { catalog, outbox, canDelete = false, admin = false, conf
         <button type="button" class="ds-btn" data-fc="now" ${!folderName || noRpc || denied || st.running ? 'disabled' : ''}>⟳ Copy changes now</button>
         <button type="button" class="ds-btn alt" data-fc="full" ${!folderName || noRpc || denied || st.running ? 'disabled' : ''}>Full copy now</button>
         ${folderName ? '<button type="button" class="ds-btn warn" data-fc="forget">Stop using this folder</button>' : ''}
+        ${isDesktop() && folderName ? '<button type="button" class="ds-btn alt" data-fc="open">Open folder</button>' : ''}
+      </div>
+      ${isDesktop() ? `<p class="ds-sub" style="margin-top:10px">Extra copy (a second place — USB drive, Google Drive / OneDrive folder): <b>${esc(window.__ppFolders?.mirror?.name || 'not set')}</b>
+        <button type="button" class="ds-btn alt" data-fc="mirror">📁 ${window.__ppFolders?.mirror ? 'Change' : 'Choose'}</button>${window.__ppFolders?.mirror ? ' <button type="button" class="ds-btn warn" data-fc="mirror-clear">Remove</button>' : ''}</p>` : ''}
+      <div class="ds-row" style="display:none">
       </div>
       ${admin && policy ? `<div class="ds-row" style="border-top:1px solid #eef2f7;padding-top:10px;margin-top:12px">
         <label class="ds-tog"><input type="checkbox" data-fcstaff ${policy.staff_allowed ? 'checked' : ''}> Allow billing staff logins to make the folder copy (billing data only) — for all computers</label></div>` : ''}
@@ -309,6 +316,12 @@ function makePanel(el, { catalog, outbox, canDelete = false, admin = false, conf
         say(r?.skipped ? (r.why === 'permission' ? 'Allow access to the folder first.' : 'Another window is copying right now.') : r.full
           ? `Full copy done: ${r.rows.toLocaleString('en-IN')} rows, ${r.tables} tables (${Math.round(r.ms / 1000)} s).`
           : `Copied ${r.changed.toLocaleString('en-IN')} changed row(s) (${Math.round(r.ms / 1000)} s).`, !!r?.skipped);
+      } else if (b.dataset.fc === 'mirror') {
+        const r = await desktopChoose('mirror'); await refreshFolder(); if (r) say(`Every copy and backup is now also saved in “${r.name}”.`);
+      } else if (b.dataset.fc === 'mirror-clear') {
+        await desktopClear('mirror'); await refreshFolder(); say('The extra copy folder was removed. The files already in it are kept.');
+      } else if (b.dataset.fc === 'open') {
+        desktopOpen('primary');
       } else if (b.dataset.fc === 'allow') {
         await folderPermission(true); await refreshFolder();
       } else if (b.dataset.fc === 'forget') {
@@ -320,7 +333,7 @@ function makePanel(el, { catalog, outbox, canDelete = false, admin = false, conf
         say(st.error ? `Download failed: ${st.error}` : `Downloaded ${st.medicines.toLocaleString('en-IN')} medicines and ${st.batches.toLocaleString('en-IN')} batches.`, !!st.error);
       } else if (b.dataset.do === 'clear') {
         if (!(await confirmFn('Clear the medicine list kept on this computer? Billing searches online until it downloads again.'))) return;
-        await catalog.clear(); try { (await import('./instant-cache.js?v=100.8.0')).clearInstantCache(); } catch { /* ignore */ } say('Copy cleared. "Download now" makes a fresh one.');
+        await catalog.clear(); try { (await import('./instant-cache.js?v=100.7.0')).clearInstantCache(); } catch { /* ignore */ } say('Copy cleared. "Download now" makes a fresh one.');
       } else if (b.dataset.do === 'push') {
         b.disabled = true; say('Pushing…');
         const r = await outbox.push({ manual: true });

@@ -1,7 +1,7 @@
 
-import { sb } from './supabase-client.js?v=100.8.0';
-import { clearDailyLogin } from './daily-session.js?v=100.8.0';
-import { siteBase } from './app-settings.js?v=100.8.0';
+import { sb } from './supabase-client.js?v=100.7.0';
+import { clearDailyLogin } from './daily-session.js?v=100.7.0';
+import { siteBase } from './app-settings.js?v=100.7.0';
 
 export const signIn = async (email, password) => {
   const result = await sb.auth.signInWithPassword({ email, password });

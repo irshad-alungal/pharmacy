@@ -17,8 +17,9 @@
 //
 // Page code only changes its first call:   await instantLoad(load, { scope })
 
-import { sb } from './supabase-client.js?v=100.8.0';
-import { registerLive } from './live-updates.js?v=100.8.0';
+import { sb } from './supabase-client.js?v=100.7.0';
+import { registerLive } from './live-updates.js?v=100.7.0';
+import { markFresh, markFailed, markUpdating } from './sync-status.js?v=100.7.0';   // v100.8: the top bar says when the figures were really refreshed
 
 const DB_NAME = 'pp_page_cache', STORE = 'reads';
 const MAX_AGE_MS = 24 * 3600 * 1000;
@@ -166,7 +167,7 @@ function remember(key, res) {
  */
 export async function instantLoad(load, { scope } = {}) {
   registerLive(load, { auto: true });   // v100.7: the page reloads this same loader whenever the database changes
-  if (!scope) { await load(); return; }
+  if (!scope) { await load(); markFresh(); return; }
   try { install(); } catch { /* ignore */ }
   if (state.scope !== scope) { state.scope = scope; state.mem = await loadScope(scope); }
   state.active = true; state.mode = 'cache'; state.floor = 0; state.served.clear();
@@ -177,7 +178,8 @@ export async function instantLoad(load, { scope } = {}) {
   } finally {
     state.mode = 'live'; state.active = false; state.served.clear();
   }
-  if (!served.length) return;                       // nothing was saved yet: pass 1 already used the internet
+  if (!served.length) { markFresh(); return; }      // nothing was saved yet: pass 1 already used the internet
+  markUpdating();
   refreshInBackground(load, served);                // not awaited: the page is already usable
 }
 
@@ -185,23 +187,24 @@ async function refreshInBackground(load, served) {
   const started = Date.now();
   state.watching = true; state.dirty = false;
   try {
-    let changed = false, i = 0;
+    let changed = false, i = 0, bad = 0;
     const worker = async () => {
       while (i < served.length) {
         const [key, v] = served[i++];
         let res = null;
         try { res = await v.again(); } catch { /* offline: keep what is on screen */ }
-        if (!res || res.error) continue;
+        if (!res || res.error) { bad++; continue; }
         if (remember(key, res)) changed = true;
       }
     };
     await Promise.all(Array.from({ length: Math.min(6, served.length) }, worker));
+    if (bad) markFailed(bad); else markFresh();   // never show a saved copy as if it were new
     // something moved and the person has not saved anything meanwhile: draw again from the fresh copy
     if (changed && !state.dirty) {
       state.floor = started; state.active = true; state.mode = 'cache'; state.served.clear();
       try { await load(); } finally { state.mode = 'live'; state.active = false; state.floor = 0; state.served.clear(); }
     }
-  } catch (e) { console.warn('Instant loading: background refresh stopped', e); }
+  } catch (e) { console.warn('Instant loading: background refresh stopped', e); markFailed(); }
   finally { state.watching = false; }
 }
 

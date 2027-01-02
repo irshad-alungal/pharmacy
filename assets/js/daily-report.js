@@ -1,4 +1,4 @@
-// v100.8 · DAILY SALES & EXPENSE REPORT (Reports → Daily Report; migration 0058, daily_report)
+// v99.9 · DAILY SALES & EXPENSE REPORT (Reports → Daily Report; migration 0058, daily_report)
 //
 //  1 Daily sales      — by payment: Cash, UPI (incl. wallet), Card, Credit           (Billing)
 //  2 Daily expenses   — Staff / Other Payments, Tea / Food, Transport, Shop, Other   (Expenses; category → report line)
@@ -8,10 +8,9 @@
 //  5 Daily summary    — Total sales · Total expenses · Net cash balance (closing cash in hand)
 //  Remarks and "Report prepared by" are saved per day. Download as an A4 PDF or print.
 
-import { logoSrc } from './invoice.js?v=100.8.0';
-import { cachedSettings, fmtDateWith } from './app-settings.js?v=100.8.0';
-import { mountCashMoves } from './cash-movements.js?v=100.8.0';
-import { aggregateDailyProfit } from './daily-profit.js?v=100.8.0';
+import { logoSrc } from './invoice.js?v=100.7.0';
+import { cachedSettings, fmtDateWith } from './app-settings.js?v=100.7.0';
+import { mountCashMoves } from './cash-movements.js?v=100.7.0';
 
 const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -34,6 +33,8 @@ const nice = err => {
 // ---------------------------------------------------------------------------
 // The figures, as rows (shared by the screen, the PDF and the print)
 // ---------------------------------------------------------------------------
+// a row value is money, or { pct: 12.3 } for a percentage (v100.8)
+export const fv = (v, RS) => v != null && typeof v === 'object' && 'pct' in v ? (v.pct == null ? '-' : `${Number(v.pct).toFixed(2)}%`) : RS(v);
 export function reportRows(d, RS = RSPDF) {
   const s = d.sales || {}, x = d.expenses || {}, c = d.cash || {}, a = d.additional || {};
   const rp = c.received_parts || {}, ep = c.expenses_parts || {};
@@ -41,6 +42,7 @@ export function reportRows(d, RS = RSPDF) {
   const closing = c.counted?.amount != null ? num(c.counted.amount) : c.expected;
   const parts = list => list.filter(([, v]) => num(v)).map(([l, v]) => `${l} ${RS(v)}`).join(' · ');
   const mvParts = (c.movements || []).filter(m => m.status === 'posted').map(m => `${m.label} ${RS(m.amount)}`).join(' · ');
+  const pf = d.profit && d.profit.visible ? d.profit : null;   // Admin only (shows purchase cost)
   return [
     { n: 1, title: 'DAILY SALES', link: ['sales.html', 'Sales'], rows: [
       ['Cash Sales', s.cash], ['UPI Sales', s.upi, num(s.upi) ? 'incl. wallet' : ''], ['Card Sales', s.card], ['Credit Sales', s.credit],
@@ -68,11 +70,12 @@ export function reportRows(d, RS = RSPDF) {
       ['Medicine Purchase Today', a.purchases, num(a.purchase_bills) ? `${a.purchase_bills} bill${num(a.purchase_bills) === 1 ? '' : 's'} paid` : ''],
       ['Customer Credit Given', a.credit_given], ['Customer Credit Received', a.credit_received],
       ['Returns / Refunds', a.returns, num(a.return_count) ? `${a.return_count} return${num(a.return_count) === 1 ? '' : 's'}` : '']] },
-    { n: 5, title: 'DAILY GROSS PROFIT', rows: [
-      ['Gross Profit (before expenses)', d.dailyProfit?.profit ?? null, d.dailyProfit ? `Ex-GST sales less FIFO cost; expenses are not deducted.${d.dailyProfit.unknownLines ? ` WARNING: ${d.dailyProfit.unknownLines} sold line${d.dailyProfit.unknownLines === 1 ? ' has' : 's have'} unknown FIFO cost; profit may be overstated.` : ''}` : (d.dailyProfitError || 'Available to administrators only.')],
-      ['Gross Profit Margin', d.dailyProfit?.marginPct ?? null, 'Gross profit ÷ ex-GST sales.', 'percent']
-    ] },
-    { n: 6, title: 'DAILY SUMMARY', rows: [['Total Sales', d.summary?.sales], ['Total Expenses', d.summary?.expenses]],
+    ...(pf ? [{ n: 5, title: 'DAILY PROFIT', link: ['reports.html', 'Reports'], rows: [
+      ['Sales without GST', pf.sales_ex, `${num(pf.bills)} bill${num(pf.bills) === 1 ? '' : 's'} · after bill discount`],
+      ['Cost of Medicines Sold', pf.cost, num(pf.unknown_lines) ? `FIFO purchase cost · ${pf.unknown_lines} line(s) without cost` : 'FIFO purchase cost'],
+      ['Profit Margin', { pct: pf.margin_pct }, 'profit ÷ sales without GST']],
+      total: ['Profit (before expenses)', pf.profit, 'sales without GST − cost · expenses not deducted'] }] : []),
+    { n: pf ? 6 : 5, title: 'DAILY SUMMARY', rows: [['Total Sales', d.summary?.sales], ['Total Expenses', d.summary?.expenses]],
       total: ['Net Cash Balance', d.summary?.net_cash, `closing cash in hand · sales − expenses = ${RS(num(d.summary?.sales) - num(d.summary?.expenses))}`] }
   ];
 }
@@ -119,10 +122,10 @@ export function dailyReportPdf(JsPDF, d, { shop = {}, logo = null, remarks = '',
     doc.setFillColor(...G); doc.circle(x0 + 4.6, y + 3.6, 2.7, 'F');
     y += 5; T(String(sec.n), x0 + 4.6, { a: 'center', b: 1, s: 8.5, c: [255, 255, 255] });
     T(sec.title, x0 + 9.6, { b: 1, s: 10, c: G }); y += 6.4;
-    for (const [label, val, sub, kind] of sec.rows) {
+    for (const [label, val, sub] of sec.rows) {
       font(0, 9.5); const lw = doc.getTextWidth(label);
       T(label, x0 + 2.5, { s: 9.5 });
-      const v = val == null ? '-' : kind === 'percent' ? `${R(val)}%` : RS(val); font(1, 9.5); const vw = doc.getTextWidth(v);
+      const v = val == null ? '-' : fv(val, RS); font(1, 9.5); const vw = doc.getTextWidth(v);
       leader(x0 + 3.5 + lw, x1 - 2.5 - vw - 1.5);
       T(v, x1 - 2, { a: 'right', b: 1, s: 9.5 });
       if (sub) for (const l of subLines(sub, x1 - x0 - 8)) { y += 3.3; T(l, x0 + 5, { s: 7.2, c: MUTE }); }
@@ -131,7 +134,7 @@ export function dailyReportPdf(JsPDF, d, { shop = {}, logo = null, remarks = '',
     if (sec.total) {
       const [label, val, sub] = sec.total;
       doc.setDrawColor(...G); doc.setLineWidth(0.35); doc.line(x0 + 1.5, y - 3.5, x1 - 1, y - 3.5);
-      T(label, x0 + 2.5, { b: 1, s: 10.5 }); T(val == null ? '-' : RS(val), x1 - 2, { a: 'right', b: 1, s: 10.5, c: sec.n === 6 ? G : INK });
+      T(label, x0 + 2.5, { b: 1, s: 10.5 }); T(val == null ? '-' : fv(val, RS), x1 - 2, { a: 'right', b: 1, s: 10.5, c: sec.title === 'DAILY SUMMARY' || sec.title === 'DAILY PROFIT' ? G : INK });
       if (sub) for (const l of subLines(sub, x1 - x0 - 8)) { y += 3.4; T(l, x0 + 5, { s: 7.2, c: MUTE }); }
       y += 6;
     }
@@ -141,10 +144,9 @@ export function dailyReportPdf(JsPDF, d, { shop = {}, logo = null, remarks = '',
   y = top; section(secs[0], M, MID - GAP); y += 2; const yl = section(secs[1], M, MID - GAP);
   y = top; section(secs[2], MID + GAP, X2); y += 2; const yr = section(secs[3], MID + GAP, X2);
   y = Math.max(yl, yr) + 2;
-  const finalTop = y;
-  section(secs[4], M, MID - GAP); const profitBottom = y;
-  y = finalTop; section(secs[5], MID + GAP, X2);
-  y = Math.max(profitBottom, y) + 2;
+  if (secs.length > 5) { y = Math.max(yl, yr) + 2; const ytop = y; section(secs[4], M, MID - GAP); const ya = y; y = ytop; section(secs[5], MID + GAP, X2); y = Math.max(ya, y); }   // profit beside the summary
+  else section(secs[4], M, X2);
+  y += 2;
   // remarks + prepared by
   y += 1;
   T('Remarks:', M, { b: 1, s: 10.5 }); y += 1.8;
@@ -210,7 +212,7 @@ export async function downloadDailyReportPdf(sb, d, opts = {}) {
 // ---------------------------------------------------------------------------
 function printHTML(d, { remarks, preparedBy }) {
   const secs = reportRows(d, INR);
-  const row = ([l, v, sub, kind], b = false) => `<tr class="${b ? 'tot' : ''}"><td>${e(l)}${sub ? `<small>${e(sub)}</small>` : ''}</td><td>${v == null ? '—' : e(kind === 'percent' ? `${R(v)}%` : INR(v))}</td></tr>`;
+  const row = ([l, v, sub], b = false) => `<tr class="${b ? 'tot' : ''}"><td>${e(l)}${sub ? `<small>${e(sub)}</small>` : ''}</td><td>${v == null ? '—' : e(fv(v, INR))}</td></tr>`;
   return `<!doctype html><html><head><meta charset="utf-8"><title>Daily Report ${e(d.date)}</title><style>
     @page{size:A4;margin:14mm}body{font:12px/1.35 Arial,Helvetica,sans-serif;color:#10213d}
     h1{margin:0;text-align:center;font-size:18px;color:#12801f}h2{margin:4px 0 10px;text-align:center;background:#12801f;color:#fff;padding:6px;border-radius:6px;font-size:14px}
@@ -254,9 +256,7 @@ function css() {
   .drp-r{display:flex;gap:10px;align-items:baseline;padding:5px 0;border-bottom:1px dashed #e3e8ef}
   .drp-r span{min-width:0}.drp-r span small{display:block;color:#66748a;font-size:.74rem;font-weight:500}
   .drp-r b{margin-left:auto;white-space:nowrap;font-size:.98rem}
-    .drp-r.tot{border-bottom:0;border-top:2px solid #12a01b;margin-top:4px;padding-top:7px}.drp-r.tot b,.drp-r.tot span{font-weight:800;font-size:1.04rem}
-    .drp-sec.profit{border-color:#bfe5c4;background:#fbfffb}.drp-sec.profit h4{color:#0b7a14}.drp-sec.profit .drp-r:first-of-type small{color:#8a5a00;font-weight:700}
-    .drp-sec.profit .drp-r:last-of-type b{color:#0b7a14}
+  .drp-r.tot{border-bottom:0;border-top:2px solid #12a01b;margin-top:4px;padding-top:7px}.drp-r.tot b,.drp-r.tot span{font-weight:800;font-size:1.04rem}
   .drp-r.na b{color:#98a2b3}.drp-sec.sum{background:#f0faf1;border-color:#bfe5c4}.drp-sec.sum .drp-r.tot b{color:#12801f;font-size:1.2rem}
   .drp-notes{display:grid;grid-template-columns:2fr 1fr;gap:12px;align-items:start}
   .drp-notes label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;font-weight:700;color:#344054}
@@ -304,8 +304,8 @@ export async function openDailyReport({ sb, prof, date = todayIST() } = {}) {
     return true;
   };
   const sec = (s, cls = '') => `<section class="drp-sec ${cls}" data-sec="${s.n}"><h4><b>${s.n}</b>${e(s.title)}${s.link ? `<a href="${s.link[0]}" target="_blank" rel="noopener">${e(s.link[1])} ↗</a>` : ''}${s.n === 2 && admin ? '<button type="button" data-heads>Report lines</button>' : ''}</h4>
-    ${s.rows.map(([l, v, sub, kind]) => `<div class="drp-r${v == null ? ' na' : ''}"><span>${e(l)}${sub ? `<small>${e(sub)}</small>` : ''}</span><b>${v == null ? '—' : kind === 'percent' ? `${R(v)}%` : INR(v)}</b></div>`).join('')}
-    ${s.total ? `<div class="drp-r tot"><span>${e(s.total[0])}${s.total[2] ? `<small>${e(s.total[2])}</small>` : ''}</span><b data-total="${s.n}">${s.total[1] == null ? '—' : INR(s.total[1])}</b></div>` : ''}
+    ${s.rows.map(([l, v, sub]) => `<div class="drp-r${v == null ? ' na' : ''}"><span>${e(l)}${sub ? `<small>${e(sub)}</small>` : ''}</span><b>${v == null ? '—' : fv(v, INR)}</b></div>`).join('')}
+    ${s.total ? `<div class="drp-r tot"><span>${e(s.total[0])}${s.total[2] ? `<small>${e(s.total[2])}</small>` : ''}</span><b data-total="${s.n}">${s.total[1] == null ? '—' : fv(s.total[1], INR)}</b></div>` : ''}
     ${s.n === 3 ? '<div data-cash-moves></div>' : ''}${s.n === 2 ? '<div data-heads-panel></div>' : ''}</section>`;
 
   const headsPanel = async () => {
@@ -324,7 +324,7 @@ export async function openDailyReport({ sb, prof, date = todayIST() } = {}) {
     q('[data-body]').innerHTML = `
       ${warn.length ? `<div class="drp-warn">${warn.map(e).join('<br>')}</div>` : ''}
       <div class="drp-grid">${sec(secs[0])}${sec(secs[1])}${sec(secs[2])}${sec(secs[3])}</div>
-      <div class="drp-grid drp-final-grid">${sec(secs[4], 'profit')}${sec(secs[5], 'sum')}</div>
+      ${sec(secs[4], 'sum')}
       <section class="drp-sec"><h4><b>📝</b>REMARKS &amp; SIGN-OFF</h4>
         <div class="drp-notes"><label>Remarks<textarea data-remarks maxlength="1000" placeholder="Anything to note for this day — e.g. power cut 2–3 pm, ₹500 kept in the safe">${e(rep.remarks || '')}</textarea></label>
         <div style="display:grid;gap:8px"><label>Report prepared by<input data-by maxlength="80" value="${e(rep.prepared_by || data.me || prof?.full_name || '')}"></label>
@@ -340,15 +340,10 @@ export async function openDailyReport({ sb, prof, date = todayIST() } = {}) {
     if (!keepScroll) q('[data-body]').innerHTML = '<p class="drp-load">Loading…</p>';
     q('[data-pdf]').disabled = true; q('[data-print]').disabled = true;
     q('[data-next]').disabled = day >= todayIST();
-    const [{ data: d, error }, profitResult] = await Promise.all([
-      sb.rpc('daily_report', { p_date: day }),
-      admin ? sb.rpc('day_bills_profit', { p_date: day }) : Promise.resolve({ data: null, error: null })
-    ]);
+    const { data: d, error } = await sb.rpc('daily_report', { p_date: day });
     if (error) { q('[data-body]').innerHTML = `<p class="drp-msg bad" style="padding:20px">${e(nice(error))}</p>`; return; }
-    if (admin && !profitResult.error) d.dailyProfit = aggregateDailyProfit(profitResult.data);
-    else if (admin) d.dailyProfitError = /day_bills_profit|does not exist|schema cache|Could not find/i.test(String(profitResult.error?.message || ''))
-      ? 'Profit RPC unavailable — ask the admin to apply migration 0057_day_bills_profit.sql.'
-      : 'Profit could not be loaded for this report.';
+    // v100.8: profit and margin (Admin only; a missing 0063 simply leaves the section out)
+    try { const pr = await sb.rpc('daily_profit', { p_date: day }); d.profit = pr.error ? null : pr.data; } catch { d.profit = null; }
     data = d; render();
     if (keepScroll) q('[data-body]').scrollTop = top;
   };

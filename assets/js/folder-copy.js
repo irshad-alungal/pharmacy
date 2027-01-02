@@ -14,14 +14,15 @@
 // them). After the app restarts, Chrome may ask once more for permission to the folder: a small
 // bar appears with "Allow".
 
-import { sb } from './supabase-client.js?v=100.8.0';
+import { sb } from './supabase-client.js?v=100.7.0';
+import { isDesktop, desktopRoot, desktopChoose, desktopClear } from './desktop-folder.js?v=100.7.0';
 
 const SET_KEY = 'pp_folder_copy_v1', STATUS_KEY = 'pp_folder_copy_status_v1';
 const DIR_NAME = 'PALLIKKAL_PHARMACY_DATA';
 const PART_ROWS = 25000, PAGE = 2000, OVERLAP_MS = 2 * 60 * 1000;
 export const FC_DEFAULTS = { enabled: true, everyMin: 30, fullEveryDays: 7 };
 
-export const folderSupported = () => typeof window !== 'undefined' && ('showDirectoryPicker' in window || isTestOpfs());
+export const folderSupported = () => typeof window !== 'undefined' && (isDesktop() || 'showDirectoryPicker' in window || isTestOpfs());
 const isTestOpfs = () => { try { return localStorage.getItem('pp_fc_test_opfs') === '1'; } catch { return false; } };
 
 export function getFcSettings() { try { return { ...FC_DEFAULTS, ...JSON.parse(localStorage.getItem(SET_KEY) || '{}') }; } catch { return { ...FC_DEFAULTS }; } }
@@ -41,10 +42,17 @@ async function kvGet(k) { try { const db = await kv(); return await new Promise(
 async function kvSet(k, v) { const db = await kv(); await new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); if (v == null) t.objectStore('kv').delete(k); else t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
 
 export async function getFolder() {
+  if (isDesktop()) return desktopRoot();             // v100.8: Windows app — its own folder access (never asks again after a restart)
   if (isTestOpfs()) return navigator.storage.getDirectory();
   return kvGet('folder');
 }
 export async function chooseFolder() {
+  if (isDesktop()) {
+    const r = await desktopChoose('primary');
+    if (!r) throw new Error('No folder was chosen.');
+    setStatus({ folderName: r.name, needsPermission: false, lastFull: null, since: null, error: null });
+    return r.handle;
+  }
   if (isTestOpfs()) { const t = await navigator.storage.getDirectory(); setStatus({ folderName: 'app storage', needsPermission: false, lastFull: null, since: null, error: null }); return t; }
   const h = await window.showDirectoryPicker({ id: 'pp-folder-copy', mode: 'readwrite', startIn: 'documents' });
   if ((await h.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error('Permission to write to the folder was not given.');
@@ -52,7 +60,7 @@ export async function chooseFolder() {
   setStatus({ folderName: h.name, needsPermission: false, lastFull: null, since: null, error: null });
   return h;
 }
-export async function forgetFolder() { await kvSet('folder', null); setStatus({ folderName: null, since: null, lastFull: null, needsPermission: false }); }
+export async function forgetFolder() { if (isDesktop()) await desktopClear('primary'); await kvSet('folder', null); setStatus({ folderName: null, since: null, lastFull: null, needsPermission: false }); }
 export async function folderPermission(ask = false) {
   const h = await getFolder(); if (!h) return 'none';
   if (!h.queryPermission) return 'granted';

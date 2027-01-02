@@ -6,7 +6,7 @@
 const ADMIN_ROLES = ['super_admin', 'admin', 'admin_staff'];
 
 const ALL_PAGES = [
-  'dashboard', 'billing', 'delivery', 'medicines', 'inventory', 'purchases',
+  'dashboard', 'billing', 'delivery', 'medicines', 'inventory', 'purchases', 'order',
   'distributors', 'customers', 'sales', 'returns', 'dc-notes', 'expenses', 'finance',
   'reports', 'whatsapp', 'notes', 'staff', 'documents', 'settings', 'audit-logs'
 ];

@@ -11,9 +11,8 @@
 // Supabase stays the only real database. Adding a medicine to the bill still reserves stock on the
 // server (FEFO allocator), so a stock figure that is a few seconds old can never oversell.
 
-import { sb } from './supabase-client.js?v=100.8.0';
-import { getSyncSettings } from './device-sync.js?v=100.8.0';
-import { prioritizeInStock } from './stock-priority.js?v=100.8.0';
+import { sb } from './supabase-client.js?v=100.7.0';
+import { getSyncSettings } from './device-sync.js?v=100.7.0';
 
 // how often to look for changes: Settings → This Computer · Sync (20 s by default)
 const FULL_MS = 6 * 3600 * 1000;    // full reload after 6 hours
@@ -164,10 +163,10 @@ export function createCatalog({ userId, branchId, onChange, auto = true } = {}) 
         const rk = bc ? 0 : (n && k.nameN.startsWith(n)) ? 1 : (inName && w0 && w0.test(k.lower)) ? 2 : inName ? 3 : (inBrand || inGen) ? 4 : 5;
         list.push([rk, k.lower, m]);
       }
-      list.sort((a, b) => Number(stockOf(b[2].id, today) > 0) - Number(stockOf(a[2].id, today) > 0)
-        || a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
-      list = list.slice(0, limit).map(x => ({ ...x[2] }));
+      list.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
+      list = list.slice(0, Math.max(limit * 4, 40)).map(x => ({ ...x[2] }));   // v100.8: a wider net, so in-stock medicines are not pushed out by out-of-stock ones
     }
+    let hadBatch = false;
     // batch numbers: "XC1", "xc-1", "x c 1" find batch XC-1
     if (n.length >= 2) {
       const found = [];
@@ -179,13 +178,13 @@ export function createCatalog({ userId, branchId, onChange, auto = true } = {}) 
           usable: !b.quarantined && b.stock_status === 'active' && String(b.expiry || '') > today } }));
         const exact = rows.filter(r => norm(r.batch_hit.batch_no) === n);
         const rest = rows.filter(r => !exact.includes(r));
-        list = [...exact, ...list, ...rest].slice(0, 20);
+        list = [...exact, ...list, ...rest]; hadBatch = true;
       }
     }
     list.forEach(m => { m.available_stock = stockOf(m.id, today); });
-    // Keep unavailable products at the end after any batch hits have been added.
-    list = prioritizeInStock(list);
-    return list;
+    // v100.8: medicines that can be sold come first (best match first inside each group); out-of-stock ones only after them
+    const sellable = m => m.available_stock > 0 || !!m.batch_hit;
+    return [...list.filter(sellable), ...list.filter(m => !sellable(m))].slice(0, hadBatch ? 20 : limit);
   }
 
   // After a bill: stock changed on the server — fetch the changes now rather than in 20 s.

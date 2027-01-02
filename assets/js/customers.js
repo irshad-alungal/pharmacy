@@ -2,15 +2,15 @@
 // Customer master (ID, phone with call/WhatsApp, email, address, age, gender, birthday, notes,
 // WhatsApp consent, credit limit, active), purchase statistics (customer_stats, 0025),
 // loyalty membership, credit receipts, bills with doctor's sheets, import/export.
-import { sb } from './supabase-client.js?v=100.8.0';
-import { instantLoad } from './instant-cache.js?v=100.8.0';
-import { mountShell } from './navigation.js?v=100.8.0';
-import { esc, inr } from './utils.js?v=100.8.0';
-import { nul, friendly } from './ui.js?v=100.8.0';
-import { showInvoice } from './invoice.js?v=100.8.0';
-import { openFile } from './global-ui.js?v=100.8.0';
-import { setNotifications } from './brand-shell.js?v=100.8.0';
-import { searchBox, mountGlobalSearch } from './global-search.js?v=100.8.0';
+import { sb } from './supabase-client.js?v=100.7.0';
+import { instantLoad } from './instant-cache.js?v=100.7.0';
+import { mountShell } from './navigation.js?v=100.7.0';
+import { esc, inr } from './utils.js?v=100.7.0';
+import { nul, friendly } from './ui.js?v=100.7.0';
+import { showInvoice } from './invoice.js?v=100.7.0';
+import { openFile } from './global-ui.js?v=100.7.0';
+import { setNotifications } from './brand-shell.js?v=100.7.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.7.0';
 
 const prof = await mountShell('customers', 'Customers', { layout: 'brand' });
 if (!prof) throw new Error('Unable to load user profile.');
@@ -446,33 +446,9 @@ async function creditStatus(c) {
   const limit = num(c.credit_limit), used = num(outstanding);
   note(`${c.name}: Credit limit ₹${limit.toFixed(2)} · Outstanding ₹${used.toFixed(2)} · Available ₹${Math.max(0, limit - used).toFixed(2)}`);
 }
-// In-page input box: the desktop app does not support the browser prompt() pop-up.
-function askCreditLimit(c) {
-  return new Promise(done => {
-    const d = document.createElement('dialog');
-    d.className = 'pos-dialog';
-    d.style.cssText = 'padding:20px;width:min(420px,92vw)';
-    d.innerHTML = `<form method="dialog">
-      <h3 style="margin:0 0 12px">Set credit limit (₹)</h3>
-      <p data-name style="margin:0 0 8px"></p>
-      <input type="number" min="0" step="0.01" required style="width:100%;box-sizing:border-box;padding:10px">
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
-        <button type="button" class="pos-btn" data-no>Close</button>
-        <button type="submit" class="pos-btn" value="save">Save limit</button>
-      </div></form>`;
-    d.querySelector('[data-name]').textContent = c.name;
-    const input = d.querySelector('input');
-    input.value = String(c.credit_limit || 0);
-    d.querySelector('[data-no]').onclick = () => d.close();
-    d.onclose = () => { const v = d.returnValue === 'save' ? input.value : null; d.remove(); done(v); };
-    document.body.append(d);
-    d.showModal();
-    input.select();
-  });
-}
 async function editLimit(c) {
   if (!isAdmin) return note('Only administrators can edit credit limits.', true);
-  const value = await askCreditLimit(c);
+  const value = prompt(`Set credit limit for ${c.name} (₹):`, String(c.credit_limit || 0));
   if (value === null) return;
   const limit = Number(value);
   if (!Number.isFinite(limit) || limit < 0) return note('Enter a valid non-negative credit limit.', true);

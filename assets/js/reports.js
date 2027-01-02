@@ -5,18 +5,18 @@
 // selling medicines, stock valuation). Report Overview for the selected range vs the previous range
 // of the same length, Sales Trend, Sales by Category, Key Insights, Recent Reports (who generated
 // what — 0029 report_runs, re-run / download any time) and Quick Reports. PDF / Excel / CSV / print.
-import { sb } from './supabase-client.js?v=100.8.0';
-import { instantLoad } from './instant-cache.js?v=100.8.0';
-import { mountShell } from './navigation.js?v=100.8.0';
-import { openDailyReport } from './daily-report.js?v=100.8.0';
-import { esc } from './utils.js?v=100.8.0';
-import { friendly } from './ui.js?v=100.8.0';
-import { printHTML } from './invoice.js?v=100.8.0';
-import { setNotifications } from './brand-shell.js?v=100.8.0';
-import { searchBox, mountGlobalSearch } from './global-search.js?v=100.8.0';
-import { REPORTS } from './report-defs.js?v=100.8.0';
-import { fmt, fmtDate, totalsOf, downloadPdf, downloadXlsx, addSheet, pdfSection, loadExcelJS, saveFile } from './export.js?v=100.8.0';
-import { mountPeriodBar, firstDataDay, fetchInPieces } from './period-bar.js?v=100.8.0';
+import { sb } from './supabase-client.js?v=100.7.0';
+import { instantLoad } from './instant-cache.js?v=100.7.0';
+import { mountShell } from './navigation.js?v=100.7.0';
+import { openDailyReport } from './daily-report.js?v=100.7.0';
+import { esc } from './utils.js?v=100.7.0';
+import { friendly } from './ui.js?v=100.7.0';
+import { printHTML } from './invoice.js?v=100.7.0';
+import { setNotifications } from './brand-shell.js?v=100.7.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.7.0';
+import { REPORTS } from './report-defs.js?v=100.7.0';
+import { fmt, fmtDate, totalsOf, downloadPdf, downloadXlsx, addSheet, pdfSection, loadExcelJS, saveFile } from './export.js?v=100.7.0';
+import { mountPeriodBar, firstDataDay, fetchInPieces } from './period-bar.js?v=100.7.0';
 
 const prof = await mountShell('reports', 'Reports', { layout: 'brand' });
 const $ = id => document.getElementById(id);

@@ -3,7 +3,7 @@
 // map, English / Malayalam. Content comes from Settings → Website (migration 0035).
 // Without 0035 the page still works with the built-in defaults and the counter's
 // Open / Closed switch (public_shop_is_open, 0016).
-import { sb } from './supabase-client.js?v=100.8.0';
+import { sb } from './supabase-client.js?v=100.7.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -28,12 +28,6 @@ const TR = {
     hl2: 'Home Delivery', minPurchase: 'Minimum purchase', knowMore: 'Know More', deliveryOff: 'Home delivery is paused right now. Please visit the store or call us.',
     hl3: 'Prescription Refill', hl3t: "Send a photo of your prescription and we'll keep your medicines ready.", uploadRx: 'Upload Prescription',
     hl4: 'Health Essentials', hl4t: 'Vitamins, supplements, baby care, first aid and personal care.', exploreProducts: 'Explore Products',
-    catKicker: 'More for everyday wellbeing', catTitleText: 'Explore pharmacy and personal-care categories',
-    catIntro: 'Ask our team about current availability, suitable options and local delivery before placing an order.',
-    catCosmetics: 'Cosmetics & Personal Care', catCosmeticsText: 'Everyday skin, hair, oral-care and hygiene essentials. Ask us about brands and current stock.',
-    catMotherBaby: 'Mother & Baby Care', catMotherBabyText: 'Browse or enquire about mother-care and baby-care essentials, with pharmacist guidance when needed.',
-    catSupplements: 'Supplements & Nutrition', catSupplementsText: 'Vitamins and nutrition products for everyday wellness. Consult a healthcare professional for personal advice.',
-    catServiceNote: 'Serving Pallikkal and nearby Malappuram communities. Customers in Kozhikode and across Kerala are welcome to call or WhatsApp us to confirm stock and delivery eligibility; delivery depends on the configured local service area.',
     stockTitle: 'Is your medicine available?', stockText: 'Type at least 3 letters of the medicine name to check if we have it in stock.',
     stockNote: 'Availability is for guidance only. Prescription medicines are given only against a valid prescription.',
     tryLbl: 'Try:', askT: "Can't find your medicine?", askS: 'Our pharmacist can arrange it — usually within a day.', askBtn: 'Ask the pharmacist', askMsg: 'Hello, I am looking for this medicine: ',
@@ -87,12 +81,6 @@ const TR = {
     hl2: 'ഹോം ഡെലിവറി', minPurchase: 'കുറഞ്ഞ വാങ്ങൽ', knowMore: 'കൂടുതൽ അറിയുക', deliveryOff: 'ഹോം ഡെലിവറി ഇപ്പോൾ ലഭ്യമല്ല. സ്റ്റോർ സന്ദർശിക്കുകയോ വിളിക്കുകയോ ചെയ്യുക.',
     hl3: 'പ്രിസ്ക്രിപ്ഷൻ റീഫിൽ', hl3t: 'പ്രിസ്ക്രിപ്ഷന്റെ ഫോട്ടോ അയയ്ക്കൂ, മരുന്നുകൾ ഞങ്ങൾ തയ്യാറാക്കി വയ്ക്കാം.', uploadRx: 'പ്രിസ്ക്രിപ്ഷൻ അയയ്ക്കുക',
     hl4: 'ആരോഗ്യ ആവശ്യങ്ങൾ', hl4t: 'വിറ്റാമിനുകൾ, സപ്ലിമെന്റുകൾ, ശിശു പരിചരണം, പ്രഥമശുശ്രൂഷ, വ്യക്തിഗത പരിചരണം.', exploreProducts: 'ഉൽപ്പന്നങ്ങൾ കാണുക',
-    catKicker: 'ദൈനംദിന ക്ഷേമത്തിന് കൂടുതൽ', catTitleText: 'ഫാർമസി, വ്യക്തിഗത പരിചരണ വിഭാഗങ്ങൾ കാണുക',
-    catIntro: 'ഓർഡറിന് മുമ്പ് ലഭ്യത, അനുയോജ്യമായ ഉൽപ്പന്നങ്ങൾ, പ്രാദേശിക ഡെലിവറി എന്നിവയെക്കുറിച്ച് ഞങ്ങളോട് ചോദിക്കൂ.',
-    catCosmetics: 'സൗന്ദര്യവർധകവും വ്യക്തിഗത പരിചരണവും', catCosmeticsText: 'ചർമ്മം, മുടി, ദന്ത, ശുചിത്വ ആവശ്യങ്ങൾക്കുള്ള ഉൽപ്പന്നങ്ങൾ. ബ്രാൻഡുകളും സ്റ്റോക്കും ചോദിക്കൂ.',
-    catMotherBaby: 'അമ്മയ്ക്കും കുഞ്ഞിനും പരിചരണം', catMotherBabyText: 'അമ്മ-ശിശു പരിചരണ ആവശ്യങ്ങൾക്കായി അന്വേഷിക്കൂ; ആവശ്യമെങ്കിൽ ഫാർമസിസ്റ്റിന്റെ മാർഗനിർദേശം തേടാം.',
-    catSupplements: 'സപ്ലിമെന്റുകളും പോഷകാഹാരവും', catSupplementsText: 'ദൈനംദിന ക്ഷേമത്തിനുള്ള വിറ്റാമിനുകളും പോഷക ഉൽപ്പന്നങ്ങളും. വ്യക്തിഗത ഉപദേശത്തിന് ആരോഗ്യ വിദഗ്ധനെ സമീപിക്കുക.',
-    catServiceNote: 'പള്ളിക്കലിലും സമീപ പ്രദേശങ്ങളിലുമുള്ള ഉപഭോക്താക്കൾക്ക് സേവനം. കോഴിക്കോട് ഉൾപ്പെടെ കേരളത്തിന്റെ മറ്റു ഭാഗങ്ങളിൽ നിന്നുള്ളവർ സ്റ്റോക്കും ഡെലിവറി സാധ്യതയും അറിയാൻ വിളിക്കുകയോ വാട്സാപ്പ് ചെയ്യുകയോ ചെയ്യുക; ഡെലിവറി നിശ്ചയിച്ച പ്രാദേശിക പരിധിക്ക് വിധേയമാണ്.',
     stockTitle: 'നിങ്ങളുടെ മരുന്ന് ലഭ്യമാണോ?', stockText: 'സ്റ്റോക്കുണ്ടോ എന്നറിയാൻ മരുന്നിന്റെ പേരിന്റെ കുറഞ്ഞത് 3 അക്ഷരങ്ങൾ ടൈപ്പ് ചെയ്യുക.',
     stockNote: 'ലഭ്യത ഒരു സൂചന മാത്രമാണ്. കുറിപ്പടി മരുന്നുകൾ സാധുവായ പ്രിസ്ക്രിപ്ഷൻ ഉണ്ടെങ്കിൽ മാത്രം.',
     tryLbl: 'ഉദാ:', askT: 'മരുന്ന് കണ്ടെത്തിയില്ലേ?', askS: 'ഫാർമസിസ്റ്റ് എത്തിച്ചുതരും — സാധാരണ ഒരു ദിവസത്തിനകം.', askBtn: 'ഫാർമസിസ്റ്റിനോട് ചോദിക്കൂ', askMsg: 'നമസ്കാരം, എനിക്ക് ഈ മരുന്ന് വേണം: ',
@@ -250,7 +238,7 @@ const ACTS = {
   offers() {
     const O = SITE.offers || [];
     openDlg(T('offersT'), O.length ? O.map(o => `<div class="s-offer"><i>${esc(o.tag || '%')}</i><div><b>${esc(o.title)}</b>${o.text ? `<div>${esc(o.text)}</div>` : ''}
-      <small>${o.valid_till ? `${T('validTill')} ${new Date(o.valid_till + 'T00:00:00').toLocaleDateString(lang === 'ml' ? 'ml-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : T('ongoing')}</small></div></div>`).join('')
+      <small>${o.valid_till ? `${T('validTill')} ${new Date(o.valid_till + 'T00:00:00Z').toLocaleDateString(lang === 'ml' ? 'ml-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}` : T('ongoing')}</small></div></div>`).join('')
       : `<div class="s-empty">${icon('tag', 'ic')}<p>${T('noOffers')}</p></div>`, [btn(T('orderOnline'), 'order', 'btn-green', 'bag')]);
   },
   delivery() {

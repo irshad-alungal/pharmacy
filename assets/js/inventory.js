@@ -2,14 +2,14 @@
 // Batch stock, value, movements, expiry and reorder in one place. Every change
 // goes through the existing stock RPCs (adjust_stock, physical_count,
 // set_quarantine, set_batch_stock_status, opening stock) or stock_transfer (0023).
-import { sb } from './supabase-client.js?v=100.8.0';
-import { instantLoad } from './instant-cache.js?v=100.8.0';
-import { mountShell } from './navigation.js?v=100.8.0';
-import { esc, inr } from './utils.js?v=100.8.0';
-import { friendly } from './ui.js?v=100.8.0';
-import { mountInitialStock } from './initial-stock.js?v=100.8.0';
-import { setNotifications } from './brand-shell.js?v=100.8.0';
-import { searchBox, mountGlobalSearch } from './global-search.js?v=100.8.0';
+import { sb } from './supabase-client.js?v=100.7.0';
+import { instantLoad } from './instant-cache.js?v=100.7.0';
+import { mountShell } from './navigation.js?v=100.7.0';
+import { esc, inr } from './utils.js?v=100.7.0';
+import { friendly } from './ui.js?v=100.7.0';
+import { mountInitialStock } from './initial-stock.js?v=100.7.0';
+import { setNotifications } from './brand-shell.js?v=100.7.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.7.0';
 
 const prof = await mountShell('inventory', 'Inventory', { layout: 'brand' });
 const $ = id => document.getElementById(id);

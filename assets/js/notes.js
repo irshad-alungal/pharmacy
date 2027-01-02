@@ -4,15 +4,15 @@
 //   Reminders (with a due date) and quick Notes (can be pinned).
 // Board grouped by due date: Pinned · Overdue · Today · Tomorrow · This week · Later · No due date.
 // Shortage list: open requests grouped by medicine, printable for ordering.
-import { sb } from './supabase-client.js?v=100.8.0';
-import { mountShell } from './navigation.js?v=100.8.0';
-import { esc } from './utils.js?v=100.8.0';
-import { searchBox, mountGlobalSearch } from './global-search.js?v=100.8.0';
-import { refreshNotesBadge, setNotifications } from './brand-shell.js?v=100.8.0';
-import { openNoteForm, KIND, todayIST, addDays, noteError } from './note-form.js?v=100.8.0';
-import { PRINT_CSS, printDoc } from './invoice.js?v=100.8.0';
-import { fmtDateWith, cachedSettings } from './app-settings.js?v=100.8.0';
-import { registerLive } from './live-updates.js?v=100.8.0';
+import { sb } from './supabase-client.js?v=100.7.0';
+import { mountShell } from './navigation.js?v=100.7.0';
+import { esc } from './utils.js?v=100.7.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.7.0';
+import { refreshNotesBadge, setNotifications } from './brand-shell.js?v=100.7.0';
+import { openNoteForm, KIND, todayIST, addDays, noteError } from './note-form.js?v=100.7.0';
+import { PRINT_CSS, printDoc } from './invoice.js?v=100.7.0';
+import { fmtDateWith, cachedSettings } from './app-settings.js?v=100.7.0';
+import { registerLive } from './live-updates.js?v=100.7.0';
 
 const prof = await mountShell('notes', 'Notes', { layout: 'brand' });
 const $ = id => document.getElementById(id);

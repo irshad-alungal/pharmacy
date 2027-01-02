@@ -6,17 +6,17 @@
 // purchase_order_save/list/cancel, purchase_draft_save/list/delete, purchase_detail,
 // purchase_invoice_exists, purchase_returnable, process_purchase_return,
 // record_supplier_payment, register_purchase_document.
-import { sb } from './supabase-client.js?v=100.8.0';
-import { instantLoad } from './instant-cache.js?v=100.8.0';
-import { mountShell } from './navigation.js?v=100.8.0';
-import { esc, inr } from './utils.js?v=100.8.0';
-import { friendly, safeQ } from './ui.js?v=100.8.0';
-import { setNotifications } from './brand-shell.js?v=100.8.0';
-import { searchBox, mountGlobalSearch } from './global-search.js?v=100.8.0';
-import { attachSuggest, matchNames } from './suggest.js?v=100.8.0';
-import { openPurchaseEdit, EDIT_ICON } from './bill-edit.js?v=100.8.0';
-import { openImageViewer, openNewWindow } from './global-ui.js?v=100.8.0';
-import { mountPeriodBar } from './period-bar.js?v=100.8.0';
+import { sb } from './supabase-client.js?v=100.7.0';
+import { instantLoad } from './instant-cache.js?v=100.7.0';
+import { mountShell } from './navigation.js?v=100.7.0';
+import { esc, inr } from './utils.js?v=100.7.0';
+import { friendly, safeQ } from './ui.js?v=100.7.0';
+import { setNotifications } from './brand-shell.js?v=100.7.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.7.0';
+import { attachSuggest, matchNames } from './suggest.js?v=100.7.0';
+import { openPurchaseEdit, EDIT_ICON } from './bill-edit.js?v=100.7.0';
+import { openImageViewer, openNewWindow } from './global-ui.js?v=100.7.0';
+import { mountPeriodBar } from './period-bar.js?v=100.7.0';
 
 const prof = await mountShell('purchases', 'Purchases', { layout: 'brand' });
 const $ = id => document.getElementById(id);
@@ -84,7 +84,6 @@ const dists = allDists.filter(d => d.active !== false);
 const medicineMap = new Map();
 // Per-medicine purchase history used for batch suggestions and non-blocking mismatch notices.
 const batchHistoryMap = new Map();
-const batchHistoryFetchedAt = new Map();
 let purchaseRows = [];
 let draftRows = [];
 let orderRows = [];
@@ -113,7 +112,6 @@ $('view').innerHTML = `
       </div>
       ${isAdmin ? `<button type="button" class="pos-btn" id="returnBtn">${I.ret}<span><i class="pur-long">Purchase Return</i><i class="pur-short">Return</i></span></button>` : ''}
       ${isAdmin ? `<button type="button" class="pos-btn" id="syncExistingPurchases" title="Sync all posted purchase bills to Google Sheets">${I.share}<span>Sync Existing Bills</span></button>` : ''}
-      <button type="button" class="pos-btn" id="orderInsightsBtn" title="Search purchase sources and historical batch details">${I.search}<span>Order Insights</span></button>
       <button type="button" class="pos-btn" id="importBtn">${I.upload}<span>Import</span></button>
       <button type="button" class="pos-btn" id="exportBtn">${I.download}<span>Export</span></button>
     </div>
@@ -190,13 +188,6 @@ $('view').innerHTML = `
   </div>
 </div>
 <input id="attachFile" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple hidden>
-<dialog id="orderInsightsDlg" class="pos-dialog dl-dialog md-wide pur-dlg oi-dialog">
-  <button type="button" class="pos-icon-btn dl-x" data-oi-close aria-label="Close">${I.xs}</button>
-  <div class="oi-wrap"><header><div><h2>Order Insights</h2><p>Search a product to review branch purchase sources, batches and historical pricing.</p></div></header>
-    <label class="oi-search">${I.search}<input id="orderInsightsSearch" type="search" autocomplete="off" maxlength="80" placeholder="Type a medicine name, strength or barcode…" aria-label="Search products for sourcing details"></label>
-    <div id="orderInsightsResults" class="oi-results" role="region" aria-live="polite"><p class="oi-empty">Enter at least 2 characters to search.</p></div>
-  </div>
-</dialog>
 <dialog id="puDlg" class="pos-dialog dl-dialog md-wide pur-dlg"><button type="button" class="pos-icon-btn dl-x" data-close aria-label="Close">${I.xs}</button><div id="puPanel"></div></dialog>
 <div class="dl-toast" id="toast" role="status" aria-live="polite"></div>
 <dialog class="purchase-dialog pur-bill-dlg pb-dlg" id="purchaseDialog">
@@ -336,7 +327,7 @@ function makeItemRow(seed = {}, focus = false) {
   const discText = seed.disc_text != null ? String(seed.disc_text) : num(seed.sch_disc) > 0 ? String(seed.sch_disc) : num(seed.disc_pct) > 0 ? `${num(seed.disc_pct)}%` : num(seed.discount) > 0 ? String(seed.discount) : '';
   const cells = [
     ['#', '<span class="pb-n"></span>', 'c-n'],
-    ['Medicine *', `<input class="med-name" placeholder="Type medicine name…" autocomplete="off" value="${esc(seed.medicine_label || '')}"><small class="pb-medinfo"></small><button type="button" class="purchase-link create-med" hidden>+ Create “<span></span>”</button>`, 'c-med'],
+    ['Medicine *', `<input class="med-name" placeholder="Type medicine name…" autocomplete="off" value="${esc(seed.medicine_label || '')}"><small class="pb-medinfo"></small><small class="pb-ord" data-ord></small><button type="button" class="purchase-link create-med" hidden>+ Create “<span></span>”</button>`, 'c-med'],
     ['Pack', `<input class="pack" type="number" min="1" step="1" value="${seed.pack ?? 1}" title="Units in one pack (15'S = 15)">`, 'c-pack'],
     ['Batch *', `<input class="batch" placeholder="Batch" maxlength="40" value="${esc(seed.batch_no || '')}"><small class="pb-batch-alert"></small>`, 'c-batch'],
     ['Expiry *', `<input class="expiry" placeholder="MM/YY" maxlength="10" value="${esc(expShow(seed.expiry || ''))}" inputmode="numeric"><small class="pb-exp"></small><small class="pb-batch-alert" data-batch-field="expiry"></small>`, 'c-exp'],
@@ -392,6 +383,7 @@ function calcLine(tr) {
   const total = mode === 'inclusive' ? r2(entered) : r2(taxable + tax);
   const stockUnits = pack * (qty + free);
   tr.querySelector('.stock-units').textContent = String(stockUnits);
+  tr.dataset.netUnit = stockUnits > 0 && taxable > 0 ? String(taxable / stockUnits) : '';   // cost per unit without GST, after discount and free goods (for the Order hint)
   tr.querySelector('.billing-rate').textContent = fmt(mrp / pack);
   tr.querySelector('.line-taxable').textContent = fmt(taxable);
   tr.querySelector('.line-total').textContent = fmt(total);
@@ -460,13 +452,12 @@ async function searchMedicines(text) {
 
 async function loadBatchHistory(medicineId) {
   if (!medicineId) return [];
-  if (batchHistoryMap.has(medicineId) && Date.now() - (batchHistoryFetchedAt.get(medicineId) || 0) < 15000) return batchHistoryMap.get(medicineId);
+  if (batchHistoryMap.has(medicineId)) return batchHistoryMap.get(medicineId);
   // Reuse the branch-secured purchase-history RPC so we don't expose other branches' batches.
   const { data, error } = await sb.rpc('billing_purchase_history', { p_medicine: medicineId, p_batch: null });
   if (error) {
     console.warn('Could not load batch history for purchase suggestions:', error);
     batchHistoryMap.set(medicineId, []);
-    batchHistoryFetchedAt.set(medicineId, Date.now());
     return [];
   }
   const entries = Array.isArray(data?.entries) ? data.entries : [];
@@ -484,19 +475,7 @@ async function loadBatchHistory(medicineId) {
     qty_packs: Math.max(1, num(x.qty_packs) || 1)
   }));
   batchHistoryMap.set(medicineId, normalized);
-  batchHistoryFetchedAt.set(medicineId, Date.now());
   return normalized;
-}
-function purchaseSourceSummary(history) {
-  const rows = (history || []).filter(x => !x.cancelled);
-  if (isAdmin) {
-    const priced = rows.filter(x => Number(x.cost_unit) > 0 && x.distributor);
-    priced.sort((a, b) => Number(a.cost_unit) - Number(b.cost_unit));
-    const best = priced[0];
-    return best ? `Lowest recorded cost ${fmt(best.cost_unit)}/unit · ${best.distributor} (${dmy(best.bill_date)})` : '';
-  }
-  const recent = rows.find(x => x.distributor);
-  return recent ? `Last recorded supplier: ${recent.distributor} (${dmy(recent.bill_date)})` : '';
 }
 function batchEntriesFor(tr) {
   const list = batchHistoryMap.get(tr.dataset.medicineId) || [];
@@ -525,6 +504,42 @@ function applyExistingBatch(tr, entry) {
   tr.dataset.gstTouched = '1';
   updateBatchAlerts(tr);
   calcTotals();
+}
+// ---------------------------------------------------------------------------
+// v100.8 · ORDER hint under the medicine: best supplier, last supplier, stock and selling speed (Order section, migration 0064).
+// Admin only (it shows purchase costs). Information only — it never blocks the bill.
+// ---------------------------------------------------------------------------
+const orderBook = new Map();
+function loadOrderInsights(mid) {
+  if (!isAdmin || !mid) return Promise.resolve(null);
+  if (!orderBook.has(mid)) orderBook.set(mid, sb.rpc('order_insights', { p_medicine: mid, p_brief: true }).then(r => r.error ? null : r.data, () => null));
+  return orderBook.get(mid);
+}
+async function updateOrderHint(tr) {
+  const el = tr.querySelector('[data-ord]'), mid = tr.dataset.medicineId;
+  if (!el) return;
+  if (!mid || !isAdmin) { el.innerHTML = ''; return; }
+  const d = await loadOrderInsights(mid);
+  if (tr.dataset.medicineId !== mid) return;
+  if (!d) { el.innerHTML = ''; return; }
+  const sup = d.suppliers || [], st = d.stock || {}, sl = d.sales || {};
+  const perDay = Math.max(num(sl.qty_30) / 30, num(sl.qty_90) / 90), onHand = num(st.on_hand), left = perDay > 0 ? onHand / perDay : null;
+  const pack = Math.max(1, num(tr.querySelector('.pack').value) || 1), per = v => `₹${money2(num(v) * pack)}`;
+  const recent = sup.filter(s => s.last_cost_unit != null && s.last_date && (Date.parse(today() + 'T00:00:00Z') - Date.parse(s.last_date + 'T00:00:00Z')) / 864e5 <= 365);
+  const best = (recent.length ? recent : sup.filter(s => s.last_cost_unit != null)).reduce((a, s) => !a || num(s.last_cost_unit) < num(a.last_cost_unit) ? s : a, null);
+  const last = [...sup].sort((a, b) => String(b.last_date).localeCompare(String(a.last_date)))[0];
+  const parts = [];
+  if (best) parts.push(`<b>Best:</b> ${esc(best.name || '—')} ${per(best.last_cost_unit)}/pack <i>(${dmy(best.last_date)})</i>`);
+  if (last && last !== best) parts.push(`<b>Last:</b> ${esc(last.name || '—')}${last.last_cost_unit != null ? ' ' + per(last.last_cost_unit) + '/pack' : ''}`);
+  parts.push(`<b>Stock</b> ${count(onHand)}${left != null ? ` · ${count(perDay)}/day · ~${count(left)} d left` : ''}`);
+  const net = num(tr.dataset.netUnit);
+  let cmp = '';
+  if (best && net > 0) {
+    const diff = (net / num(best.last_cost_unit) - 1) * 100;
+    if (diff > 2) cmp = `<span class="pb-ord-bad">This rate is ${count(diff)}% above the best (${per(best.last_cost_unit)}/pack)</span>`;
+    else if (diff < -2) cmp = `<span class="pb-ord-good">This rate is ${count(-diff)}% below the best seen</span>`;
+  }
+  el.innerHTML = `${parts.join(' · ')}${cmp ? '<br>' + cmp : ''} · <a href="order.html?med=${encodeURIComponent(mid)}" target="_blank" rel="noopener">Order ↗</a>`;
 }
 function updateBatchAlerts(tr) {
   if (!tr) return;
@@ -566,30 +581,23 @@ function pickBatchForRow(tr, entry) {
 async function resolveMedicine(tr) {
   const input = tr.querySelector('.med-name');
   const label = input.value.trim();
-  const request = String((Number(tr.dataset.medicineResolve) || 0) + 1);
-  tr.dataset.medicineResolve = request;
-  const isCurrent = () => tr.isConnected && tr.dataset.medicineResolve === request && input.value.trim() === label;
   const createBtn = tr.querySelector('.create-med');
   if (!label) { delete tr.dataset.medicineId; createBtn.hidden = true; return; }
   let m = medicineMap.get(label.toLowerCase());
   if (!m) {
     try {
       const found = await searchMedicines(label);
-      if (!isCurrent()) return;
       m = medicineMap.get(label.toLowerCase()) || (found.length === 1 && found[0].name.toLowerCase() === label.toLowerCase() ? found[0] : null);
-    } catch (err) { if (isCurrent()) setMsg(friendly(err), 'error'); }
+    } catch (err) { setMsg(friendly(err), 'error'); }
   }
-  if (!isCurrent()) return;
   if (m) {
     tr.dataset.medicineId = m.id;
     tr.classList.remove('unknown');
     createBtn.hidden = true;
     if (!tr.dataset.gstTouched && m.tax_rate != null) setGst(tr, m.tax_rate);
     tr.querySelector('.pb-medinfo').textContent = [m.tax_rate != null ? `GST ${num(m.tax_rate)}%` : '', num(m.mrp) > 0 ? `master MRP ₹${money2(m.mrp)}/unit` : ''].filter(Boolean).join(' · ');
-    const history = await loadBatchHistory(m.id);
-    if (!isCurrent()) return;
-    const sourceHint = purchaseSourceSummary(history);
-    if (sourceHint) tr.querySelector('.pb-medinfo').textContent += ` · ${sourceHint}`;
+    updateOrderHint(tr);      // v100.8: best supplier / last supplier / stock hint from the Order section
+    await loadBatchHistory(m.id);
     const enteredBatch = tr.querySelector('.batch').value.trim().toLowerCase();
     if (enteredBatch) {
       const existing = batchEntriesFor(tr)[0];
@@ -600,60 +608,12 @@ async function resolveMedicine(tr) {
     delete tr.dataset.medicineId;
     tr.classList.add('unknown');
     tr.querySelector('.pb-medinfo').textContent = '';
+    updateOrderHint(tr);
     createBtn.hidden = !canWrite;
     createBtn.querySelector('span').textContent = label;
   }
   calcTotals();
 }
-
-// Product-level sourcing workspace. The existing RPC scopes results to this branch
-// and only returns purchase rates/costs to administrators.
-let oiTimer = null, oiSeq = 0;
-const oiDlg = $('orderInsightsDlg'), oiSearch = $('orderInsightsSearch'), oiResults = $('orderInsightsResults');
-function showOrderSearchState(message) { oiResults.innerHTML = `<p class="oi-empty">${esc(message)}</p>`; }
-async function searchOrderProducts(expectedSeq = null) {
-  const term = oiSearch.value.trim(), seq = expectedSeq ?? ++oiSeq;
-  if (safeQ(term).length < 2) { showOrderSearchState('Enter at least 2 characters to search.'); return; }
-  showOrderSearchState('Searching products…');
-  try {
-    const list = await searchMedicines(term);
-    if (seq !== oiSeq) return;
-    oiResults.innerHTML = list.length ? list.map(m => `<button type="button" class="oi-product" data-oi-id="${esc(m.id)}"><span><b>${esc(m.name)} ${esc(m.strength || '')}</b><small>${esc(m.brand || m.generic_name || 'Medicine')}</small></span><span class="oi-product-mrp">MRP ${fmt(m.mrp)}/unit</span></button>`).join('') : '<p class="oi-empty">No matching products found in this branch.</p>';
-  } catch (error) { if (seq === oiSeq) showOrderSearchState(friendly(error)); }
-}
-async function showOrderProduct(medicine, seq) {
-  showOrderSearchState('Loading branch purchase history…');
-  batchHistoryMap.delete(medicine.id); batchHistoryFetchedAt.delete(medicine.id);
-  const history = await loadBatchHistory(medicine.id);
-  if (seq !== oiSeq) return;
-  const rows = history.slice(0, 20);
-  const priced = isAdmin ? rows.filter(x => Number(x.cost_unit) > 0 && x.distributor).sort((a, b) => Number(a.cost_unit) - Number(b.cost_unit)) : [];
-  const best = priced[0];
-  const bestBox = best ? `<div class="oi-best"><b>Lowest recorded effective cost</b><span>${fmt(best.cost_unit)} per unit · ${esc(best.distributor)} · ${esc(dmy(best.bill_date))}</span><small>Historical purchase price (ex-GST); not a live quote.</small></div>` : '';
-  const costsNote = isAdmin ? '' : '<p class="oi-restricted">Purchase costs are restricted to administrator accounts. Supplier and batch history is shown without pricing.</p>';
-  const historyRows = rows.map(x => `<tr${best && x === best ? ' class="oi-best-row"' : ''}><td>${esc(dmy(x.bill_date))}</td><td>${esc(x.distributor || (x.kind === 'opening' ? 'Opening stock' : '—'))}<small>${esc(x.bill_no || (x.purchase_no ? `PO ${x.purchase_no}` : x.kind === 'opening' ? 'Opening stock' : ''))}</small></td><td>${esc(x.batch_no || '—')}<small>Expiry ${esc(dmy(x.expiry))}</small></td><td>${count(x.qty_packs)} pack${Number(x.qty_packs) === 1 ? '' : 's'}${Number(x.free_packs) ? ` + ${count(x.free_packs)} free` : ''}<small>Batch units remaining: ${count(x.stock_now)}</small></td>${isAdmin ? `<td>${x.cost_unit == null ? '—' : `${fmt(x.cost_unit)}/unit`}<small>MRP ${fmt(x.mrp_unit ?? x.mrp_pack)}</small></td>` : ''}</tr>`).join('');
-  oiResults.innerHTML = `<button type="button" class="oi-back" data-oi-back>‹ Back to product results</button>
-    <div class="oi-product-head"><h3>${esc(medicine.name)} ${esc(medicine.strength || '')}</h3><span>Current master MRP ${fmt(medicine.mrp)}/unit · GST ${num(medicine.tax_rate)}%</span></div>
-    ${bestBox}${costsNote}<h4>Historical sources &amp; batch details</h4>
-    ${rows.length ? `<div class="oi-table-wrap"><table><thead><tr><th>Bill date</th><th>Supplier / bill</th><th>Batch / expiry</th><th>Purchase quantity</th>${isAdmin ? '<th>Effective cost</th>' : ''}</tr></thead><tbody>${historyRows}</tbody></table></div>` : '<p class="oi-empty">No purchase history is recorded for this product.</p>'}
-    <p class="oi-footnote">Records are branch-specific. Batch quantities are historical database values and may change as stock is sold or adjusted.</p>`;
-}
-oiDlg.addEventListener('click', async ev => {
-  if (ev.target.closest('[data-oi-close]') || ev.target === oiDlg) { oiDlg.close(); return; }
-  if (ev.target.closest('[data-oi-back]')) return searchOrderProducts();
-  const button = ev.target.closest('[data-oi-id]');
-  if (!button) return;
-  const seq = ++oiSeq;
-  try {
-    const id = button.dataset.oiId;
-    const medicine = await searchMedicines(oiSearch.value.trim()).then(list => list.find(m => m.id === id));
-    if (seq !== oiSeq) return;
-    if (medicine) await showOrderProduct(medicine, seq);
-  } catch (error) { if (seq === oiSeq) showOrderSearchState(friendly(error)); }
-});
-$('orderInsightsBtn').addEventListener('click', () => { clearTimeout(oiTimer); oiSeq++; oiDlg.showModal(); oiSearch.focus(); oiSearch.select(); });
-oiDlg.addEventListener('close', () => { clearTimeout(oiTimer); oiSeq++; });
-oiSearch.addEventListener('input', () => { clearTimeout(oiTimer); const seq = ++oiSeq; oiTimer = setTimeout(() => searchOrderProducts(seq), 220); });
 
 // Medicine type-ahead under the box (not a drop-down list).
 attachSuggest($('itemRows'), '.med-name', async q => {
@@ -687,6 +647,7 @@ $('itemRows').addEventListener('input', e => {
   if (e.target.classList.contains('gst')) tr.dataset.gstTouched = '1';
   if (e.target.matches('.expiry,.mrp,.rate,.disc,.gst,.batch')) updateBatchAlerts(tr);
   calcTotals();
+  if (e.target.matches('.rate,.disc,.qty,.free,.pack,.gst,.rate-mode')) updateOrderHint(tr);
 });
 $('itemRows').addEventListener('change', e => {
   const tr = e.target.closest('tr');
@@ -945,6 +906,7 @@ function fillForm(p = {}) {
 }
 
 function openForm(draft = null, order = null) {
+  orderBook.clear();   // v100.8: fresh Order hints for every new bill
   if (!canWrite) return;
   currentDraftId = draft?.id || null;
   currentOrderId = order?.id || null;
@@ -1377,7 +1339,6 @@ $('postNow').onclick = async () => {
   $('postNow').disabled = false;
   if (error) return setMsg(friendly(error), 'error');
 
-  batchHistoryMap.clear(); batchHistoryFetchedAt.clear();
   const { data: pnRow } = await sb.from('purchase_invoices').select('purchase_no').eq('id', invoiceId).maybeSingle();
   let note = pnRow?.purchase_no != null ? `Purchase order no. ${pnRow.purchase_no} posted and stock updated.` : 'Purchase posted and stock updated.';
   // Sync the posted bill from its saved database record. A Sheets failure must
@@ -2331,7 +2292,7 @@ $('listSort').value = listSort;
 $('listSort').onchange = () => { listSort = $('listSort').value; try { localStorage.setItem('pp_purchase_sort', listSort); } catch { /* private mode */ } page = 1; renderList(); };
 // A bill saved in another window (New Purchase opens one) refreshes this list.
 var purchaseChannel = (() => { try { return new BroadcastChannel('pp-purchases'); } catch { return null; } })();
-if (purchaseChannel) purchaseChannel.onmessage = ev => { if (ev.data?.type === 'saved' && !$('purchaseDialog').open) { batchHistoryMap.clear(); batchHistoryFetchedAt.clear(); reloadAll().then(() => flash('A purchase bill saved in another window was added to the list.')); } };
+if (purchaseChannel) purchaseChannel.onmessage = ev => { if (ev.data?.type === 'saved' && !$('purchaseDialog').open) { reloadAll().then(() => flash('A purchase bill saved in another window was added to the list.')); } };
 const purchaseParams = new URLSearchParams(location.search);
 if (purchaseParams.get('q')) { $('searchPurchase').value = purchaseParams.get('q'); $('period').value = 'all'; }
 await instantLoad(reloadAll, { scope: `${prof.branch_id}:${prof.id}` });

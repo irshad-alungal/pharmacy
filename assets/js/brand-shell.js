@@ -1,7 +1,7 @@
 // Pallikkal Pharmacy branded application shell (navy sidebar, top bar,
 // mobile header + bottom navigation). Used by pages that opt in with
 // mountShell(page, title, { layout: 'brand' }).
-import { esc, sb } from './supabase-client.js?v=100.8.0';
+import { esc, sb } from './supabase-client.js?v=100.7.0';
 
 // Lucide-style 24px stroke icons.
 const P = {
@@ -10,6 +10,7 @@ const P = {
   pill: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>',
   box: '<path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/>',
   bag: '<path d="M6 7h12l1 13H5L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/>',
+  order: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM8.5 12l1.5 1.5L13 10.5M8.5 17h7"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14.8c2 .7 3.2 2.5 3.5 5.2"/>',
   truck: '<path d="M2 6h11v10H2z"/><path d="M13 9h4.5l3.5 3.5V16h-8"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>',
   scooter: '<circle cx="5.5" cy="17.5" r="2.5"/><circle cx="18.5" cy="17.5" r="2.5"/><path d="M8 17.5h7.5l2-6.5h-4"/><path d="M15 6h3l-1 5"/><path d="M5.5 15 8 10h5"/>',
@@ -54,6 +55,7 @@ const NAV = [
   ['whatsapp', 'WhatsApp', 'chat'],
   ['notes', 'Notes', 'note'],
   ['purchases', 'Purchases', 'bag'],
+  ['order', 'Order', 'order'],
   ['expenses', 'Expenses', 'wallet'],
   ['finance', 'Finance', 'finance'],
   ['reports', 'Reports', 'reports'],

@@ -1,7 +1,7 @@
 // On-screen invoice card (Pallikkal Pharmacy design) shared by the staff Invoice View page and the
 // customer's WhatsApp link. d = invoice_detail() / public_invoice() data, x = invoice_view_info() (staff only).
 // Printing and PDF still use invoice.js, so the paper format chosen in Settings → Print & Invoice applies.
-import { cachedSettings, fmtDateWith, fmtTimeWith } from './app-settings.js?v=100.8.0';
+import { cachedSettings, fmtDateWith, fmtTimeWith } from './app-settings.js?v=100.7.0';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const money = n => new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(+n || 0);
@@ -9,7 +9,7 @@ export const rs = n => `₹ ${money(n)}`;
 export const PAY = { cash: 'Cash', upi: 'UPI', card: 'Card', credit: 'Credit', wallet: 'Wallet' };
 export const payMode = list => { const m = [...new Set((list || []).filter(p => +p.amount > 0).sort((a, b) => (a.method === 'credit') - (b.method === 'credit')).map(p => PAY[p.method] || p.method))]; return m.length ? m.join(' + ') : '—'; };
 export const whenStr = (v, S = cachedSettings()) => v ? `${fmtDateWith(v, S.general.date_format)}, ${fmtTimeWith(v, S.general.time_format)}` : '—';
-const expStr = v => { if (!v) return '—'; const d = new Date(String(v).slice(0, 10) + 'T00:00:00'); return Number.isNaN(+d) ? esc(v) : d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }); };
+const expStr = v => { if (!v) return '—'; const d = new Date(String(v).slice(0, 10) + 'T00:00:00Z'); return Number.isNaN(+d) ? esc(v) : d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' }); };
 const ic = (p, w = 1.9) => `<svg class="iv-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 export const IC = {
   pin: ic('<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/>'),

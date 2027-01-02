@@ -513,34 +513,6 @@ dialog.pb-dlg { width: min(97vw, 1560px) !important; max-width: calc(100vw - 20p
   .purchase-page .pb-batch-alert { font-size:10px; max-width:100%; }
 }
 
-/* Purchase sourcing workspace (historical branch data only). */
-#orderInsightsDlg.md-wide { width:min(96vw,1040px); max-height:92vh; padding:0; overflow:auto; }
-.oi-wrap { padding:24px; display:grid; gap:14px; color:#10213d; }
-.oi-wrap header h2 { margin:0; font-size:1.25rem; }
-.oi-wrap header p { margin:4px 0 0; color:#66748a; font-size:.88rem; }
-.oi-search { display:flex; gap:9px; align-items:center; border:1px solid #cdd7e2; border-radius:11px; padding:0 12px; min-height:46px; color:#66748a; }
-.oi-search input { border:0; outline:0; flex:1; min-width:0; font:inherit; background:transparent; color:#10213d; }
-.oi-results { min-height:96px; }
-.oi-empty { margin:12px 0; padding:18px; text-align:center; color:#66748a; background:#f7f9fc; border:1px dashed #d5dde8; border-radius:10px; }
-.oi-product { width:100%; display:flex; align-items:center; justify-content:space-between; gap:14px; border:1px solid #e4eaf1; border-radius:10px; padding:11px 13px; margin:6px 0; text-align:left; background:#fff; cursor:pointer; color:#10213d; }
-.oi-product:hover,.oi-product:focus-visible { border-color:#18a02a; background:#f5fbf5; outline:none; }
-.oi-product span:first-child { display:grid; gap:3px; min-width:0; }
-.oi-product small,.oi-table-wrap small { display:block; color:#66748a; font-size:.76rem; margin-top:3px; }
-.oi-product-mrp { white-space:nowrap; font-size:.82rem; color:#344054; }
-.oi-product-head { display:flex; justify-content:space-between; gap:12px; align-items:baseline; flex-wrap:wrap; }
-.oi-product-head h3 { margin:0; font-size:1.02rem; }
-.oi-product-head span,.oi-footnote { color:#66748a; font-size:.8rem; }
-.oi-best { display:grid; gap:3px; padding:11px 13px; border:1px solid #b9e3bf; background:#f0faf1; border-radius:10px; }
-.oi-best b { color:#0b7a14; font-size:.84rem; }
-.oi-best small { color:#66748a; }
-.oi-restricted { margin:0; padding:9px 12px; color:#735100; background:#fff8e8; border-radius:8px; font-size:.82rem; }
-.oi-wrap h4 { margin:4px 0 -8px; font-size:.9rem; }
-.oi-table-wrap { overflow:auto; border:1px solid #e4eaf1; border-radius:10px; }
-.oi-table-wrap table { width:100%; min-width:680px; border-collapse:collapse; font-size:.82rem; }
-.oi-table-wrap th,.oi-table-wrap td { padding:9px 10px; text-align:left; border-bottom:1px solid #edf0f5; vertical-align:top; }
-.oi-table-wrap th { position:sticky; top:0; background:#f6f8fb; color:#344054; white-space:nowrap; }
-.oi-table-wrap tr:last-child td { border-bottom:0; }
-.oi-table-wrap .oi-best-row td { background:#f4fbf5; }
-.oi-back { border:0; background:transparent; color:#0b63ce; font:600 .84rem Inter,system-ui,sans-serif; padding:0; cursor:pointer; text-align:left; }
-.oi-footnote { margin:0; }
-@media(max-width:650px) { .oi-wrap { padding:18px 12px; } .oi-product-head { display:grid; } .oi-product { align-items:flex-start; flex-direction:column; gap:5px; } #orderInsightsDlg.md-wide { width:98vw; max-height:95vh; } }
+/* v100.8 · Order hint under the medicine in the purchase bill */
+.pb-ord{display:block;margin-top:2px;font-size:.68rem;line-height:1.3;color:#3d4f66}.pb-ord:empty{display:none}.pb-ord a{color:#0b7a14;font-weight:700;text-decoration:none}
+.pb-ord i{font-style:normal;color:#66748a}.pb-ord-bad{color:#b45309;font-weight:700}.pb-ord-good{color:#0b7a14;font-weight:700}

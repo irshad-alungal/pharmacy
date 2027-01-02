@@ -4,7 +4,7 @@
 //  • "No internet" notice at the top of every page, and "back online" when it returns.
 // Open it from the user menu (top right → Page options), right-click → Page options, or Alt+O.
 // Settings are kept on this computer (localStorage) — nothing is stored in the database.
-import { signOut } from './auth.js?v=100.8.0';
+import { signOut } from './auth.js?v=100.7.0';
 
 const KEY = 'pp_page_options_v1';
 const READ_ONLY_REFRESH = /(dashboard|sales|returns|purchases|expenses|finance|reports|customers|distributors|medicines|inventory|delivery|dc-notes|notes|whatsapp|documents|staff|audit-logs)\.html$/i;

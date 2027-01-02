@@ -1,8 +1,8 @@
 // End of day: "All Bills for Today" (every bill of a day on one 80 mm roll) and the daily closing balance
 // (cash counted at closing — one per day, migration 0039). Used on Billing, Sales and Finance.
-import { dayBillsHTML, printDoc, downloadDayBillsPdf } from './invoice.js?v=100.8.0';
-import { cachedSettings, fmtDateWith } from './app-settings.js?v=100.8.0';
-import { mountCashMoves } from './cash-movements.js?v=100.8.0';
+import { dayBillsHTML, printDoc, downloadDayBillsPdf } from './invoice.js?v=100.7.0';
+import { cachedSettings, fmtDateWith } from './app-settings.js?v=100.7.0';
+import { mountCashMoves } from './cash-movements.js?v=100.7.0';
 
 const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const R = n => new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(+n || 0);

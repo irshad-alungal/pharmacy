@@ -3,16 +3,16 @@
 // private bucket, signed links), categories, daily / monthly / category reports (expense_get_summary).
 // Added: KPIs, category donut, trend, monthly / yearly summary, edit draft, save & post, duplicate,
 // copy last month's regular expenses, manage categories, export / print, payment voucher, alerts.
-import { sb } from './supabase-client.js?v=100.8.0';
-import { instantLoad } from './instant-cache.js?v=100.8.0';
-import { mountShell } from './navigation.js?v=100.8.0';
-import { esc } from './utils.js?v=100.8.0';
-import { friendly } from './ui.js?v=100.8.0';
-import { printHTML } from './invoice.js?v=100.8.0';
-import { openFile } from './global-ui.js?v=100.8.0';
-import { setNotifications } from './brand-shell.js?v=100.8.0';
-import { mountPeriodBar, periodDates, ALL_FROM } from './period-bar.js?v=100.8.0';
-import { searchBox, mountGlobalSearch } from './global-search.js?v=100.8.0';
+import { sb } from './supabase-client.js?v=100.7.0';
+import { instantLoad } from './instant-cache.js?v=100.7.0';
+import { mountShell } from './navigation.js?v=100.7.0';
+import { esc } from './utils.js?v=100.7.0';
+import { friendly } from './ui.js?v=100.7.0';
+import { printHTML } from './invoice.js?v=100.7.0';
+import { openFile } from './global-ui.js?v=100.7.0';
+import { setNotifications } from './brand-shell.js?v=100.7.0';
+import { mountPeriodBar, periodDates, ALL_FROM } from './period-bar.js?v=100.7.0';
+import { searchBox, mountGlobalSearch } from './global-search.js?v=100.7.0';
 
 const prof = await mountShell('expenses', 'Expenses', { layout: 'brand' });
 const $ = id => document.getElementById(id);
@@ -589,39 +589,12 @@ async function postExpense(r) {
   message(`Expense ${r.expense_no} posted successfully. Journal ID: ${data}`);
   if ($('viewDlg').open) openView(r.expense_id);
 }
-// In-page reason box: the desktop app does not support the browser prompt() pop-up.
-function askCancelReason(no) {
-  return new Promise(done => {
-    const d = document.createElement('dialog');
-    d.className = 'pos-dialog';
-    d.style.cssText = 'padding:20px;width:min(440px,92vw)';
-    d.innerHTML = `<h3 style="margin:0 0 8px">Cancel ${esc(no)}?</h3>
-      <p style="margin:0 0 12px">A reversal entry will be posted. The original ledger entries stay unchanged.</p>
-      <input type="text" maxlength="200" placeholder="Reason for cancelling" style="width:100%;box-sizing:border-box;padding:10px">
-      <p data-err style="color:#c62828;min-height:1.2em;margin:6px 0"></p>
-      <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button type="button" class="pos-btn" data-no>Keep expense</button>
-        <button type="button" class="pos-btn ex-danger" data-yes>Cancel expense</button>
-      </div>`;
-    document.body.append(d);
-    const input = d.querySelector('input');
-    let result = null;
-    const submit = () => {
-      if (!input.value.trim()) { d.querySelector('[data-err]').textContent = 'A cancellation reason is required.'; return input.focus(); }
-      result = input.value.trim(); d.close();
-    };
-    d.querySelector('[data-yes]').onclick = submit;
-    d.querySelector('[data-no]').onclick = () => d.close();
-    input.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } };
-    d.onclose = () => { d.remove(); done(result); };
-    d.showModal();
-    input.focus();
-  });
-}
 async function cancelExpense(r) {
-  const reason = await askCancelReason(r.expense_no);
-  if (!reason) return;
-  const { data, error } = await sb.rpc('expense_cancel', { p_expense_id: r.expense_id, p_reason: reason });
+  const reason = window.prompt(`Enter the reason for cancelling ${r.expense_no}:`);
+  if (reason === null) return;
+  if (!reason.trim()) return message('A cancellation reason is required.', true);
+  if (!confirm(`Cancel ${r.expense_no}? This will create a reversal journal. Original ledger entries will remain unchanged.`)) return;
+  const { data, error } = await sb.rpc('expense_cancel', { p_expense_id: r.expense_id, p_reason: reason.trim() });
   if (error) return message(friendly(error), true);
   await reloadAll();
   message(`Expense ${r.expense_no} cancelled successfully. Reversal journal ID: ${data}`);
